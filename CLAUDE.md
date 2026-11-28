@@ -39,6 +39,7 @@ If Playwright's browser is missing: `npx playwright install --with-deps chromium
 - Every game must work with keyboard **and** touch (swipe/tap via `createInput`), and fit any viewport. (Exception while `wip`: Harbor City is keyboard-only until its touch overlay ships; that is its top roadmap item.)
 - A game has: start screen, clear goal, fail/win state, restart, score, persisted high score (`submitHighScore`), tuned difficulty ramp.
 - `status: "playable"` only if the core loop is complete and fun; otherwise `"wip"` (still deployed, shown with a WIP badge).
+- **Research before new games**: every new game needs a spec `progress/ideas/<date>-<slug>.md` with a `## Research` section of real, dated web sources (format in `ideate-game`). `tests/unit/research.test.ts` fails without it. No web access means no new game; never invent sources.
 - **Originality**: inspiration from trends and genres is welcome; never use trademarked names, characters, logos, music or copied assets. Family-friendly content only (no gore/violence).
 - Don't add dependencies unless clearly needed. Don't edit `.github/workflows/` or `src/shared/` APIs in a way that breaks existing games; if you change a shared API, update every game and run all tests.
 - Don't touch other games except for bug fixes. Don't rewrite or delete progress logs from earlier sessions.
