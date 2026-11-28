@@ -1,9 +1,9 @@
 {
   "slug": "harbor-city",
   "title": "Harbor City",
-  "description": "An open-world sandbox city: wander on foot, drive six kinds of vehicle through traffic, take delivery jobs against the clock and watch day turn to night.",
+  "description": "An open-world sandbox city: wander on foot, drive six kinds of vehicle through traffic, take delivery jobs against the clock and dodge the rain, respray your car and watch day turn to night. Sound on.",
   "type": "3d",
-  "status": "wip",
+  "status": "playable",
   "controls": "WASD / arrows move & drive \u00b7 Shift run \u00b7 E enter/exit \u00b7 Space handbrake \u00b7 touch: stick + buttons",
   "emoji": "\ud83d\ude97",
   "color": "#ff9f43",

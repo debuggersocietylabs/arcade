@@ -22,21 +22,21 @@ Tags: `[idea]` new game idea · `[game:<slug>]` work on an existing game · `[bu
 - [ ] [game:neon-runner] Add WebAudio blips (coin / jump / crash) with a mute toggle.
 - [ ] [game:neon-runner] Particle burst on coin pickup and crash.
 - [ ] [game:neon-runner] New obstacle types: moving wall, power-up (shield).
-- [ ] [game:harbor-city] Sound: WebAudio engine/tyre/horn/ambience + mute toggle (last blocker before `playable`).
-- [ ] [game:harbor-city] Garage/economy: spend cash on paint and upgrades, persist rank/cash.
-- [ ] [game:harbor-city] More job types: taxi fares, checkpoint races, stunt ramps.
-- [ ] [game:harbor-city] Traffic lights, harbor/water district, weather (rain), camera-relative on-foot controls.
+- [ ] [game:harbor-city] Garage 2.0: engine/handling upgrades, garage building, paint finishes, persist pickups.
+- [ ] [game:harbor-city] More job types: checkpoint races, stunt ramps, photo/collect missions.
+- [ ] [game:harbor-city] Traffic lights, harbor/water district, weather 2.0 (lightning, fog, puddle splashes), mouse look on foot.
 
 ## Bugs
 <!-- Add `- [ ] [bug] [game:<slug>] what happens / how to reproduce`. -->
 
 ## Infra
 - [ ] [infra] E2e time grows with every daily game: keep per-game tests short; shard or parallelise before CI nears its 15-minute timeout.
-- [ ] [infra] Add a shared `src/shared/audio.ts` WebAudio helper so games can make sounds without asset files.
 - [ ] [infra] Promote Harbor City's touch overlay (`games/harbor-city/ui.ts`) into a shared module.
 
 ## Done
 - [x] [idea] Echo Bat (2D sonar cave flight). (2026-11-28)
+- [x] [infra] Shared `src/shared/audio.ts` WebAudio synth helper (used by Harbor City). (2026-11-28)
+- [x] [game:harbor-city] v2: sound, rain weather, paint shop + saved cash, taxi fares, camera-relative walking, world-limit fix; status playable. (2026-11-28)
 - [x] [game:harbor-city] v1: day/night, CC0 models, facades, traffic, pedestrians, delivery jobs, minimap, touch overlay, camera collision. (2026-11-28)
 - [x] [game:harbor-city] v0 foundation: procedural city, on-foot movement, enterable/drivable cars, cash pickups. (2026-11-26)
 - [x] [idea] Neon Runner (3D lane runner), first playable game. (2026-11-20)

@@ -3,11 +3,12 @@ import { BLOCKS, roadLine } from './logic';
 
 /** Jobs: drive to a job board, take the gig, reach the waypoint(s) before the clock runs out. Pure rules. */
 
-export type JobKind = 'courier' | 'express' | 'tour';
+export type JobKind = 'courier' | 'express' | 'tour' | 'fare';
 export const JOB_INFO: Record<JobKind, { label: string; stops: number; pace: number; slack: number; pay: number }> = {
   courier: { label: 'Parcel delivery', stops: 1, pace: 9, slack: 22, pay: 0.9 },
   express: { label: 'Express rush', stops: 1, pace: 14, slack: 12, pay: 1.7 },
   tour: { label: 'City tour', stops: 3, pace: 10, slack: 30, pay: 1.2 },
+  fare: { label: 'Taxi fare', stops: 2, pace: 11, slack: 20, pay: 1.4 },
 };
 
 export interface JobSpot { id: number; x: number; z: number; kind: JobKind; cooldown: number }
@@ -34,7 +35,7 @@ export const rankOf = (deliveries: number) => 1 + Math.floor(Math.sqrt(deliverie
 const junction = (rng: Rng) => ({ x: roadLine(rng.int(0, BLOCKS)), z: roadLine(rng.int(0, BLOCKS)) });
 
 export function createMissions(rng: Rng): MissionState {
-  const kinds: JobKind[] = ['courier', 'courier', 'express', 'tour', 'courier', 'express'];
+  const kinds: JobKind[] = ['courier', 'courier', 'express', 'tour', 'courier', 'fare', 'express', 'fare'];
   const spots: JobSpot[] = [];
   let tries = 0;
   while (spots.length < kinds.length && tries++ < 200) {

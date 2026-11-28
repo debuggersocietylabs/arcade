@@ -83,3 +83,35 @@ test('harbor-city: touch overlay drives the car', async ({ browser }) => {
   await page.locator('.hc-stick').dispatchEvent('pointerup', { pointerId: 3 });
   await ctx.close();
 });
+
+type Ext = { cash: number; rain: number; muted: boolean; paintedCars: number; soundOn: boolean; shop: { x: number; z: number } };
+const ext = (page: import('@playwright/test').Page) => page.evaluate(() => window.__arcade!.game!.getState!() as unknown as Ext);
+
+test('harbor-city: rain, paint shop, saved cash and the mute toggle', async ({ page }) => {
+  await page.goto('/games/harbor-city/?seed=1');
+  await page.waitForFunction(() => window.__arcade?.ready === true);
+  await cmd(page, 'hide-intro');
+  await cmd(page, 'rain:1');
+  await expect(page.locator('.hud-stats')).toContainText('Rain');
+  await cmd(page, 'cash:300');
+  await page.keyboard.press('KeyE'); // also starts the audio engine
+  await expect.poll(async () => (await world(page)).mode).toBe('driving');
+  const shop = (await ext(page)).shop;
+  await cmd(page, `tp:${shop.x},${shop.z}`);
+  await expect.poll(async () => (await ext(page)).paintedCars, { timeout: 10_000 }).toBe(1);
+  await expect.poll(async () => (await ext(page)).cash).toBeLessThan(300);
+  expect((await ext(page)).soundOn).toBe(true);
+
+  // Progress is saved: a reload keeps cash and paint.
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('arcade:harbor-city:save') ?? '{}').cash as number);
+  await expect.poll(async () => (await saved()) === (await ext(page)).cash, { timeout: 10_000 }).toBe(true);
+  const cash = await saved();
+  await page.reload();
+  await page.waitForFunction(() => window.__arcade?.ready === true);
+  expect((await ext(page)).cash).toBeGreaterThanOrEqual(cash); // cash coins respawn on reload, so it may be higher
+  expect((await ext(page)).paintedCars).toBe(1);
+
+  await page.keyboard.press('KeyM');
+  expect((await ext(page)).muted).toBe(true);
+  expect(await page.evaluate(() => window.__arcade!.errors)).toEqual([]);
+});

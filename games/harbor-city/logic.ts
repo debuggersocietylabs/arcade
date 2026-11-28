@@ -1,6 +1,7 @@
 import { Rng } from '@shared/rng';
 import type { WorldExtras } from './world';
 import { createExtras, stepWorld } from './world';
+import { brakeFor, gripFor } from './weather';
 
 /**
  * Pure rules for Harbor City, an open-world sandbox. No Babylon, no DOM.
@@ -80,6 +81,8 @@ export interface Controls {
   steer: number; // -1..1 (left / right)
   handbrake: boolean;
   run: boolean;
+  /** If set, on-foot movement is camera-relative (stick direction = world direction seen on screen). */
+  camHeading?: number;
 }
 export const NO_CONTROLS: Controls = { throttle: 0, steer: 0, handbrake: false, run: false };
 
@@ -172,7 +175,7 @@ export function resolveBuildings(buildings: Building[], p: { x: number; z: numbe
   return hit;
 }
 
-const clampWorld = (p: { x: number; z: number }) => {
+export const clampWorld = (p: { x: number; z: number }) => {
   p.x = clamp(p.x, -WORLD_LIMIT, WORLD_LIMIT);
   p.z = clamp(p.z, -WORLD_LIMIT, WORLD_LIMIT);
 };
@@ -235,12 +238,14 @@ function stepVehicle(s: State, v: Vehicle, dt: number, c: Controls): void {
   const spec = VEHICLE_SPECS[v.kind];
   if (v.occupied) {
     const t = c.throttle;
-    if (t > 0) v.speed += (v.speed < 0 ? BRAKE : spec.accel) * t * dt;
-    else if (t < 0) v.speed -= (v.speed > 0 ? BRAKE : REVERSE_ACCEL) * -t * dt;
+    const braking = brakeFor(s.world?.rain ?? 0);
+    if (t > 0) v.speed += (v.speed < 0 ? BRAKE * braking : spec.accel) * t * dt;
+    else if (t < 0) v.speed -= (v.speed > 0 ? BRAKE * braking : REVERSE_ACCEL) * -t * dt;
     else v.speed -= Math.sign(v.speed) * Math.min(Math.abs(v.speed), 4 * dt); // rolling friction
-    if (c.handbrake) v.speed -= Math.sign(v.speed) * Math.min(Math.abs(v.speed), HANDBRAKE * dt);
+    if (c.handbrake) v.speed -= Math.sign(v.speed) * Math.min(Math.abs(v.speed), HANDBRAKE * braking * dt);
     const grip = clamp(v.speed / 6, -1, 1);
-    v.heading += c.steer * spec.turn * grip * (1 - 0.35 * Math.abs(v.speed) / spec.maxSpeed) * dt;
+    const wet = gripFor(s.world?.rain ?? 0);
+    v.heading += c.steer * spec.turn * grip * wet * (1 - 0.35 * Math.abs(v.speed) / spec.maxSpeed) * dt;
   } else {
     v.speed -= Math.sign(v.speed) * Math.min(Math.abs(v.speed), 14 * dt); // parked: brakes on
   }
@@ -274,10 +279,22 @@ export function step(s: State, dt: number, c: Controls = NO_CONTROLS): void {
 
   const p = s.player;
   if (s.mode === 'foot') {
-    p.heading += c.steer * FOOT_TURN * dt;
     const speed = c.run ? RUN_SPEED : WALK_SPEED;
-    p.x += Math.sin(p.heading) * c.throttle * speed * dt;
-    p.z += Math.cos(p.heading) * c.throttle * speed * dt;
+    if (c.camHeading !== undefined) {
+      const mag = Math.min(1, Math.hypot(c.throttle, c.steer));
+      if (mag > 0.05) {
+        const want = c.camHeading + Math.atan2(c.steer, c.throttle);
+        const diff = Math.atan2(Math.sin(want - p.heading), Math.cos(want - p.heading));
+        p.heading += diff * Math.min(1, 14 * dt);
+        const align = Math.max(0.25, 1 - Math.abs(diff) / Math.PI);
+        p.x += Math.sin(p.heading) * mag * speed * align * dt;
+        p.z += Math.cos(p.heading) * mag * speed * align * dt;
+      }
+    } else {
+      p.heading += c.steer * FOOT_TURN * dt;
+      p.x += Math.sin(p.heading) * c.throttle * speed * dt;
+      p.z += Math.cos(p.heading) * c.throttle * speed * dt;
+    }
     resolveBuildings(s.buildings, p, PLAYER_RADIUS);
     for (const v of s.vehicles) {
       const dx = p.x - v.x, dz = p.z - v.z, dist = Math.hypot(dx, dz), min = VEHICLE_SPECS[v.kind].radius + PLAYER_RADIUS - 0.4;

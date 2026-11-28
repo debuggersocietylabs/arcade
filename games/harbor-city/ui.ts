@@ -13,6 +13,7 @@ const CSS = `
 .hc-job .t{font-size:26px;font-variant-numeric:tabular-nums}.hc-job .t.low{color:#ff6b6b}
 .hc-toast{position:absolute;top:32%;left:50%;transform:translateX(-50%);padding:10px 20px;border-radius:12px;background:#000c;font:700 20px system-ui;pointer-events:none;border:2px solid #7dff8a}
 .hc-toast.bad{border-color:#ff6b6b}
+.hc-mute{position:absolute;top:14px;left:112px;width:38px;height:38px;border-radius:10px;border:1px solid #fff3;background:#000a;color:#fff;font-size:18px;cursor:pointer;z-index:5}
 .hc-touch{position:absolute;inset:0;pointer-events:none;touch-action:none;user-select:none;-webkit-user-select:none}
 .hc-touch>*{pointer-events:auto}
 .hc-stick{position:absolute;left:22px;bottom:22px;width:140px;height:140px;border-radius:50%;background:#fff2;border:2px solid #fff5}
@@ -150,6 +151,7 @@ export function createUi(parent: HTMLElement, state: State, onInteract: () => vo
       for (const c of w.traffic) dot(c.x, c.z, 1.6, '#e8e8f0');
       for (const v of s.vehicles) if (!v.occupied) dot(v.x, v.z, 1.8, '#ffb347');
       for (const p of s.pickups) if (!p.taken) dot(p.x, p.z, 1.2, '#7dff8a');
+      dot(w.shop.x, w.shop.z, 3.6, '#ff4fd8');
       if (!w.missions.active) for (const sp of w.missions.spots) if (sp.cooldown === 0) dot(sp.x, sp.z, 4, '#ffd166');
       const a = w.missions.active;
       if (a) {
@@ -175,7 +177,7 @@ export function createUi(parent: HTMLElement, state: State, onInteract: () => vo
         job.innerHTML = `<b>${JOB_INFO[a.kind].label}${a.waypoints.length > 1 ? ` · stop ${a.index + 1}/${a.waypoints.length}` : ''}</b><span class="t${low ? ' low' : ''}">${Math.max(0, a.timeLeft).toFixed(0)}s</span> · ${d} m · $${a.payout}`;
       } else {
         job.hidden = false;
-        job.innerHTML = `<b>Rank ${rankOf(w.missions.deliveries)} courier · ${w.missions.deliveries} jobs</b>Drive to a <span style="color:#ffd166">yellow marker</span> to take a job`;
+        job.innerHTML = `<b>Rank ${rankOf(w.missions.deliveries)} courier · ${w.missions.deliveries} jobs</b>Drive to a <span style="color:#ffd166">yellow marker</span> for a job · <span style="color:#ff4fd8">pink</span> = paint shop ($60)`;
       }
       const tt = w.missions.toast;
       if (tt && s.time - tt.at < 3 && toastShown !== tt.at) {

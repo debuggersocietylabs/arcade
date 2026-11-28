@@ -13,8 +13,10 @@ import type { AssetContainer } from '@babylonjs/core/assetContainer';
 import type { AnimationGroup } from '@babylonjs/core/Animations/animationGroup';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Scene } from '@babylonjs/core/scene';
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { createScene, emissiveMaterial, litMaterial } from '@shared/engine';
 import { createInput } from '@shared/input';
+import { createAudio, type Voice } from '@shared/audio';
 import { loadModel } from '@shared/models';
 import { Rng } from '@shared/rng';
 import { getHighScore, submitHighScore } from '@shared/storage';
@@ -28,6 +30,11 @@ import { JOB_INFO } from './missions';
 import { SIDEWALK_R } from './traffic';
 import { buildCityMesh, createFacade, thinInstanceModel } from './art';
 import { createUi } from './ui';
+import { loadSave, writeSave } from './save';
+import { PAINT_COST, SHOP_RADIUS, tryPaint } from './shop';
+import { Color3 as C3 } from '@babylonjs/core/Maths/math.color';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 
 import sedanUrl from './assets/vehicles/car-sedan.glb?url';
 import hatchUrl from './assets/vehicles/car-hatchback.glb?url';
@@ -64,7 +71,7 @@ const CAR_MODEL: Record<VehicleKind, { url: string; scale: number; lift: number 
   bike: { url: bikeUrl, scale: 0.9, lift: 0 },
 };
 
-interface CarView { holder: TransformNode; wheels: TransformNode[]; blob: Mesh }
+interface CarView { holder: TransformNode; wheels: TransformNode[]; blob: Mesh; body: AbstractMesh[]; painted: boolean }
 
 export const createGame: GameFactory = async ({ engine, canvas, hud }: GameContext): Promise<GameInstance> => {
   const params = new URLSearchParams(location.search);
@@ -94,6 +101,14 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   const state = createState(seed);
   const hourParam = params.get('time');
   if (hourParam !== null && Number.isFinite(Number(hourParam))) state.world.hour = Number(hourParam);
+
+  // Persisted progress: cash, jobs done and car paint survive reloads.
+  const save = loadSave();
+  state.cash = save.cash;
+  state.world.missions.deliveries = save.deliveries;
+  state.world.missions.earned = save.earned;
+  const forceRain = params.get('rain');
+  if (forceRain !== null && Number.isFinite(Number(forceRain))) state.world.rainOverride = Math.max(0, Math.min(1, Number(forceRain)));
 
   hud.showOverlay({ title: 'HARBOR CITY', lines: ['Loading the city…'] });
 
@@ -280,14 +295,139 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     blob.position.y = 0.04;
     blob.material = blobMat;
     blob.parent = holder;
-    return { holder, wheels, blob };
+    const body = holder.getChildMeshes().filter((m) => m !== blob && !/wheel|blob|underside|fork/i.test(`${m.name} ${m.parent?.name ?? ''}`));
+    return { holder, wheels, blob, body, painted: false };
   };
   const spin = (n: TransformNode, angle: number) => {
     const q = n.rotationQuaternion ?? Quaternion.FromEulerAngles(n.rotation.x, n.rotation.y, n.rotation.z);
     n.rotationQuaternion = q.multiply(Quaternion.RotationAxis(Axis.X, angle));
   };
   const carViews = new Map<number, CarView>(state.vehicles.map((v) => [v.id, makeCar(`car${v.id}`, v.kind)]));
+  const paintCar = (view: CarView, hex: string) => {
+    const col = C3.FromHexString(hex);
+    for (const m of view.body) {
+      if (!view.painted && m.material) m.material = m.material.clone(`${m.name}_paint`) as typeof m.material;
+      const mat = m.material as PBRMaterial | null;
+      if (mat) { mat.albedoColor = col.scale(2.4); mat.emissiveColor = col.scale(0.22); }
+    }
+    view.painted = true;
+  };
+  for (const v of state.vehicles) {
+    const hex = save.paint[`${seed}:${v.id}`];
+    if (hex) paintCar(carViews.get(v.id)!, hex);
+  }
   const trafficViews = state.world.traffic.map((t) => makeCar(`ai${t.id}`, t.kind));
+
+  // ---------------- paint shop booth ----------------
+  const shopP = state.world.shop;
+  const shopMat = emissiveMaterial(scene, 'shopfloor', '#ff4fd8');
+  shopMat.alpha = 0.55;
+  const shopFloor = MeshBuilder.CreateDisc('shopfloor', { radius: 4.6, tessellation: 28 }, scene);
+  shopFloor.rotation.x = Math.PI / 2;
+  shopFloor.position.set(shopP.x, 0.06, shopP.z);
+  shopFloor.material = shopMat;
+  const postMat = litMaterial(scene, 'shoppost', '#3a3f55', 0.1);
+  const roofMat = litMaterial(scene, 'shoproof', '#ff4fd8', 0.2);
+  const signMat = emissiveMaterial(scene, 'shopsign', '#ffe3fa');
+  const shopParts: Mesh[] = [];
+  for (const [dx, dz] of [[-3.6, -3.6], [3.6, -3.6], [-3.6, 3.6], [3.6, 3.6]] as const) {
+    const post = MeshBuilder.CreateBox('shoppost', { width: 0.4, height: 7, depth: 0.4 }, scene);
+    post.position.set(shopP.x + dx, 3.5, shopP.z + dz);
+    post.material = postMat;
+    shopParts.push(post);
+  }
+  const roof = MeshBuilder.CreateBox('shoproof', { width: 8.6, height: 0.5, depth: 8.6 }, scene);
+  roof.position.set(shopP.x, 7.2, shopP.z);
+  roof.material = roofMat;
+  const sign = MeshBuilder.CreateBox('shopsign', { width: 5.4, height: 0.9, depth: 0.2 }, scene);
+  sign.position.set(shopP.x, 8.1, shopP.z - 4.4);
+  sign.material = signMat;
+  shopParts.push(roof, sign);
+  for (const m of [shopFloor, ...shopParts]) m.isPickable = false;
+  const signTex = new DynamicTexture('shopsigntex', { width: 256, height: 48 }, scene, false);
+  {
+    const c2 = signTex.getContext() as CanvasRenderingContext2D;
+    c2.fillStyle = '#ffe3fa'; c2.fillRect(0, 0, 256, 48);
+    c2.fillStyle = '#c2189f'; c2.font = '700 30px system-ui'; c2.textAlign = 'center'; c2.textBaseline = 'middle';
+    c2.fillText('PAINT SHOP', 128, 26);
+    signTex.update();
+    signMat.emissiveTexture = signTex;
+    signMat.emissiveColor = new Color3(1, 1, 1);
+  }
+
+  // ---------------- rain + tyre smoke ----------------
+  const RAIN_MAX = lowQuality ? 240 : 800;
+  const rainBuf = new Float32Array(RAIN_MAX * 16);
+  const drops = Array.from({ length: RAIN_MAX }, (_, i) => ({ x: ((i * 7919) % 100) / 100 * 44 - 22, y: ((i * 104729) % 100) / 100 * 22, z: ((i * 15485863) % 100) / 100 * 44 - 22, v: 22 + (i % 7) * 2 }));
+  for (let i = 0; i < RAIN_MAX; i++) { rainBuf[i * 16] = rainBuf[i * 16 + 5] = rainBuf[i * 16 + 10] = rainBuf[i * 16 + 15] = 1; }
+  const rainMat = emissiveMaterial(scene, 'rain', '#bcd6ff');
+  rainMat.alpha = 0.32;
+  rainMat.disableDepthWrite = true;
+  const rainMesh = MeshBuilder.CreateBox('rain', { width: 0.03, height: 1.0, depth: 0.03 }, scene);
+  rainMesh.material = rainMat;
+  rainMesh.isPickable = false;
+  rainMesh.alwaysSelectAsActiveMesh = true;
+  rainMesh.thinInstanceSetBuffer('matrix', rainBuf, 16, false);
+  rainMesh.thinInstanceCount = 0;
+  rainMesh.setEnabled(false);
+  glow?.addExcludedMesh(rainMesh);
+  const puffMat = litMaterial(scene, 'puff', '#d8d8de', 0);
+  puffMat.alpha = 0.4;
+  puffMat.disableLighting = true;
+  puffMat.emissiveColor = new Color3(0.8, 0.8, 0.84);
+  const puffProto = MeshBuilder.CreateSphere('puff', { diameter: 1, segments: 5 }, scene);
+  puffProto.material = puffMat;
+  puffProto.setEnabled(false);
+  const puffs = Array.from({ length: 28 }, (_, i) => ({ m: puffProto.createInstance(`puff${i}`), age: 9, vy: 0 }));
+  puffs.forEach((p) => p.m.setEnabled(false));
+  let puffNext = 0, puffTimer = 0;
+  const emitPuff = (x: number, z: number, big: number) => {
+    const p = puffs[puffNext++ % puffs.length]!;
+    p.age = 0; p.vy = 0.6 + Math.random() * 0.5;
+    p.m.position.set(x + (Math.random() - 0.5) * 0.8, 0.3, z + (Math.random() - 0.5) * 0.8);
+    p.m.scaling.setAll(big);
+    p.m.setEnabled(true);
+  };
+
+  // ---------------- audio (WebAudio synth, starts on the first key/tap) ----------------
+  const audio = createAudio();
+  let engineV: Voice | null = null, hornV: Voice | null = null, skidV: Voice | null = null, rainV: Voice | null = null, cityV: Voice | null = null;
+  const startAudio = () => {
+    audio.unlock();
+    if (engineV) return;
+    engineV = audio.voice('sawtooth', 500);
+    hornV = audio.voice('square', 1400);
+    skidV = audio.bed(1900, 2.5);
+    rainV = audio.bed(5200, 0.5);
+    cityV = audio.bed(170, 0.8);
+  };
+  let hornHeld = false;
+  const muteBtn = document.createElement('button');
+  muteBtn.className = 'hc-mute';
+  const refreshMute = () => { muteBtn.textContent = audio.muted() ? '🔇' : '🔊'; muteBtn.title = 'Sound on/off (M)'; };
+  muteBtn.addEventListener('click', (e) => { startAudio(); audio.setMuted(!audio.muted()); refreshMute(); (e.currentTarget as HTMLElement).blur(); });
+  refreshMute();
+  canvas.parentElement!.append(muteBtn);
+  const onKeyDown = (e: KeyboardEvent) => {
+    startAudio();
+    if (e.code === 'KeyH') hornHeld = true;
+    else if (e.code === 'KeyM' && !e.repeat) { audio.setMuted(!audio.muted()); refreshMute(); }
+  };
+  const onKeyUp = (e: KeyboardEvent) => { if (e.code === 'KeyH') hornHeld = false; };
+  const flushSave = () => {
+    const key = `${state.cash}|${state.world.missions.deliveries}|${state.world.missions.earned}|${JSON.stringify(save.paint)}`;
+    if (key === lastSavedKey) return;
+    lastSavedKey = key;
+    save.cash = state.cash; save.deliveries = state.world.missions.deliveries; save.earned = state.world.missions.earned;
+    writeSave(save);
+  };
+  window.addEventListener('pagehide', flushSave);
+  const onPointer = () => startAudio();
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('pointerdown', onPointer);
+  const ENGINE_BASE: Record<VehicleKind, number> = { sedan: 52, hatch: 62, wagon: 46, taxi: 50, truck: 34, bike: 88 };
+  let wasInShop = false, lastCrashes = 0, lastToastAt = -1, lastPickups = 0, saveAt = 0, lastSavedKey = '';
 
   // ---------------- pedestrians (friendly robots) ----------------
   const pedMats = state.world.peds.map(() => Matrix.Identity());
@@ -384,6 +524,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       handbrake: input.isDown('action'),
       run: input.isDown('run'),
     };
+    if (state.mode === 'foot') c.camHeading = camHeading;
     if (t) {
       if (t.throttle) c.throttle = t.throttle;
       if (t.steer) c.steer = t.steer;
@@ -430,7 +571,40 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     facade.setNight(L.night);
     lampHeadMat.emissiveColor.set(1, 0.9, 0.65).scaleInPlace(0.25 + L.night * 0.75);
     poolMat.alpha = Math.max(0, L.night - 0.3) * 0.13;
-    scene.fogEnd = 340 - L.night * 90;
+    const rain = w.rain;
+    if (rain > 0.01) {
+      // Overcast: pull the sky towards grey, dim the sun, shorten the view.
+      const grey = (L.sky[0] + L.sky[1] + L.sky[2]) / 3 * 0.8;
+      scene.clearColor.set(L.sky[0] + (grey - L.sky[0]) * rain * 0.7, L.sky[1] + (grey - L.sky[1]) * rain * 0.7, L.sky[2] + (grey - L.sky[2]) * rain * 0.6, 1);
+      scene.fogColor.set(scene.clearColor.r, scene.clearColor.g, scene.clearColor.b);
+      sun.intensity = L.sunIntensity * (1 - 0.55 * rain);
+      hemi.intensity = L.ambient * (1 - 0.15 * rain);
+      sunDisc.setEnabled(rain < 0.6);
+    } else sunDisc.setEnabled(true);
+    scene.fogEnd = 340 - L.night * 90 - rain * 140;
+    scene.fogStart = 90 - rain * 50;
+    // Wet tarmac: darker with a sheen the sun and lamps reflect off.
+    asphalt.diffuseColor.set(0.72 - 0.3 * rain, 0.76 - 0.3 * rain, 0.84 - 0.26 * rain);
+    asphalt.specularColor.set(0.05 + 0.55 * rain, 0.05 + 0.55 * rain, 0.06 + 0.6 * rain);
+    asphalt.specularPower = 90;
+    // Rain streaks live in a box around the camera.
+    const nDrops = Math.round(RAIN_MAX * Math.min(1, rain * 1.3));
+    if (nDrops > 4) {
+      rainMesh.setEnabled(true);
+      rainMat.alpha = 0.25 + 0.3 * rain;
+      const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+      for (let i = 0; i < nDrops; i++) {
+        const d = drops[i]!;
+        d.y -= d.v * dt;
+        if (d.y < -2) d.y += 24;
+        rainBuf[i * 16 + 12] = cx + d.x;
+        rainBuf[i * 16 + 13] = Math.max(0.1, cy - 2 + d.y);
+        rainBuf[i * 16 + 14] = cz + d.z;
+      }
+      rainMesh.thinInstanceCount = nDrops;
+      rainMesh.thinInstanceBufferUpdated('matrix');
+      rainMesh.thinInstanceRefreshBoundingInfo(false);
+    } else rainMesh.setEnabled(false);
 
     // Vehicles (parked / driven).
     for (const v of state.vehicles) placeCar(carViews.get(v.id)!, v.x, v.z, v.heading, v.speed, dt);
@@ -442,7 +616,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     playerRoot.setEnabled(!driving);
     playerRoot.position.set(state.player.x, 0.2, state.player.z);
     playerRoot.rotation.y = state.player.heading + PED_YAW;
-    playAnim(c.throttle !== 0 && !driving ? 'walk' : 'idle');
+    playAnim(Math.hypot(c.throttle, c.steer) > 0.1 && !driving ? 'walk' : 'idle');
 
     // Pedestrians: matrices rewritten each frame, one buffer upload per mesh.
     w.peds.forEach((p, i) => {
@@ -471,7 +645,10 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     } else goalBeacon.setEnabled(false);
 
     // Chase camera, pushed out of buildings so it never sits inside a wall.
-    camHeading = angleLerp(camHeading, f.heading, 1 - Math.exp(-dt * (driving ? 3.5 : 6)));
+    // In a car the camera trails the heading; on foot it only swings round when you walk straight ahead,
+    // so left/right/back move relative to the screen instead of spinning the view.
+    if (driving) camHeading = angleLerp(camHeading, f.heading, 1 - Math.exp(-dt * 3.5));
+    else if (c.throttle > 0.5 && Math.abs(c.steer) < 0.3) camHeading = angleLerp(camHeading, f.heading, 1 - Math.exp(-dt * 2.2));
     const speed = driving ? Math.abs(driving.speed) : 0;
     const dist = driving ? (driving.kind === 'truck' ? 12.5 : 10) + speed * 0.12 : 6.5;
     const height = driving ? 4.6 + speed * 0.04 : 3.2;
@@ -496,10 +673,79 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       headlights.intensity = L.night * 1.0;
     } else headlights.intensity = 0;
 
+    // Paint shop: roll in to respray the car you are driving.
+    const inShop = !!driving && Math.hypot(driving.x - w.shop.x, driving.z - w.shop.z) < SHOP_RADIUS;
+    if (driving && inShop && !wasInShop) {
+      const pr = tryPaint(w.shop, driving, state.cash, save.paint[`${seed}:${driving.id}`]);
+      if (pr.ok) {
+        state.cash -= pr.cost;
+        save.paint[`${seed}:${driving.id}`] = pr.color;
+        paintCar(carViews.get(driving.id)!, pr.color);
+        w.shop.cooldown = 3;
+        w.missions.toast = { text: `Fresh paint! -$${pr.cost}`, ok: true, at: state.time };
+        audio.blip(660, 0.12, { type: 'triangle' });
+        audio.blip(990, 0.2, { type: 'triangle', delay: 0.1 });
+      } else if (pr.reason === 'cash' && w.shop.cooldown === 0) {
+        w.shop.cooldown = 4;
+        w.missions.toast = { text: `Paint shop: you need $${PAINT_COST}`, ok: false, at: state.time };
+      }
+    }
+    wasInShop = inShop; // one respray per visit: drive out and back in for another colour
+    shopMat.alpha = 0.4 + Math.sin(state.time * 3) * 0.15;
+
+    // Tyre smoke: handbrake turns and hard cornering leave puffs behind.
+    puffTimer -= dt;
+    if (driving && puffTimer <= 0 && Math.abs(driving.speed) > 7 && (c.handbrake || (Math.abs(c.steer) > 0.6 && Math.abs(driving.speed) > 20))) {
+      puffTimer = 0.07;
+      emitPuff(driving.x - Math.sin(driving.heading) * 1.8, driving.z - Math.cos(driving.heading) * 1.8, 0.9);
+    }
+    for (const p of puffs) {
+      if (p.age >= 1.1) continue;
+      p.age += dt;
+      if (p.age >= 1.1) { p.m.setEnabled(false); continue; }
+      p.m.position.y += p.vy * dt;
+      p.m.scaling.setAll(0.9 + p.age * 2.2);
+    }
+
+    // Sound.
+    if (engineV) {
+      const spd = driving ? Math.abs(driving.speed) : 0;
+      const base = driving ? ENGINE_BASE[driving.kind] : 40;
+      engineV.set(base + spd * (driving?.kind === 'bike' ? 4.2 : 3.2) + Math.abs(c.throttle) * 8, driving ? 0.05 + Math.abs(c.throttle) * 0.05 : 0);
+      hornV!.set(driving?.kind === 'truck' ? 220 : 392, hornHeld ? 0.1 : 0);
+      const sliding = driving && ((c.handbrake && spd > 6) || (Math.abs(c.steer) > 0.6 && spd > 21)) ? 1 : 0;
+      skidV!.set(1500 + spd * 20, sliding * 0.05);
+      rainV!.set(4200 + rain * 2500, rain * 0.1);
+      cityV!.set(150 + L.night * 20, 0.035 + w.traffic.length * 0.0005);
+    }
+    if (state.crashes > lastCrashes) {
+      audio.noise(0.25, 0.4, 700);
+      audio.blip(110, 0.2, { type: 'sawtooth', slideTo: 50, gain: 0.25 });
+    }
+    lastCrashes = state.crashes;
+    const taken = state.pickups.reduce((n, p) => n + (p.taken ? 1 : 0), 0);
+    if (taken > lastPickups) audio.blip(880, 0.12, { type: 'square', slideTo: 1320, gain: 0.12 });
+    lastPickups = taken;
+    const tst = w.missions.toast;
+    if (tst && tst.at !== lastToastAt) {
+      lastToastAt = tst.at;
+      if (/Delivered/.test(tst.text)) [523, 659, 784, 1047].forEach((f2, i) => audio.blip(f2, 0.18, { type: 'triangle', delay: i * 0.09, gain: 0.18 }));
+      else if (/started/.test(tst.text)) { audio.blip(440, 0.1, { type: 'triangle' }); audio.blip(660, 0.14, { type: 'triangle', delay: 0.1 }); }
+      else if (/Checkpoint/.test(tst.text)) audio.blip(784, 0.12, { type: 'triangle', gain: 0.18 });
+      else if (!tst.ok) audio.blip(300, 0.35, { type: 'sawtooth', slideTo: 150, gain: 0.15 });
+    }
+
+    // Persist progress (cash, jobs, paint) at most once a second, and only when something changed.
+    if (performance.now() - saveAt > 1000) {
+      saveAt = performance.now();
+      flushSave();
+    }
+
     // HUD.
     if (state.cash > best) best = submitHighScore(SLUG, state.cash);
     hud.setStats({
       Cash: `$${state.cash}`, Best: `$${best}`, Time: clockText(w.hour),
+      ...(rain > 0.15 ? { Sky: rain > 0.6 ? '🌧 Rain' : '🌦 Showers' } : {}),
       ...(driving ? { Speed: `${Math.round(Math.abs(driving.speed) * 3.6)} km/h` } : {}),
     });
     if (driving) hud.setHint(Math.abs(driving.speed) > 10 ? null : `${ui.touchEnabled ? 'ENTER' : 'E'}: exit ${VEHICLE_SPECS[driving.kind].label.toLowerCase()}`);
@@ -522,6 +768,12 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   return {
     dispose() {
       engine.stopRenderLoop();
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('pointerdown', onPointer);
+      window.removeEventListener('pagehide', flushSave);
+      muteBtn.remove();
+      audio.dispose();
       input.dispose();
       ui.dispose();
       scene.dispose();
@@ -538,6 +790,8 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
         mission: a ? { kind: a.kind, label: JOB_INFO[a.kind].label, timeLeft: a.timeLeft, index: a.index, stops: a.waypoints.length, target: a.waypoints[a.index] } : null,
         deliveries: state.world.missions.deliveries, failures: state.world.missions.failures,
         spots: state.world.missions.spots.map((s) => ({ x: s.x, z: s.z, kind: s.kind })),
+        rain: state.world.rain, muted: audio.muted(), shop: { x: state.world.shop.x, z: state.world.shop.z },
+        paintedCars: Object.keys(save.paint).length, soundOn: engineV !== null,
       };
     },
     command(name) {
@@ -550,6 +804,8 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
         if (v) { state.player.x = x!; state.player.z = z!; }
       } else if (name.startsWith('hour:')) state.world.hour = Number(name.slice(5));
       else if (name === 'hide-intro') dismissIntro();
+      else if (name.startsWith('rain:')) { state.world.rainOverride = Math.max(0, Math.min(1, Number(name.slice(5)))); state.world.rain = state.world.rainOverride; }
+      else if (name.startsWith('cash:')) state.cash = Number(name.slice(5));
     },
   };
 };

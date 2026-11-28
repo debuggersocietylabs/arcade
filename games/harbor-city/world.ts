@@ -2,7 +2,9 @@ import { Rng } from '@shared/rng';
 import { START_HOUR, DAY_SECONDS } from './daynight';
 import { createMissions, stepMissions, type MissionState } from './missions';
 import { spawnPeds, spawnTraffic, stepPeds, stepTraffic, type Ped, type TrafficCar } from './traffic';
-import { VEHICLE_SPECS, focus, type State } from './logic';
+import { rainAt, stepRain } from './weather';
+import { createShop, type Shop } from './shop';
+import { VEHICLE_SPECS, clampWorld, focus, type State } from './logic';
 
 /** Everything beyond the base sandbox: jobs, traffic, pedestrians and the clock. Stored on State.world. */
 export interface WorldExtras {
@@ -12,6 +14,12 @@ export interface WorldExtras {
   peds: Ped[];
   /** Hour of day 0..24. */
   hour: number;
+  /** Current rain 0..1 (eased towards the scheduled amount) and the seed that shapes the schedule. */
+  rain: number;
+  weatherSeed: number;
+  /** Test/debug hook: force the rain target (0..1) instead of the schedule. */
+  rainOverride: number | null;
+  shop: Shop;
 }
 
 export function createExtras(seed: number, _s: State): WorldExtras {
@@ -22,6 +30,10 @@ export function createExtras(seed: number, _s: State): WorldExtras {
     traffic: spawnTraffic(rng, 26, 10_000, { x: 0, z: 0 }),
     peds: spawnPeds(rng, 44, 20_000),
     hour: START_HOUR,
+    rain: 0,
+    weatherSeed: seed,
+    rainOverride: null,
+    shop: createShop(),
   };
 }
 
@@ -29,6 +41,8 @@ export function stepWorld(s: State, dt: number): void {
   const w = s.world;
   w.hour = (w.hour + (dt * 24) / DAY_SECONDS) % 24;
   const f = focus(s);
+  w.rain = stepRain(w.rain, w.rainOverride ?? rainAt(s.time, w.weatherSeed), dt);
+  w.shop.cooldown = Math.max(0, w.shop.cooldown - dt);
   // Traffic avoids all player-drivable vehicles and the player on foot.
   const obstacles = s.vehicles.map((v) => ({ x: v.x, z: v.z, r: VEHICLE_SPECS[v.kind].radius }));
   if (s.mode === 'foot') obstacles.push({ x: s.player.x, z: s.player.z, r: 0.8 });
@@ -58,5 +72,6 @@ function shoveByTraffic(s: State, f: { x: number; z: number }): void {
       s.player.x += (dx / d) * push;
       s.player.z += (dz / d) * push;
     }
+    clampWorld(v ?? s.player);
   }
 }
