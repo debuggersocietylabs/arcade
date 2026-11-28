@@ -20,14 +20,16 @@ Create these at **claude.ai/code → Routines** (or run `/schedule` inside Claud
 
 All sessions begin with no memory; `CLAUDE.md`, `.claude/skills/` and `progress/` give them everything. Keep the prompts short and point at the skills:
 
-| Routine | Schedule (Cairo) | What it does |
+| Routine | Schedule (Cairo, winter time) | What it does |
 | --- | --- | --- |
-| **Arcade: Harbor City daily** | daily 03:00 | `harbor-city-daily`: assess, then add depth (new features/systems), upgrade graphics, fix the worst problem |
-| **Arcade: daily new game** | daily 09:00 | `daily-new-game`: research trends, invent an original game, build it and publish it |
+| **Arcade: Harbor City daily** | daily 00:00 | `harbor-city-daily`: assess, then add depth (new features/systems), upgrade graphics, fix the worst problem |
+| **Arcade: new game (3x daily)** | 06:00, 12:00, 18:00 | `daily-new-game`: research trends, invent an original game, build it and publish it |
 
 Both exist at claude.ai/code/routines; edit prompts and schedules there. Optional extra: a **Bug hunt** routine (`Use the fix-bugs skill…`).
 
 Tips:
+- Routines need a GitHub connection with **push** access to this repo (`/web-setup` from a `gh` login that has it, or the Claude GitHub App installed on the organisation). Without it, runs report success but nothing is published.
+- Schedules are stored in UTC, so they shift by one hour during Egyptian summer time.
 - Keep the schedules apart: both touch `progress/BACKLOG.md`, so overlapping runs can conflict and leave a branch unmerged.
 - Both need the Playwright browser for screenshots (see below); the new-game routine also needs web access for trend research.
 - CI runs browser tests for every game, so it slows down as games pile up. The CI job has a 15-minute timeout: check its duration now and then.

@@ -7,6 +7,9 @@ description: Daily development session for Harbor City, the open-world 3D sandbo
 
 Harbor City is the arcade's flagship: an original, family-friendly open-world city sandbox (explore on foot, drive vehicles, interact with the world). The goal is ambitious compounding progress: **every session makes it more complex, more feature-rich and better looking, while still working.** Think big-city sandbox: many interlocking systems, depth, and graphics that keep improving. Read `games/harbor-city/NOTES.md` first: it holds the vision, roadmap and constraints.
 
+## 0. Preflight: can you deliver?
+Before any other work run `git push --dry-run origin HEAD:refs/heads/claude/preflight`. If it is refused for lack of access (HTTP 403 / "doesn't have GitHub access"), **stop now**: do not build anything (unpushed work is lost with the container). Send a notification and finish by stating the exact error.
+
 ## 1. Orient (5 min)
 `npm ci && npm run status`. Read `games/harbor-city/NOTES.md`, the open `[game:harbor-city]` and `[bug]` items in `progress/BACKLOG.md`, and the last 3 `progress/log/*harbor-city*` entries (they contain previous assessments and scores).
 

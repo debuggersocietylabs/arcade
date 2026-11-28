@@ -59,4 +59,4 @@ If Playwright's browser is missing: `npx playwright install --with-deps chromium
 
 ## Flagship and idea pipeline
 - `games/harbor-city` is the flagship: an original open-world city sandbox improved daily (more complex, more features, better graphics every session). Its vision/roadmap lives in its `NOTES.md`.
-- A new game is published daily: `daily-new-game` runs `ideate-game` (spec in `progress/ideas/`) and then `new-game` in the same session.
+- Three new games are published each day: `daily-new-game` runs `ideate-game` (spec in `progress/ideas/`) and then `new-game` in the same session.
