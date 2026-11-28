@@ -1,0 +1,11 @@
+{
+  "slug": "echo-bat",
+  "title": "Echo Bat",
+  "description": "A bat in a pitch-black cave: send out sonar pings to light the walls, memorise the shape, and fly through the dark.",
+  "type": "2d",
+  "status": "playable",
+  "controls": "↑ ↓ / W S to steer · Space = echo ping · touch: drag to steer, tap to ping · M mutes",
+  "emoji": "🦇",
+  "color": "#7ff3ff",
+  "added": "2026-11-28"
+}

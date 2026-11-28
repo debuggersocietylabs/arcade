@@ -12,6 +12,8 @@ Tags: `[idea]` new game idea · `[game:<slug>]` work on an existing game · `[bu
 - [ ] [idea] **Block Drop** (2D): original falling-blocks puzzle with a twist (e.g. blocks of 3 colours that clear in matching lines).
 - [ ] [idea] **Gravity Golf** (3D): put a ball in the hole across short procedurally generated courses with ramps; stroke counter.
 - [ ] [idea] **Snake 3D** (3D): classic snake on a cube/torus surface with a chase camera.
+- [ ] [idea] **Lantern Tide** (2D): relay light between lighthouses as the tide rises; route beams with mirrors.
+- [ ] [game:echo-bat] Hazards revealed by pings (sleeping bats, stalactites), bonus crystals, ambient audio.
 - [ ] [idea] **Memory Grid** (2D): Simon-style pattern memory game with growing sequences and streak score.
 - [ ] [idea] **Tower Stack** (3D): time the drop of sliding slabs to build the tallest tower; overhangs get trimmed.
 - [ ] [idea] **Asteroid Mine** (2D): inertia-based ship, mine rocks for ore, avoid collisions, upgrade between rounds.
@@ -36,5 +38,6 @@ Tags: `[idea]` new game idea · `[game:<slug>]` work on an existing game · `[bu
 - [ ] [infra] Add a shared touch-controls overlay (on-screen buttons) for mobile.
 
 ## Done
+- [x] [idea] Echo Bat (2D sonar cave flight). (2026-11-28)
 - [x] [game:harbor-city] v0 foundation: procedural city, on-foot movement, enterable/drivable cars, cash pickups. (2026-11-26)
 - [x] [idea] Neon Runner (3D lane runner), first playable game. (2026-11-20)
