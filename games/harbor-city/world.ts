@@ -1,0 +1,62 @@
+import { Rng } from '@shared/rng';
+import { START_HOUR, DAY_SECONDS } from './daynight';
+import { createMissions, stepMissions, type MissionState } from './missions';
+import { spawnPeds, spawnTraffic, stepPeds, stepTraffic, type Ped, type TrafficCar } from './traffic';
+import { VEHICLE_SPECS, focus, type State } from './logic';
+
+/** Everything beyond the base sandbox: jobs, traffic, pedestrians and the clock. Stored on State.world. */
+export interface WorldExtras {
+  rng: Rng;
+  missions: MissionState;
+  traffic: TrafficCar[];
+  peds: Ped[];
+  /** Hour of day 0..24. */
+  hour: number;
+}
+
+export function createExtras(seed: number, _s: State): WorldExtras {
+  const rng = new Rng(seed * 104729 + 7);
+  return {
+    rng,
+    missions: createMissions(rng),
+    traffic: spawnTraffic(rng, 26, 10_000, { x: 0, z: 0 }),
+    peds: spawnPeds(rng, 44, 20_000),
+    hour: START_HOUR,
+  };
+}
+
+export function stepWorld(s: State, dt: number): void {
+  const w = s.world;
+  w.hour = (w.hour + (dt * 24) / DAY_SECONDS) % 24;
+  const f = focus(s);
+  // Traffic avoids all player-drivable vehicles and the player on foot.
+  const obstacles = s.vehicles.map((v) => ({ x: v.x, z: v.z, r: VEHICLE_SPECS[v.kind].radius }));
+  if (s.mode === 'foot') obstacles.push({ x: s.player.x, z: s.player.z, r: 0.8 });
+  stepTraffic(w.traffic, w.rng, dt, obstacles);
+  stepPeds(w.peds, dt, w.rng, s.vehicles.filter((v) => Math.abs(v.speed) > 3).map((v) => ({ x: v.x, z: v.z, r: 5 })));
+  shoveByTraffic(s, f);
+  s.cash += stepMissions(w.missions, w.rng, dt, f, s.crashes, s.time);
+}
+
+/** Player vehicle vs traffic: bump apart; heavy hits count as crashes. */
+function shoveByTraffic(s: State, f: { x: number; z: number }): void {
+  const v = s.mode === 'driving' ? s.vehicles.find((o) => o.id === s.vehicleId) : undefined;
+  for (const t of s.world.traffic) {
+    const r = v ? VEHICLE_SPECS[v.kind].radius : 0.5;
+    const dx = f.x - t.x, dz = f.z - t.z, d = Math.hypot(dx, dz), min = r + 1.6;
+    if (d >= min || d < 1e-6) continue;
+    const push = min - d;
+    t.x -= (dx / d) * push * 0.5;
+    t.z -= (dz / d) * push * 0.5;
+    t.speed = Math.max(0, t.speed - 6);
+    if (v) {
+      v.x += (dx / d) * push * 0.5;
+      v.z += (dz / d) * push * 0.5;
+      if (Math.abs(v.speed) > 8) s.crashes++;
+      v.speed *= 0.55;
+    } else {
+      s.player.x += (dx / d) * push;
+      s.player.z += (dz / d) * push;
+    }
+  }
+}

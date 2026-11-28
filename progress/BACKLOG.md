@@ -19,15 +19,13 @@ Tags: `[idea]` new game idea · `[game:<slug>]` work on an existing game · `[bu
 - [ ] [idea] **Asteroid Mine** (2D): inertia-based ship, mine rocks for ore, avoid collisions, upgrade between rounds.
 
 ## Existing games
-- [ ] [game:harbor-city] Touch controls overlay (virtual stick + Enter/Handbrake buttons). Top priority.
-- [ ] [game:harbor-city] Minimap + compass.
-- [ ] [game:harbor-city] First mission type: courier delivery (A→B, timer, payout) with a beacon marker.
-- [ ] [game:harbor-city] AI traffic on the road grid + pedestrians on sidewalks.
-- [ ] [game:harbor-city] Lighting/visual pass (building faces are too dark, cash pickups look flat, add windows, street props).
-- [ ] [game:harbor-city] WebAudio engine/skid sounds and ambience.
 - [ ] [game:neon-runner] Add WebAudio blips (coin / jump / crash) with a mute toggle.
 - [ ] [game:neon-runner] Particle burst on coin pickup and crash.
 - [ ] [game:neon-runner] New obstacle types: moving wall, power-up (shield).
+- [ ] [game:harbor-city] Sound: WebAudio engine/tyre/horn/ambience + mute toggle (last blocker before `playable`).
+- [ ] [game:harbor-city] Garage/economy: spend cash on paint and upgrades, persist rank/cash.
+- [ ] [game:harbor-city] More job types: taxi fares, checkpoint races, stunt ramps.
+- [ ] [game:harbor-city] Traffic lights, harbor/water district, weather (rain), camera-relative on-foot controls.
 
 ## Bugs
 <!-- Add `- [ ] [bug] [game:<slug>] what happens / how to reproduce`. -->
@@ -35,9 +33,10 @@ Tags: `[idea]` new game idea · `[game:<slug>]` work on an existing game · `[bu
 ## Infra
 - [ ] [infra] E2e time grows with every daily game: keep per-game tests short; shard or parallelise before CI nears its 15-minute timeout.
 - [ ] [infra] Add a shared `src/shared/audio.ts` WebAudio helper so games can make sounds without asset files.
-- [ ] [infra] Add a shared touch-controls overlay (on-screen buttons) for mobile.
+- [ ] [infra] Promote Harbor City's touch overlay (`games/harbor-city/ui.ts`) into a shared module.
 
 ## Done
 - [x] [idea] Echo Bat (2D sonar cave flight). (2026-11-28)
+- [x] [game:harbor-city] v1: day/night, CC0 models, facades, traffic, pedestrians, delivery jobs, minimap, touch overlay, camera collision. (2026-11-28)
 - [x] [game:harbor-city] v0 foundation: procedural city, on-foot movement, enterable/drivable cars, cash pickups. (2026-11-26)
 - [x] [idea] Neon Runner (3D lane runner), first playable game. (2026-11-20)

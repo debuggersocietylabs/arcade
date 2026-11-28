@@ -29,3 +29,57 @@ test('harbor-city: walk, enter a car, drive, exit', async ({ page }) => {
   await expect.poll(async () => (await state(page)).mode).toBe('foot');
   expect(await page.evaluate(() => window.__arcade!.errors)).toEqual([]);
 });
+
+type World = {
+  mode: string; cash: number; speed: number; deliveries: number; hour: number; traffic: number; peds: number; vehicle: string | null;
+  spots: { x: number; z: number }[];
+  mission: { label: string; target: { x: number; z: number }; timeLeft: number } | null;
+};
+const world = (page: import('@playwright/test').Page) => page.evaluate(() => window.__arcade!.game!.getState!() as World);
+const cmd = (page: import('@playwright/test').Page, c: string) => page.evaluate((x) => window.__arcade!.game!.command!(x), c);
+
+test('harbor-city: take a delivery job, reach the goal and get paid', async ({ page }) => {
+  await page.goto('/games/harbor-city/?seed=1');
+  await page.waitForFunction(() => window.__arcade?.ready === true);
+  const w0 = await world(page);
+  expect(w0.traffic).toBeGreaterThan(10);
+  expect(w0.peds).toBeGreaterThan(10);
+  expect(w0.mission).toBeNull();
+
+  await cmd(page, `tp:${w0.spots[0]!.x},${w0.spots[0]!.z}`);
+  await expect.poll(async () => (await world(page)).mission?.label, { timeout: 10_000 }).toBeTruthy();
+  await expect(page.locator('.hc-job')).toContainText('s');
+
+  const target = (await world(page)).mission!.target;
+  await cmd(page, `tp:${target.x},${target.z}`);
+  await expect.poll(async () => (await world(page)).deliveries, { timeout: 10_000 }).toBeGreaterThanOrEqual(1);
+  expect((await world(page)).cash).toBeGreaterThan(w0.cash + 40);
+  expect(await page.evaluate(() => window.__arcade!.errors)).toEqual([]);
+});
+
+test('harbor-city: day/night clock runs and night renders without errors', async ({ page }) => {
+  await page.goto('/games/harbor-city/?seed=2&time=22');
+  await page.waitForFunction(() => window.__arcade?.ready === true);
+  const h0 = (await world(page)).hour;
+  expect(h0).toBeGreaterThan(21.9);
+  await page.waitForTimeout(500);
+  await expect(page.locator('.hud-stats')).toContainText(':');
+  expect(await page.evaluate(() => window.__arcade!.errors)).toEqual([]);
+});
+
+test('harbor-city: touch overlay drives the car', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  await page.goto('/games/harbor-city/?seed=1&touch=1');
+  await page.waitForFunction(() => window.__arcade?.ready === true);
+  await cmd(page, 'hide-intro');
+  await expect(page.locator('.hc-stick')).toBeVisible();
+  await page.locator('.hc-btn', { hasText: 'ENTER' }).dispatchEvent('pointerdown', { pointerId: 7 });
+  await expect.poll(async () => (await world(page)).mode).toBe('driving');
+  const box = (await page.locator('.hc-stick').boundingBox())!;
+  const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+  await page.locator('.hc-stick').dispatchEvent('pointerdown', { pointerId: 3, clientX: cx, clientY: cy - 50 });
+  await expect.poll(async () => Math.abs((await world(page)).speed), { timeout: 10_000 }).toBeGreaterThan(5);
+  await page.locator('.hc-stick').dispatchEvent('pointerup', { pointerId: 3 });
+  await ctx.close();
+});

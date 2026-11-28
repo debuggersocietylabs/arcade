@@ -1,4 +1,6 @@
 import { Rng } from '@shared/rng';
+import type { WorldExtras } from './world';
+import { createExtras, stepWorld } from './world';
 
 /**
  * Pure rules for Harbor City, an open-world sandbox. No Babylon, no DOM.
@@ -37,7 +39,19 @@ export const MAX_EXIT_SPEED = 10;
 export const PICKUP_RADIUS = 2.4;
 
 export interface Building { x: number; z: number; w: number; d: number; h: number; tint: number }
-export interface Vehicle { id: number; x: number; z: number; heading: number; speed: number; color: string; occupied: boolean }
+export type VehicleKind = 'sedan' | 'hatch' | 'wagon' | 'taxi' | 'truck' | 'bike';
+export interface VehicleSpec { maxSpeed: number; accel: number; turn: number; radius: number; label: string }
+/** Per-vehicle handling: the sports-ish hatch is quick, the truck heavy and slow to turn, the bike nimble. */
+export const VEHICLE_SPECS: Record<VehicleKind, VehicleSpec> = {
+  sedan: { maxSpeed: 32, accel: 16, turn: 1.9, radius: 1.8, label: 'Sedan' },
+  hatch: { maxSpeed: 36, accel: 20, turn: 2.1, radius: 1.7, label: 'Hot hatch' },
+  wagon: { maxSpeed: 29, accel: 14, turn: 1.8, radius: 1.9, label: 'Wagon' },
+  taxi: { maxSpeed: 31, accel: 16, turn: 1.9, radius: 1.8, label: 'Taxi' },
+  truck: { maxSpeed: 24, accel: 10, turn: 1.4, radius: 2.4, label: 'Truck' },
+  bike: { maxSpeed: 38, accel: 24, turn: 2.8, radius: 1.0, label: 'Scooter' },
+};
+export const VEHICLE_KINDS = Object.keys(VEHICLE_SPECS) as VehicleKind[];
+export interface Vehicle { id: number; x: number; z: number; heading: number; speed: number; color: string; occupied: boolean; kind: VehicleKind }
 export interface Pickup { id: number; x: number; z: number; value: number; taken: boolean }
 export interface Mover { x: number; z: number; heading: number }
 
@@ -57,6 +71,8 @@ export interface State {
   cash: number;
   crashes: number;
   nextId: number;
+  /** Mission/traffic/pedestrian state lives in sibling modules but is stored here so one State holds the world. */
+  world: WorldExtras;
 }
 
 export interface Controls {
@@ -74,6 +90,7 @@ export function createState(seed = 1): State {
   const s: State = {
     rng, time: 0, mode: 'foot', player: { x: 0, z: 0, heading: 0 }, vehicleId: null,
     vehicles: [], buildings: [], parks: [], pickups: [], cash: 0, crashes: 0, nextId: 1,
+    world: undefined as unknown as WorldExtras,
   };
 
   // Buildings: 2x2 lots per block, taller toward the city centre; ~12% of blocks are parks.
@@ -98,17 +115,22 @@ export function createState(seed = 1): State {
 
   // Parked cars along the right-hand side of road segments; the first is right next to the spawn.
   const addCar = (x: number, z: number, heading: number) => {
-    s.vehicles.push({ id: s.nextId++, x, z, heading, speed: 0, color: rng.pick(CAR_COLORS), occupied: false });
+    s.vehicles.push({ id: s.nextId++, x, z, heading, speed: 0, color: rng.pick(CAR_COLORS), occupied: false, kind: 'sedan' });
   };
   addCar(2.5, 2.5, 0);
-  for (let n = 0; n < 14; n++) {
+  for (let n = 0; n < 22; n++) {
     const line = roadLine(rng.int(0, BLOCKS));
     const t = (rng.next() * 2 - 1) * (HALF - 10);
-    if (rng.next() < 0.5) addCar(line + 3, t, 0); // road runs along Z
-    else addCar(t, line - 3, Math.PI / 2); // road runs along X
+    if (rng.next() < 0.5) addCar(line + 4.4, t, 0); // road runs along Z
+    else addCar(t, line - 4.4, Math.PI / 2); // road runs along X
   }
   // Cars must not start inside intersections or each other.
   s.vehicles = s.vehicles.filter((v, idx, all) => all.findIndex((o) => Math.hypot(o.x - v.x, o.z - v.z) < 6) === idx);
+
+  // Vehicle kinds use their own RNG so the layout above stays stable. The spawn car is always a sedan.
+  const kindRng = new Rng(seed * 7919 + 13);
+  const spread: VehicleKind[] = ['sedan', 'hatch', 'wagon', 'taxi', 'truck', 'bike', 'hatch', 'sedan', 'bike', 'truck'];
+  s.vehicles.forEach((v, i) => { if (i > 0) v.kind = kindRng.pick(spread); });
 
   // Cash on the roads.
   for (let n = 0; n < 60; n++) {
@@ -117,6 +139,7 @@ export function createState(seed = 1): State {
     const alongZ = rng.next() < 0.5;
     s.pickups.push({ id: s.nextId++, x: alongZ ? line : t, z: alongZ ? t : line, value: rng.int(5, 15) * 10, taken: false });
   }
+  s.world = createExtras(seed, s);
   return s;
 }
 
@@ -209,29 +232,30 @@ export function focus(s: State): Mover {
 
 // ---- simulation ----
 function stepVehicle(s: State, v: Vehicle, dt: number, c: Controls): void {
+  const spec = VEHICLE_SPECS[v.kind];
   if (v.occupied) {
     const t = c.throttle;
-    if (t > 0) v.speed += (v.speed < 0 ? BRAKE : ACCEL) * t * dt;
+    if (t > 0) v.speed += (v.speed < 0 ? BRAKE : spec.accel) * t * dt;
     else if (t < 0) v.speed -= (v.speed > 0 ? BRAKE : REVERSE_ACCEL) * -t * dt;
     else v.speed -= Math.sign(v.speed) * Math.min(Math.abs(v.speed), 4 * dt); // rolling friction
     if (c.handbrake) v.speed -= Math.sign(v.speed) * Math.min(Math.abs(v.speed), HANDBRAKE * dt);
     const grip = clamp(v.speed / 6, -1, 1);
-    v.heading += c.steer * TURN_RATE * grip * (1 - 0.35 * Math.abs(v.speed) / MAX_SPEED) * dt;
+    v.heading += c.steer * spec.turn * grip * (1 - 0.35 * Math.abs(v.speed) / spec.maxSpeed) * dt;
   } else {
     v.speed -= Math.sign(v.speed) * Math.min(Math.abs(v.speed), 14 * dt); // parked: brakes on
   }
-  v.speed = clamp(v.speed - v.speed * 0.12 * dt, -MAX_REVERSE, MAX_SPEED);
+  v.speed = clamp(v.speed - v.speed * 0.12 * dt, -MAX_REVERSE, spec.maxSpeed);
   v.x += Math.sin(v.heading) * v.speed * dt;
   v.z += Math.cos(v.heading) * v.speed * dt;
 
-  if (resolveBuildings(s.buildings, v, CAR_RADIUS)) {
+  if (resolveBuildings(s.buildings, v, spec.radius)) {
     if (Math.abs(v.speed) > 6 && v.occupied) s.crashes++;
     v.speed *= -0.25;
   }
   for (const o of s.vehicles) {
     if (o === v) continue;
     const dx = v.x - o.x, dz = v.z - o.z;
-    const dist = Math.hypot(dx, dz), min = CAR_RADIUS * 2;
+    const dist = Math.hypot(dx, dz), min = spec.radius + VEHICLE_SPECS[o.kind].radius;
     if (dist < min && dist > 1e-6) {
       const push = (min - dist) / 2;
       v.x += (dx / dist) * push; v.z += (dz / dist) * push;
@@ -256,7 +280,7 @@ export function step(s: State, dt: number, c: Controls = NO_CONTROLS): void {
     p.z += Math.cos(p.heading) * c.throttle * speed * dt;
     resolveBuildings(s.buildings, p, PLAYER_RADIUS);
     for (const v of s.vehicles) {
-      const dx = p.x - v.x, dz = p.z - v.z, dist = Math.hypot(dx, dz), min = CAR_RADIUS + PLAYER_RADIUS - 0.4;
+      const dx = p.x - v.x, dz = p.z - v.z, dist = Math.hypot(dx, dz), min = VEHICLE_SPECS[v.kind].radius + PLAYER_RADIUS - 0.4;
       if (dist < min && dist > 1e-6) { p.x = v.x + (dx / dist) * min; p.z = v.z + (dz / dist) * min; }
     }
     clampWorld(p);
@@ -264,6 +288,8 @@ export function step(s: State, dt: number, c: Controls = NO_CONTROLS): void {
     const v = controlledVehicle(s);
     if (v) { p.x = v.x; p.z = v.z; p.heading = v.heading; }
   }
+
+  stepWorld(s, dt);
 
   // Cash pickups (on foot or by car).
   const f = focus(s);

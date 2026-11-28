@@ -1,57 +1,127 @@
 import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
-import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Axis } from '@babylonjs/core/Maths/math.axis';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
+import { SpotLight } from '@babylonjs/core/Lights/spotLight';
+import { GlowLayer } from '@babylonjs/core/Layers/glowLayer';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import type { AssetContainer } from '@babylonjs/core/assetContainer';
+import type { AnimationGroup } from '@babylonjs/core/Animations/animationGroup';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Scene } from '@babylonjs/core/scene';
 import { createScene, emissiveMaterial, litMaterial } from '@shared/engine';
 import { createInput } from '@shared/input';
+import { loadModel } from '@shared/models';
+import { Rng } from '@shared/rng';
 import { getHighScore, submitHighScore } from '@shared/storage';
 import type { GameContext, GameFactory, GameInstance } from '@shared/types';
 import {
-  BLOCK, BLOCKS, HALF, ROAD, WORLD_LIMIT, blockCenter, controlledVehicle, createState, focus, interact,
-  nearestEnterable, roadLine, step, type Controls,
+  BLOCK, BLOCKS, HALF, PITCH, ROAD, VEHICLE_SPECS, WORLD_LIMIT, blockCenter, controlledVehicle, createState, focus, interact,
+  nearestEnterable, resolveBuildings, roadLine, step, type Controls, type VehicleKind,
 } from './logic';
+import { clockText, lightingAt } from './daynight';
+import { JOB_INFO } from './missions';
+import { SIDEWALK_R } from './traffic';
+import { buildCityMesh, createFacade, thinInstanceModel } from './art';
+import { createUi } from './ui';
+
+import sedanUrl from './assets/vehicles/car-sedan.glb?url';
+import hatchUrl from './assets/vehicles/car-hatchback.glb?url';
+import wagonUrl from './assets/vehicles/car-stationwagon.glb?url';
+import taxiUrl from './assets/vehicles/car-taxi.glb?url';
+import truckUrl from './assets/vehicles/truck.glb?url';
+import bikeUrl from './assets/vehicles/motorcycle.glb?url';
+import charUrl from './assets/characters/character.glb?url';
+import treesUrl from './assets/nature/trees.glb?url';
+import treesTallUrl from './assets/nature/trees-tall.glb?url';
+import lightUrl from './assets/props/streetlight.glb?url';
+import benchUrl from './assets/props/bench.glb?url';
+import hydrantUrl from './assets/props/fire-hydrant.glb?url';
+import bushUrl from './assets/props/bush.glb?url';
+import trashUrl from './assets/props/trash.glb?url';
+import dumpsterUrl from './assets/props/dumpster.glb?url';
+import fountainUrl from './assets/props/fountain.glb?url';
+import towerUrl from './assets/props/water-tower.glb?url';
+import coinUrl from './assets/props/coin.glb?url';
+import asphaltUrl from './assets/textures/asphalt-color.jpg?url';
+import pavingUrl from './assets/textures/paving-color.jpg?url';
+import grassUrl from './assets/textures/grass-color.jpg?url';
 
 const SLUG = 'harbor-city';
-const SKY = '#9fd0ff';
-const BUILDING_TINTS = ['#c9d6e8', '#e8cfc0', '#b8c4d6', '#d9d2e9', '#a9bcc9'];
+const BUILDING_TINTS = ['#e4ebf5', '#f3dccb', '#d3dbe8', '#e6dff2', '#c7dad8', '#f0e4b8'];
 
-interface VehicleView { root: TransformNode; wheels: Mesh[] }
+/** glTF model scale + ground offset per vehicle kind (native models are tiny). */
+const CAR_MODEL: Record<VehicleKind, { url: string; scale: number; lift: number }> = {
+  sedan: { url: sedanUrl, scale: 4.5, lift: 0.07 },
+  hatch: { url: hatchUrl, scale: 4.8, lift: 0.07 },
+  wagon: { url: wagonUrl, scale: 4.5, lift: 0.07 },
+  taxi: { url: taxiUrl, scale: 4.5, lift: 0.07 },
+  truck: { url: truckUrl, scale: 1.9, lift: 0 },
+  bike: { url: bikeUrl, scale: 0.9, lift: 0 },
+};
 
-export const createGame: GameFactory = ({ engine, canvas, hud }: GameContext): GameInstance => {
-  const scene = createScene(engine, SKY);
+interface CarView { holder: TransformNode; wheels: TransformNode[]; blob: Mesh }
+
+export const createGame: GameFactory = async ({ engine, canvas, hud }: GameContext): Promise<GameInstance> => {
+  const params = new URLSearchParams(location.search);
+  const renderer = String(engine.getGlInfo().renderer ?? '');
+  const lowQuality = params.get('quality') === 'low' || (params.get('quality') !== 'high' && /swiftshader|llvmpipe|software/i.test(renderer));
+  const scene = createScene(engine, '#9fd0ff');
   scene.fogMode = Scene.FOGMODE_LINEAR;
-  scene.fogColor = Color3.FromHexString(SKY);
   scene.fogStart = 90;
-  scene.fogEnd = 320;
+  scene.fogEnd = 340;
 
-  new HemisphericLight('sky', new Vector3(0, 1, 0), scene).intensity = 0.75;
+  const hemi = new HemisphericLight('sky', new Vector3(0, 1, 0), scene);
+  hemi.groundColor = new Color3(0.42, 0.4, 0.38);
   const sun = new DirectionalLight('sun', new Vector3(-0.5, -1, -0.35), scene);
-  sun.intensity = 0.8;
+  const headlights = new SpotLight('headlights', Vector3.Zero(), Vector3.Forward(), 0.9, 6, scene);
+  headlights.intensity = 0;
+  headlights.diffuse = new Color3(1, 0.95, 0.8);
+  const glow = lowQuality ? null : new GlowLayer('glow', scene, { blurKernelSize: 24 });
+  if (glow) glow.intensity = 0.5;
 
   const camera = new UniversalCamera('cam', new Vector3(0, 5, -8), scene);
   camera.minZ = 0.3;
-  camera.maxZ = 600;
+  camera.maxZ = 700;
   camera.fov = 0.9;
 
-  const seedParam = Number(new URLSearchParams(location.search).get('seed'));
-  const state = createState(Number.isFinite(seedParam) && seedParam > 0 ? seedParam : 1);
+  const seedParam = Number(params.get('seed'));
+  const seed = Number.isFinite(seedParam) && seedParam > 0 ? seedParam : 1;
+  const state = createState(seed);
+  const hourParam = params.get('time');
+  if (hourParam !== null && Number.isFinite(Number(hourParam))) state.world.hour = Number(hourParam);
 
-  // ---------------- static city ----------------
+  hud.showOverlay({ title: 'HARBOR CITY', lines: ['Loading the city…'] });
+
+  // ---------------- models ----------------
+  const [sedan, hatch, wagon, taxi, truck, bike, chr, chrPlayer, trees, treesTall, lamp, bench, hydrant, bush, trash, dumpster, fountain, tower, coin] =
+    await Promise.all([sedanUrl, hatchUrl, wagonUrl, taxiUrl, truckUrl, bikeUrl, charUrl, charUrl, treesUrl, treesTallUrl, lightUrl, benchUrl, hydrantUrl, bushUrl, trashUrl, dumpsterUrl, fountainUrl, towerUrl, coinUrl]
+      .map((u) => loadModel(scene, u)));
+  const carModels: Record<string, AssetContainer> = { sedan: sedan!, hatch: hatch!, wagon: wagon!, taxi: taxi!, truck: truck!, bike: bike! };
+
+  // ---------------- ground, roads, sidewalks ----------------
+  const tex = (url: string, u: number, v: number) => {
+    const t = new Texture(url, scene);
+    t.uScale = u; t.vScale = v; t.anisotropicFilteringLevel = lowQuality ? 1 : 8;
+    return t;
+  };
   const span = HALF * 2 + ROAD * 3;
   const ground = MeshBuilder.CreateGround('ground', { width: span + 400, height: span + 400 }, scene);
-  ground.material = litMaterial(scene, 'asphalt', '#2f3138', 0);
-  const grass = litMaterial(scene, 'grass', '#58a652', 0);
-  const sidewalk = litMaterial(scene, 'sidewalk', '#9a9ca6', 0);
+  const asphalt = litMaterial(scene, 'asphalt', '#ffffff', 0);
+  asphalt.diffuseTexture = tex(asphaltUrl, (span + 400) / 10, (span + 400) / 10);
+  asphalt.diffuseColor = new Color3(0.72, 0.76, 0.84); // cancels the reddish stains in the source texture
+  ground.material = asphalt;
   const lineMat = emissiveMaterial(scene, 'lane', '#f3e9a6');
+  const whiteMat = emissiveMaterial(scene, 'zebra', '#a9acb4');
 
   const thin = (proto: Mesh, matrices: Matrix[]) => {
-    proto.isVisible = true;
-    for (const m of matrices) proto.thinInstanceAdd(m);
+    for (const m of matrices) proto.thinInstanceAdd(m, false);
+    proto.thinInstanceRefreshBoundingInfo(true);
+    proto.alwaysSelectAsActiveMesh = true;
     proto.freezeWorldMatrix();
     return proto;
   };
@@ -65,14 +135,18 @@ export const createGame: GameFactory = ({ engine, canvas, hud }: GameContext): G
     }
   }
   const sidewalkProto = MeshBuilder.CreateBox('sidewalk', { width: BLOCK, height: 0.2, depth: BLOCK }, scene);
-  sidewalkProto.material = sidewalk;
+  const paving = litMaterial(scene, 'paving', '#ffffff', 0);
+  paving.diffuseTexture = tex(pavingUrl, 5, 5);
+  sidewalkProto.material = paving;
   thin(sidewalkProto, sidewalkBlocks);
   const parkProto = MeshBuilder.CreateBox('park', { width: BLOCK, height: 0.2, depth: BLOCK }, scene);
+  const grass = litMaterial(scene, 'grass', '#ffffff', 0);
+  grass.diffuseTexture = tex(grassUrl, 5, 5);
   parkProto.material = grass;
   thin(parkProto, parkBlocks);
 
-  // Dashed centre lines (skipping intersections).
-  const dashZ: Matrix[] = [], dashX: Matrix[] = [];
+  // Dashed centre lines (skipping intersections) and zebra crossings at every junction.
+  const dashZ: Matrix[] = [], dashX: Matrix[] = [], zebraZ: Matrix[] = [], zebraX: Matrix[] = [];
   for (let j = 0; j <= BLOCKS; j++) {
     const line = roadLine(j);
     for (let t = -HALF; t <= HALF; t += 8) {
@@ -81,28 +155,34 @@ export const createGame: GameFactory = ({ engine, canvas, hud }: GameContext): G
       dashZ.push(Matrix.Translation(line, 0.03, t));
       dashX.push(Matrix.Translation(t, 0.03, line));
     }
+    for (let q = 0; q <= BLOCKS; q++) {
+      const cx = line, cz = roadLine(q);
+      for (let s = -4.9; s <= 5; s += 1.4) {
+        for (const side of [-1, 1]) {
+          zebraZ.push(Matrix.Translation(cx + s, 0.035, cz + side * 8.4)); // crossing the N-S road
+          zebraX.push(Matrix.Translation(cx + side * 8.4, 0.035, cz + s)); // crossing the E-W road
+        }
+      }
+    }
   }
-  const dashZProto = MeshBuilder.CreateBox('dashZ', { width: 0.3, height: 0.02, depth: 3 }, scene);
-  const dashXProto = MeshBuilder.CreateBox('dashX', { width: 3, height: 0.02, depth: 0.3 }, scene);
-  for (const p of [dashZProto, dashXProto]) p.material = lineMat;
-  thin(dashZProto, dashZ);
-  thin(dashXProto, dashX);
-
-  // Buildings: one prototype per tint, scaled instances.
-  const buildingProtos = BUILDING_TINTS.map((c, i) => {
-    const m = MeshBuilder.CreateBox(`building${i}`, { size: 1 }, scene);
-    m.material = litMaterial(scene, `building${i}`, c, 0.05);
-    m.isVisible = false;
+  const mk = (name: string, w: number, d: number, mat: typeof lineMat) => {
+    const m = MeshBuilder.CreateBox(name, { width: w, height: 0.02, depth: d }, scene);
+    m.material = mat;
     return m;
-  });
-  for (const [n, b] of state.buildings.entries()) {
-    const inst = buildingProtos[b.tint % buildingProtos.length]!.createInstance(`b${n}`);
-    inst.position.set(b.x, b.h / 2, b.z);
-    inst.scaling.set(b.w, b.h, b.d);
-    inst.freezeWorldMatrix();
-  }
+  };
+  thin(mk('dashZ', 0.3, 3, lineMat), dashZ);
+  thin(mk('dashX', 3, 0.3, lineMat), dashX);
+  thin(mk('zebraZ', 0.7, 2.6, whiteMat), zebraZ);
+  thin(mk('zebraX', 2.6, 0.7, whiteMat), zebraX);
 
-  // World edge barriers so the boundary reads as intentional.
+  // ---------------- buildings (one merged mesh with lit windows) ----------------
+  const facade = createFacade(scene, seed);
+  const city = buildCityMesh(scene, state.buildings, BUILDING_TINTS);
+  city.material = facade.material;
+  const tallest = [...state.buildings].sort((a, b) => b.h - a.h).slice(0, 7);
+  thinInstanceModel(tower!, scene, tallest.map((b) => Matrix.Scaling(7, 7, 7).multiply(Matrix.Translation(b.x, b.h, b.z))));
+
+  // Edge barriers.
   const barrierMat = emissiveMaterial(scene, 'barrier', '#ff9f43');
   for (const [x, z, w, d] of [
     [0, WORLD_LIMIT + 1, WORLD_LIMIT * 2 + 2, 0.6], [0, -WORLD_LIMIT - 1, WORLD_LIMIT * 2 + 2, 0.6],
@@ -113,48 +193,170 @@ export const createGame: GameFactory = ({ engine, canvas, hud }: GameContext): G
     b.position.set(x, 0.5, z);
   }
 
-  // ---------------- vehicles ----------------
-  const wheelMat = litMaterial(scene, 'wheel', '#15151a', 0);
-  const glassMat = litMaterial(scene, 'glass', '#1c2733', 0.6);
-  const lightMat = emissiveMaterial(scene, 'headlight', '#fff6c0');
-  const bodyMats = new Map<string, ReturnType<typeof litMaterial>>();
-  const bodyMat = (hex: string) => {
-    let m = bodyMats.get(hex);
-    if (!m) bodyMats.set(hex, (m = litMaterial(scene, `car${hex}`, hex, 0.4)));
-    return m;
-  };
-
-  const buildCar = (id: number, color: string): VehicleView => {
-    const root = new TransformNode(`car${id}`, scene);
-    const part = (m: Mesh, x: number, y: number, z: number) => {
-      m.parent = root;
-      m.position.set(x, y, z);
-      return m;
-    };
-    part(MeshBuilder.CreateBox('body', { width: 1.9, height: 0.6, depth: 4.2 }, scene), 0, 0.65, 0).material = bodyMat(color);
-    part(MeshBuilder.CreateBox('cabin', { width: 1.65, height: 0.55, depth: 2.1 }, scene), 0, 1.2, -0.25).material = glassMat;
-    for (const x of [-0.7, 0.7]) part(MeshBuilder.CreateBox('hl', { width: 0.35, height: 0.2, depth: 0.1 }, scene), x, 0.7, 2.12).material = lightMat;
-    const wheels: Mesh[] = [];
-    for (const [x, z] of [[-1, 1.35], [1, 1.35], [-1, -1.35], [1, -1.35]] as const) {
-      const w = MeshBuilder.CreateCylinder('wheel', { diameter: 0.7, height: 0.3, tessellation: 14 }, scene);
-      w.rotation.z = Math.PI / 2;
-      w.material = wheelMat;
-      wheels.push(part(w, x * 0.95, 0.35, z));
+  // ---------------- scenery: parks, props, street lights ----------------
+  const srng = new Rng(seed + 555);
+  const parkTiles: Matrix[] = [], parkTilesTall: Matrix[] = [], fountains: Matrix[] = [];
+  for (const p of state.parks) {
+    const tile = 10;
+    for (let a = 0; a < 4; a++) {
+      for (let b = 0; b < 4; b++) {
+        if ((a === 1 || a === 2) && (b === 1 || b === 2)) continue; // plaza in the middle
+        const m = Matrix.RotationY((srng.int(0, 3) * Math.PI) / 2).multiply(Matrix.Scaling(tile, tile, tile))
+          .multiply(Matrix.Translation(p.x - 15 + a * tile, 0.2, p.z - 15 + b * tile));
+        (srng.next() < 0.5 ? parkTiles : parkTilesTall).push(m);
+      }
     }
-    return { root, wheels };
-  };
-  const carViews = new Map<number, VehicleView>(state.vehicles.map((v) => [v.id, buildCar(v.id, v.color)]));
+    fountains.push(Matrix.Scaling(11, 11, 11).multiply(Matrix.Translation(p.x, 0.2, p.z)));
+  }
+  thinInstanceModel(trees!, scene, parkTiles);
+  thinInstanceModel(treesTall!, scene, parkTilesTall);
+  thinInstanceModel(fountain!, scene, fountains);
 
-  // ---------------- player + pickups ----------------
-  const playerMesh = MeshBuilder.CreateCapsule('player', { radius: 0.38, height: 1.8 }, scene);
-  playerMesh.material = litMaterial(scene, 'player', '#ff5e57', 0.1);
-  const cashMat = emissiveMaterial(scene, 'cash', '#7dff8a');
+  const props: Record<'bench' | 'hydrant' | 'bush' | 'trash' | 'dumpster', Matrix[]> = { bench: [], hydrant: [], bush: [], trash: [], dumpster: [] };
+  const lampMats: Matrix[] = [], lampGlow: Matrix[] = [], poolMats: Matrix[] = [];
+  const edge = BLOCK / 2 - 0.9;
+  for (let i = 0; i < BLOCKS; i++) {
+    for (let k = 0; k < BLOCKS; k++) {
+      const cx = blockCenter(i), cz = blockCenter(k);
+      const isPark = parkKeys.has(`${cx},${cz}`);
+      // Street lights on two opposite corners of each block, leaning over the road.
+      for (const s of [1, -1]) {
+        const lx = cx + s * edge, lz = cz + s * edge;
+        const yaw = Math.atan2(-s, -s) + Math.PI * 0.5; // arm points away from the block centre (checked visually)
+        lampMats.push(Matrix.RotationY(yaw).multiply(Matrix.Scaling(6.5, 6.5, 6.5)).multiply(Matrix.Translation(lx, 0.2, lz)));
+        lampGlow.push(Matrix.Translation(lx + s * 1.2, 6.15, lz + s * 1.2));
+        poolMats.push(Matrix.Translation(lx + s * 2.2, 0.23, lz + s * 2.2));
+      }
+      const pick = (arr: Matrix[], x: number, z: number, yaw: number, sc: number) =>
+        arr.push(Matrix.RotationY(yaw).multiply(Matrix.Scaling(sc, sc, sc)).multiply(Matrix.Translation(x, 0.2, z)));
+      const r = SIDEWALK_R + 0.6;
+      for (const [x, z, yaw] of [[r, 8, Math.PI / 2], [-8, r, 0], [-r, -9, -Math.PI / 2], [10, -r, Math.PI]] as const) {
+        if (isPark) continue;
+        const roll = srng.next();
+        const at = (dx: number, dz: number) => [cx + x + dx, cz + z + dz] as const;
+        if (roll < 0.3) pick(props.bench, ...at(0, 0), yaw, 5);
+        else if (roll < 0.5) pick(props.bush, ...at(0, 0), yaw, 5);
+        else if (roll < 0.65) pick(props.dumpster, ...at(0, 0), yaw, 5);
+        else if (roll < 0.8) pick(props.trash, ...at(0, 0), yaw, 5);
+      }
+      pick(props.hydrant, cx + edge - 1.5, cz - edge, 0, 5);
+    }
+  }
+  thinInstanceModel(bench!, scene, props.bench);
+  thinInstanceModel(hydrant!, scene, props.hydrant);
+  thinInstanceModel(bush!, scene, props.bush);
+  thinInstanceModel(trash!, scene, props.trash);
+  thinInstanceModel(dumpster!, scene, props.dumpster);
+  thinInstanceModel(lamp!, scene, lampMats);
+  const lampHeadMat = emissiveMaterial(scene, 'lamphead', '#ffe9a8');
+  const lampHead = MeshBuilder.CreateSphere('lamphead', { diameter: 0.7, segments: 6 }, scene);
+  lampHead.material = lampHeadMat;
+  thin(lampHead, lampGlow);
+  const poolMat = emissiveMaterial(scene, 'pool', '#ffd98a');
+  poolMat.alpha = 0;
+  const pool = MeshBuilder.CreateDisc('pool', { radius: 5.5, tessellation: 20 }, scene);
+  pool.rotation.x = Math.PI / 2;
+  pool.bakeCurrentTransformIntoVertices();
+  pool.material = poolMat;
+  thin(pool, poolMats);
+
+  // ---------------- vehicles ----------------
+  const blobMat = litMaterial(scene, 'blob', '#000000', 0);
+  blobMat.alpha = 0.38;
+  blobMat.disableLighting = true;
+  const makeCar = (name: string, kind: VehicleKind): CarView => {
+    const cfg = CAR_MODEL[kind];
+    const entries = carModels[kind]!.instantiateModelsToScene((n) => `${name}_${n}`, false);
+    const holder = new TransformNode(name, scene);
+    const model = entries.rootNodes[0] as TransformNode;
+    model.parent = holder;
+    model.scaling.scaleInPlace(cfg.scale);
+    model.position.y = cfg.lift * cfg.scale;
+    const wheels = model.getChildTransformNodes(false).filter((n) => /wheel/i.test(n.name));
+    const blob = MeshBuilder.CreateDisc(`${name}_blob`, { radius: 1.5, tessellation: 12 }, scene);
+    blob.rotation.x = Math.PI / 2;
+    blob.scaling.set(1.1, kind === 'bike' ? 1.3 : 1.9, 1);
+    blob.bakeCurrentTransformIntoVertices();
+    blob.position.y = 0.04;
+    blob.material = blobMat;
+    blob.parent = holder;
+    return { holder, wheels, blob };
+  };
+  const spin = (n: TransformNode, angle: number) => {
+    const q = n.rotationQuaternion ?? Quaternion.FromEulerAngles(n.rotation.x, n.rotation.y, n.rotation.z);
+    n.rotationQuaternion = q.multiply(Quaternion.RotationAxis(Axis.X, angle));
+  };
+  const carViews = new Map<number, CarView>(state.vehicles.map((v) => [v.id, makeCar(`car${v.id}`, v.kind)]));
+  const trafficViews = state.world.traffic.map((t) => makeCar(`ai${t.id}`, t.kind));
+
+  // ---------------- pedestrians (friendly robots) ----------------
+  const pedMats = state.world.peds.map(() => Matrix.Identity());
+  const pedMeshes = thinInstanceModel(chr!, scene, pedMats);
+  const PED_YAW = 0;
+
+  // ---------------- player ----------------
+  const pEntries = chrPlayer!.instantiateModelsToScene((n) => `player_${n}`, false);
+  const playerRoot = new TransformNode('player', scene);
+  const pModel = pEntries.rootNodes[0] as TransformNode;
+  pModel.parent = playerRoot;
+  pModel.scaling.scaleInPlace(1.7);
+  const anims: Record<string, AnimationGroup | undefined> = Object.fromEntries(pEntries.animationGroups.map((g) => [g.name.replace(/^.*?(idle|walk|jump|static)$/i, '$1').toLowerCase(), g]));
+  let curAnim = '';
+  const playAnim = (name: string) => {
+    if (curAnim === name) return;
+    anims[curAnim]?.stop();
+    curAnim = name;
+    anims[name]?.start(true);
+  };
+  playAnim('idle');
+  const playerBlob = MeshBuilder.CreateDisc('pblob', { radius: 0.7, tessellation: 10 }, scene);
+  playerBlob.rotation.x = Math.PI / 2;
+  playerBlob.bakeCurrentTransformIntoVertices();
+  playerBlob.material = blobMat;
+  playerBlob.parent = playerRoot;
+  playerBlob.position.y = 0.04;
+
+  // ---------------- pickups, beacons ----------------
+  const coinSrc = coin!.meshes.find((m) => m.getTotalVertices() > 0) as Mesh;
+  coinSrc.parent = null;
+  coinSrc.bakeTransformIntoVertices(Matrix.Scaling(2.6, 2.6, 2.6).multiply(Matrix.Translation(0, -0.55, 0)));
+  scene.addMesh(coinSrc);
+  coinSrc.setEnabled(false);
   const pickupMeshes = state.pickups.map((p) => {
-    const m = MeshBuilder.CreateBox(`cash${p.id}`, { width: 0.9, height: 0.5, depth: 0.5 }, scene);
-    m.material = cashMat;
+    const m = coinSrc.createInstance(`cash${p.id}`);
     m.position.set(p.x, 0.9, p.z);
     return m;
   });
+  const beaconMat = emissiveMaterial(scene, 'beacon', '#ffd166');
+  beaconMat.alpha = 0.28;
+  beaconMat.disableDepthWrite = true;
+  const goalMat = emissiveMaterial(scene, 'goal', '#3ddc84');
+  goalMat.alpha = 0.32;
+  goalMat.disableDepthWrite = true;
+  const mkBeacon = (name: string, mat: typeof beaconMat, r: number) => {
+    const m = MeshBuilder.CreateCylinder(name, { diameter: r * 2, height: 50, tessellation: 20, cap: 0 }, scene);
+    m.material = mat;
+    m.position.y = 25;
+    m.isPickable = false;
+    return m;
+  };
+  const spotBeacons = state.world.missions.spots.map((sp) => {
+    const m = mkBeacon(`spot${sp.id}`, beaconMat, 3.4);
+    m.position.x = sp.x; m.position.z = sp.z;
+    return m;
+  });
+  const goalBeacon = mkBeacon('goal', goalMat, 4.6);
+  for (const m of [...spotBeacons, goalBeacon]) glow?.addExcludedMesh(m);
+  goalBeacon.setEnabled(false);
+
+  // Sun disc that follows the sky.
+  const sunMat = emissiveMaterial(scene, 'sundisc', '#fff3b0');
+  sunMat.disableLighting = true;
+  const sunDisc = MeshBuilder.CreateSphere('sundisc', { diameter: 34, segments: 8 }, scene);
+  sunDisc.material = sunMat;
+  sunDisc.infiniteDistance = true;
+  sunDisc.applyFog = false;
+  glow?.addExcludedMesh(sunDisc);
 
   // ---------------- input ----------------
   let introVisible = true;
@@ -164,95 +366,193 @@ export const createGame: GameFactory = ({ engine, canvas, hud }: GameContext): G
       hud.showOverlay(null);
     }
   };
-  hud.showOverlay({
-    title: 'HARBOR CITY',
-    lines: ['WASD / arrows: move & drive · Shift: run', 'E: enter / exit car · Space: handbrake', 'Press any key to start exploring'],
-  });
-
   const doInteract = () => {
     dismissIntro();
     interact(state);
   };
+  const ui = createUi(canvas.parentElement!, state, doInteract, params.get('touch') === '1');
   const input = createInput(canvas, (cmd) => {
-    if (cmd === 'interact' || cmd === 'tap') doInteract(); // Space ('action') is the handbrake, not interact
+    if (cmd === 'interact') doInteract();
+    else if (cmd === 'tap' && !ui.touchEnabled) doInteract(); // with the touch overlay, ENTER is a button
     else dismissIntro();
   });
-  const readControls = (): Controls => ({
-    throttle: (input.isDown('up') ? 1 : 0) - (input.isDown('down') ? 1 : 0),
-    steer: (input.isDown('right') ? 1 : 0) - (input.isDown('left') ? 1 : 0),
-    handbrake: input.isDown('action'),
-    run: input.isDown('run'),
-  });
+  const readControls = (): Controls => {
+    const t = ui.touchControls();
+    const c: Controls = {
+      throttle: (input.isDown('up') ? 1 : 0) - (input.isDown('down') ? 1 : 0),
+      steer: (input.isDown('right') ? 1 : 0) - (input.isDown('left') ? 1 : 0),
+      handbrake: input.isDown('action'),
+      run: input.isDown('run'),
+    };
+    if (t) {
+      if (t.throttle) c.throttle = t.throttle;
+      if (t.steer) c.steer = t.steer;
+      c.handbrake ||= !!t.handbrake;
+      c.run ||= !!t.run;
+    }
+    return c;
+  };
 
   // ---------------- loop ----------------
   let camHeading = 0;
   let best = getHighScore(SLUG);
-  const angleLerp = (a: number, b: number, t: number) => {
-    const d = Math.atan2(Math.sin(b - a), Math.cos(b - a));
-    return a + d * t;
+  const angleLerp = (a: number, b: number, t: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
+  const camXZ = { x: 0, z: 0 };
+  const tmpM = new Matrix();
+  const sunDirV = new Vector3();
+  let frame = 0;
+
+  const placeCar = (view: CarView, x: number, z: number, heading: number, speed: number, dt: number) => {
+    view.holder.position.set(x, 0, z);
+    view.holder.rotation.y = heading;
+    if (Math.abs(speed) > 0.2) for (const w of view.wheels) spin(w, (speed * dt) / 0.35 / 4.5 * 1.0);
   };
 
   engine.runRenderLoop(() => {
     const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
+    frame++;
     const c = readControls();
     if (introVisible && (c.throttle !== 0 || c.steer !== 0)) dismissIntro();
     step(state, dt, c);
+    const w = state.world;
 
-    // Vehicles.
-    for (const v of state.vehicles) {
-      const view = carViews.get(v.id)!;
-      view.root.position.set(v.x, 0, v.z);
-      view.root.rotation.y = v.heading;
-      for (const w of view.wheels) w.rotation.x += (v.speed * dt) / 0.35;
-    }
+    // Day / night.
+    const L = lightingAt(w.hour);
+    scene.clearColor.set(L.sky[0], L.sky[1], L.sky[2], 1);
+    scene.fogColor.set(L.sky[0], L.sky[1], L.sky[2]);
+    hemi.intensity = L.ambient;
+    hemi.groundColor.set(0.42 * L.ambient + 0.1, 0.4 * L.ambient + 0.1, 0.38 * L.ambient + 0.12);
+    sunDirV.set(L.sunDir[0], L.sunDir[1], L.sunDir[2]);
+    sun.direction.copyFrom(sunDirV);
+    sun.intensity = L.sunIntensity;
+    sunDisc.position.copyFrom(sunDirV).scaleInPlace(-500);
+    sunMat.emissiveColor.set(1, 0.95 - L.night * 0.2, 0.7 + L.night * 0.3).scaleInPlace(L.night > 0.8 ? 0.0 : 1);
+    facade.setNight(L.night);
+    lampHeadMat.emissiveColor.set(1, 0.9, 0.65).scaleInPlace(0.25 + L.night * 0.75);
+    poolMat.alpha = Math.max(0, L.night - 0.3) * 0.13;
+    scene.fogEnd = 340 - L.night * 90;
+
+    // Vehicles (parked / driven).
+    for (const v of state.vehicles) placeCar(carViews.get(v.id)!, v.x, v.z, v.heading, v.speed, dt);
+    w.traffic.forEach((t, i) => placeCar(trafficViews[i]!, t.x, t.z, t.heading, t.speed, dt));
     const driving = controlledVehicle(state);
-    playerMesh.setEnabled(!driving);
-    playerMesh.position.set(state.player.x, 0.9, state.player.z);
-    playerMesh.rotation.y = state.player.heading;
+    const f = focus(state);
 
-    // Pickups.
+    // Player (hidden while driving).
+    playerRoot.setEnabled(!driving);
+    playerRoot.position.set(state.player.x, 0.2, state.player.z);
+    playerRoot.rotation.y = state.player.heading + PED_YAW;
+    playAnim(c.throttle !== 0 && !driving ? 'walk' : 'idle');
+
+    // Pedestrians: matrices rewritten each frame, one buffer upload per mesh.
+    w.peds.forEach((p, i) => {
+      const bob = Math.abs(Math.sin(state.time * 7 + i)) * 0.05;
+      Matrix.RotationYToRef(p.heading + PED_YAW, tmpM);
+      tmpM.multiplyToRef(Matrix.Scaling(1.5, 1.5, 1.5), tmpM);
+      tmpM.setTranslationFromFloats(p.x, 0.2 + bob, p.z);
+      for (const m of pedMeshes) m.thinInstanceSetMatrixAt(i, tmpM, false);
+    });
+    for (const m of pedMeshes) m.thinInstanceBufferUpdated('matrix');
+
+    // Pickups and beacons.
     state.pickups.forEach((p, i) => {
       const m = pickupMeshes[i]!;
       m.setEnabled(!p.taken);
       m.rotation.y = state.time * 2.5;
-      m.position.y = 0.9 + Math.sin(state.time * 3 + i) * 0.15;
+      m.position.y = 1.1 + Math.sin(state.time * 3 + i) * 0.15;
     });
+    const mis = w.missions;
+    mis.spots.forEach((sp, i) => spotBeacons[i]!.setEnabled(!mis.active && sp.cooldown === 0));
+    if (mis.active) {
+      const t = mis.active.waypoints[mis.active.index]!;
+      goalBeacon.setEnabled(true);
+      goalBeacon.position.x = t.x; goalBeacon.position.z = t.z;
+      goalBeacon.scaling.x = goalBeacon.scaling.z = 1 + Math.sin(state.time * 4) * 0.08;
+    } else goalBeacon.setEnabled(false);
 
-    // Chase camera.
-    const f = focus(state);
+    // Chase camera, pushed out of buildings so it never sits inside a wall.
     camHeading = angleLerp(camHeading, f.heading, 1 - Math.exp(-dt * (driving ? 3.5 : 6)));
     const speed = driving ? Math.abs(driving.speed) : 0;
-    const dist = driving ? 10 + speed * 0.12 : 6.5;
+    const dist = driving ? (driving.kind === 'truck' ? 12.5 : 10) + speed * 0.12 : 6.5;
     const height = driving ? 4.6 + speed * 0.04 : 3.2;
-    const target = new Vector3(f.x, driving ? 1.4 : 1.6, f.z);
-    const wanted = new Vector3(f.x - Math.sin(camHeading) * dist, height, f.z - Math.cos(camHeading) * dist);
-    camera.position = Vector3.Lerp(camera.position, wanted, 1 - Math.exp(-dt * 8));
-    camera.setTarget(target.add(new Vector3(Math.sin(camHeading) * 3, 0, Math.cos(camHeading) * 3)));
+    const wantedX = f.x - Math.sin(camHeading) * dist, wantedZ = f.z - Math.cos(camHeading) * dist;
+    camXZ.x = wantedX; camXZ.z = wantedZ;
+    if (resolveBuildings(state.buildings, camXZ, 1.6)) {
+      // Slide along the wall but stay within reach of the target.
+      const dx = camXZ.x - f.x, dz = camXZ.z - f.z, d = Math.hypot(dx, dz);
+      if (d > dist) { camXZ.x = f.x + (dx / d) * dist; camXZ.z = f.z + (dz / d) * dist; }
+    }
+    const k = 1 - Math.exp(-dt * 8);
+    camera.position.x += (camXZ.x - camera.position.x) * k;
+    camera.position.y += (height - camera.position.y) * k;
+    camera.position.z += (camXZ.z - camera.position.z) * k;
+    camera.setTarget(new Vector3(f.x + Math.sin(camHeading) * 3, driving ? 1.4 : 1.6, f.z + Math.cos(camHeading) * 3));
     camera.fov = 0.9 + Math.min(speed / 32, 1) * 0.2;
+
+    // Headlights for the player's vehicle after dark.
+    if (driving && L.night > 0.25) {
+      headlights.position.set(driving.x + Math.sin(driving.heading) * 2.2, 1.0, driving.z + Math.cos(driving.heading) * 2.2);
+      headlights.direction.set(Math.sin(driving.heading), -0.12, Math.cos(driving.heading));
+      headlights.intensity = L.night * 1.0;
+    } else headlights.intensity = 0;
 
     // HUD.
     if (state.cash > best) best = submitHighScore(SLUG, state.cash);
-    hud.setStats({ Cash: `$${state.cash}`, Best: `$${best}`, ...(driving ? { Speed: `${Math.round(Math.abs(driving.speed) * 3.6)} km/h` } : {}) });
-    if (driving) hud.setHint(Math.abs(driving.speed) > 10 ? null : 'E: exit car');
-    else hud.setHint(nearestEnterable(state) ? 'E: enter car' : null);
+    hud.setStats({
+      Cash: `$${state.cash}`, Best: `$${best}`, Time: clockText(w.hour),
+      ...(driving ? { Speed: `${Math.round(Math.abs(driving.speed) * 3.6)} km/h` } : {}),
+    });
+    if (driving) hud.setHint(Math.abs(driving.speed) > 10 ? null : `${ui.touchEnabled ? 'ENTER' : 'E'}: exit ${VEHICLE_SPECS[driving.kind].label.toLowerCase()}`);
+    else {
+      const near = nearestEnterable(state);
+      hud.setHint(near ? `${ui.touchEnabled ? 'ENTER' : 'E'}: drive ${VEHICLE_SPECS[near.kind].label.toLowerCase()}` : null);
+    }
+    if (frame % 2 === 0) ui.update(state, { speed });
 
     scene.render();
+  });
+
+  hud.showOverlay({
+    title: 'HARBOR CITY',
+    lines: ui.touchEnabled
+      ? ['Left stick: walk & drive · ENTER: get in/out of a car', 'Drive to a yellow marker to take a delivery job', 'Touch the stick to start']
+      : ['WASD / arrows: move & drive · Shift: run', 'E: enter / exit car · Space: handbrake', 'Drive to a yellow marker to take a job · Press any key'],
   });
 
   return {
     dispose() {
       engine.stopRenderLoop();
       input.dispose();
+      ui.dispose();
       scene.dispose();
       hud.dispose();
     },
-    getState: () => ({
-      mode: state.mode, cash: state.cash, crashes: state.crashes, x: focus(state).x, z: focus(state).z,
-      heading: focus(state).heading, speed: controlledVehicle(state)?.speed ?? 0,
-      canEnter: nearestEnterable(state) !== undefined,
-    }),
+    getState: () => {
+      const a = state.world.missions.active;
+      const dv = controlledVehicle(state);
+      return {
+        mode: state.mode, cash: state.cash, crashes: state.crashes, x: focus(state).x, z: focus(state).z,
+        heading: focus(state).heading, speed: dv?.speed ?? 0, canEnter: nearestEnterable(state) !== undefined,
+        vehicle: dv?.kind ?? null, hour: state.world.hour, quality: lowQuality ? 'low' : 'high',
+        traffic: state.world.traffic.length, peds: state.world.peds.length,
+        mission: a ? { kind: a.kind, label: JOB_INFO[a.kind].label, timeLeft: a.timeLeft, index: a.index, stops: a.waypoints.length, target: a.waypoints[a.index] } : null,
+        deliveries: state.world.missions.deliveries, failures: state.world.missions.failures,
+        spots: state.world.missions.spots.map((s) => ({ x: s.x, z: s.z, kind: s.kind })),
+      };
+    },
     command(name) {
       if (name === 'interact') doInteract();
+      else if (name.startsWith('tp:')) {
+        const [x, z] = name.slice(3).split(',').map(Number);
+        const v = controlledVehicle(state);
+        const t = v ?? state.player;
+        t.x = x!; t.z = z!;
+        if (v) { state.player.x = x!; state.player.z = z!; }
+      } else if (name.startsWith('hour:')) state.world.hour = Number(name.slice(5));
+      else if (name === 'hide-intro') dismissIntro();
     },
   };
 };
+
+// Keep PITCH referenced for tree-shaking-safe future tuning of block spacing.
+void PITCH;
