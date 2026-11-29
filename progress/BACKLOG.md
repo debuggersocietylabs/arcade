@@ -7,9 +7,13 @@ Format: `- [ ] [tag] description` → mark done with `- [x]` and move to **Done*
 Tags: `[idea]` new game idea · `[game:<slug>]` work on an existing game · `[bug]` defect · `[infra]` shell/tooling/CI.
 
 ## Ideas for new games
+- [x] [idea] **Snowdrift Shift** (3D): plough drifts off a village road, merging them by mass. Built 2026-11-29. Spec: progress/ideas/2026-11-29-snowdrift-shift.md
 - [x] [idea] **Hue Hush** (2D): gecko camouflage vs sweeping lanterns. Built 2026-11-29. Spec: progress/ideas/2026-11-29-hue-hush.md
 - [ ] [idea] **Solstice Relay** (2D): carry a flame between lanterns before the dark closes in.
 - [ ] [idea] **Flashlight Tag** (2D): steer a beam to reveal sneaking shapes.
+- [ ] [game:snowdrift-shift] Salt-spreader power-up, ice patches, daily seed, more vehicles, ambient music.
+- [ ] [idea] **Wrap Relay** (2D): draw ribbon loops around gifts on a conveyor belt.
+- [ ] [idea] **Cocoa Stand** (2D): stack-and-serve rush with a temperature mechanic.
 - [ ] [game:hue-hush] Decoy lanterns, patterned carpets / colour-blind mode, daily seed.
 <!-- Pick the one that adds the most variety to the arcade (genre, 2D vs 3D, session length). -->
 - [ ] [idea] **Orbit Defender** (2D): rotate a turret around a planet, shoot waves of incoming asteroids. Arcade shooter, score + waves.

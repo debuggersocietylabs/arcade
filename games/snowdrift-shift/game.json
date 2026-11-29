@@ -1,0 +1,11 @@
+{
+  "slug": "snowdrift-shift",
+  "title": "Snowdrift Shift",
+  "description": "Plough a snowy village road: shove drifts off the edge, merge them into giant heavy ones for big points, and don't get snowed in.",
+  "type": "3d",
+  "status": "playable",
+  "controls": "← → steer · ↑ drive · ↓ reverse · touch: hold a finger where you want to go · M mutes",
+  "emoji": "🚜",
+  "color": "#7fc8ff",
+  "added": "2026-11-29"
+}
