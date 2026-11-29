@@ -1,0 +1,11 @@
+{
+  "slug": "hue-hush",
+  "title": "Hue Hush",
+  "description": "A gecko hides from sweeping lantern beams on the longest night: match your colour to the drifting carpet, or slip out of the light.",
+  "type": "2d",
+  "status": "playable",
+  "controls": "← → move · ↑ ↓ turn your colour dial · Space starts · touch: drag to move, hold the colour buttons · M mutes",
+  "emoji": "🦎",
+  "color": "#ffb347",
+  "added": "2026-11-29"
+}
