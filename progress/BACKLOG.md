@@ -9,6 +9,8 @@ Tags: `[idea]` new game idea · `[game:<slug>]` work on an existing game · `[bu
 ## Ideas for new games
 - [x] [idea] **Snowdrift Shift** (3D): plough drifts off a village road, merging them by mass. Built 2026-11-29. Spec: progress/ideas/2026-11-29-snowdrift-shift.md
 - [x] [idea] **Hue Hush** (2D): gecko camouflage vs sweeping lanterns. Built 2026-11-29. Spec: progress/ideas/2026-11-29-hue-hush.md
+- [x] [idea] **Pulse Pup** (2D): gravity-pulse sheepdog herding puffs. Built 2026-11-29. Spec: progress/ideas/2026-11-29-pulse-pup.md
+- [ ] [game:pulse-pup] Wind gusts, puff flocking, daily seed.
 - [ ] [idea] **Solstice Relay** (2D): carry a flame between lanterns before the dark closes in.
 - [ ] [idea] **Flashlight Tag** (2D): steer a beam to reveal sneaking shapes.
 - [ ] [game:snowdrift-shift] Salt-spreader power-up, ice patches, daily seed, more vehicles, ambient music.

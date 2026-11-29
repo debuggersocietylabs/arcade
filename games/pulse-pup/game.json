@@ -1,0 +1,11 @@
+{
+  "slug": "pulse-pup",
+  "title": "Pulse Pup",
+  "description": "A gravity-beam sheepdog herds fluffy cloud-puffs into the pen: pull them in, push them off, dodge the ponds.",
+  "type": "2d",
+  "status": "playable",
+  "controls": "Arrows/WASD move · Space/Z hold = pull · X/Shift hold = push · touch: drag to steer, hold PULL/PUSH buttons · M mutes",
+  "emoji": "🐕",
+  "color": "#6df0ff",
+  "added": "2026-11-29"
+}
