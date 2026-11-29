@@ -2,6 +2,7 @@ import { Rng } from '@shared/rng';
 import type { WorldExtras } from './world';
 import { createExtras, stepWorld } from './world';
 import { brakeFor, gripFor } from './weather';
+import { accelMult, noUpgrades, speedMult, turnMult, wetGrip, type Upgrades } from './garage';
 
 /**
  * Pure rules for Harbor City, an open-world sandbox. No Babylon, no DOM.
@@ -70,6 +71,7 @@ export interface State {
   parks: { x: number; z: number }[];
   pickups: Pickup[];
   cash: number;
+  upgrades: Upgrades;
   crashes: number;
   nextId: number;
   /** Mission/traffic/pedestrian state lives in sibling modules but is stored here so one State holds the world. */
@@ -92,7 +94,7 @@ export function createState(seed = 1): State {
   const rng = new Rng(seed);
   const s: State = {
     rng, time: 0, mode: 'foot', player: { x: 0, z: 0, heading: 0 }, vehicleId: null,
-    vehicles: [], buildings: [], parks: [], pickups: [], cash: 0, crashes: 0, nextId: 1,
+    vehicles: [], buildings: [], parks: [], pickups: [], cash: 0, upgrades: noUpgrades(), crashes: 0, nextId: 1,
     world: undefined as unknown as WorldExtras,
   };
 
@@ -239,17 +241,18 @@ function stepVehicle(s: State, v: Vehicle, dt: number, c: Controls): void {
   if (v.occupied) {
     const t = c.throttle;
     const braking = brakeFor(s.world?.rain ?? 0);
-    if (t > 0) v.speed += (v.speed < 0 ? BRAKE * braking : spec.accel) * t * dt;
+    const up = s.upgrades ?? noUpgrades();
+    if (t > 0) v.speed += (v.speed < 0 ? BRAKE * braking : spec.accel * accelMult(up)) * t * dt;
     else if (t < 0) v.speed -= (v.speed > 0 ? BRAKE * braking : REVERSE_ACCEL) * -t * dt;
     else v.speed -= Math.sign(v.speed) * Math.min(Math.abs(v.speed), 4 * dt); // rolling friction
     if (c.handbrake) v.speed -= Math.sign(v.speed) * Math.min(Math.abs(v.speed), HANDBRAKE * braking * dt);
     const grip = clamp(v.speed / 6, -1, 1);
-    const wet = gripFor(s.world?.rain ?? 0);
-    v.heading += c.steer * spec.turn * grip * wet * (1 - 0.35 * Math.abs(v.speed) / spec.maxSpeed) * dt;
+    const wet = wetGrip(gripFor(s.world?.rain ?? 0), up);
+    v.heading += c.steer * spec.turn * turnMult(up) * grip * wet * (1 - 0.35 * Math.abs(v.speed) / spec.maxSpeed) * dt;
   } else {
     v.speed -= Math.sign(v.speed) * Math.min(Math.abs(v.speed), 14 * dt); // parked: brakes on
   }
-  v.speed = clamp(v.speed - v.speed * 0.12 * dt, -MAX_REVERSE, spec.maxSpeed);
+  v.speed = clamp(v.speed - v.speed * 0.12 * dt, -MAX_REVERSE, spec.maxSpeed * (v.occupied ? speedMult(s.upgrades ?? noUpgrades()) : 1));
   v.x += Math.sin(v.heading) * v.speed * dt;
   v.z += Math.cos(v.heading) * v.speed * dt;
 

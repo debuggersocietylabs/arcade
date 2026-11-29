@@ -1,6 +1,7 @@
 import { BLOCK, BLOCKS, HALF, ROAD, blockCenter, type State } from './logic';
 import { JOB_INFO, rankOf } from './missions';
 import { clockText } from './daynight';
+import { MAX_LEVEL, UPGRADE_INFO, inGarage, nextCost, type UpgradeKind } from './garage';
 import type { Controls } from './logic';
 
 const CSS = `
@@ -14,6 +15,12 @@ const CSS = `
 .hc-toast{position:absolute;top:32%;left:50%;transform:translateX(-50%);padding:10px 20px;border-radius:12px;background:#000c;font:700 20px system-ui;pointer-events:none;border:2px solid #7dff8a}
 .hc-toast.bad{border-color:#ff6b6b}
 .hc-mute{position:absolute;top:14px;left:112px;width:38px;height:38px;border-radius:10px;border:1px solid #fff3;background:#000a;color:#fff;font-size:18px;cursor:pointer;z-index:5}
+.hc-garage{position:absolute;right:14px;top:50%;transform:translateY(-50%);width:230px;padding:10px;border-radius:14px;background:#000d;border:2px solid #4cc9f0;font:600 13px system-ui;color:#fff;z-index:6}
+.hc-garage[hidden]{display:none}
+.hc-garage h4{margin:0 0 6px;font:800 14px system-ui;letter-spacing:.08em;color:#4cc9f0}
+.hc-garage button{display:block;width:100%;margin:6px 0 0;padding:8px;border-radius:10px;border:1px solid #fff4;background:#1d3b4a;color:#fff;font:700 13px system-ui;text-align:left;cursor:pointer}
+.hc-garage button:disabled{opacity:.5;cursor:default}
+.hc-garage small{display:block;font-weight:500;opacity:.8}
 .hc-touch{position:absolute;inset:0;pointer-events:none;touch-action:none;user-select:none;-webkit-user-select:none}
 .hc-touch>*{pointer-events:auto}
 .hc-stick{position:absolute;left:22px;bottom:22px;width:140px;height:140px;border-radius:50%;background:#fff2;border:2px solid #fff5}
@@ -31,7 +38,7 @@ export interface Ui {
   touchEnabled: boolean;
 }
 
-export function createUi(parent: HTMLElement, state: State, onInteract: () => void, forceTouch: boolean): Ui {
+export function createUi(parent: HTMLElement, state: State, onInteract: () => void, forceTouch: boolean, onBuy: (k: UpgradeKind) => void = () => {}): Ui {
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.append(style);
@@ -71,7 +78,12 @@ export function createUi(parent: HTMLElement, state: State, onInteract: () => vo
   const toast = document.createElement('div');
   toast.className = 'hc-toast';
   toast.hidden = true;
-  parent.append(wrap, job, toast);
+  const garagePanel = document.createElement('div');
+  garagePanel.className = 'hc-garage';
+  garagePanel.hidden = true;
+  parent.append(wrap, job, toast, garagePanel);
+  let garageKey = '';
+  const kinds: UpgradeKind[] = ['engine', 'tires'];
   const ctx = cv.getContext('2d')!;
 
   // ---- touch overlay ----
@@ -152,6 +164,7 @@ export function createUi(parent: HTMLElement, state: State, onInteract: () => vo
       for (const v of s.vehicles) if (!v.occupied) dot(v.x, v.z, 1.8, '#ffb347');
       for (const p of s.pickups) if (!p.taken) dot(p.x, p.z, 1.2, '#7dff8a');
       dot(w.shop.x, w.shop.z, 3.6, '#ff4fd8');
+      dot(w.garage.x, w.garage.z, 3.6, '#4cc9f0');
       if (!w.missions.active) for (const sp of w.missions.spots) if (sp.cooldown === 0) dot(sp.x, sp.z, 4, '#ffd166');
       const a = w.missions.active;
       if (a) {
@@ -177,7 +190,27 @@ export function createUi(parent: HTMLElement, state: State, onInteract: () => vo
         job.innerHTML = `<b>${JOB_INFO[a.kind].label}${a.waypoints.length > 1 ? ` · stop ${a.index + 1}/${a.waypoints.length}` : ''}</b><span class="t${low ? ' low' : ''}">${Math.max(0, a.timeLeft).toFixed(0)}s</span> · ${d} m · $${a.payout}`;
       } else {
         job.hidden = false;
-        job.innerHTML = `<b>Rank ${rankOf(w.missions.deliveries)} courier · ${w.missions.deliveries} jobs</b>Drive to a <span style="color:#ffd166">yellow marker</span> for a job · <span style="color:#ff4fd8">pink</span> = paint shop ($60)`;
+        job.innerHTML = `<b>Rank ${rankOf(w.missions.deliveries)} courier · ${w.missions.deliveries} jobs</b>Drive to a <span style="color:#ffd166">yellow marker</span> for a job · <span style="color:#ff4fd8">pink</span> = paint ($60) · <span style="color:#4cc9f0">blue</span> = garage`;
+      }
+      // Garage panel: roll in slowly to buy upgrades (keys 1 / 2 or tap).
+      const drv = s.mode === 'driving' ? s.vehicles.find((v) => v.id === s.vehicleId) : undefined;
+      const here = !!drv && inGarage(w.garage, drv);
+      const key = here ? `${s.cash}|${s.upgrades.engine}|${s.upgrades.tires}` : '';
+      if (key !== garageKey) {
+        garageKey = key;
+        garagePanel.hidden = !here;
+        if (here) {
+          garagePanel.innerHTML = '<h4>GARAGE</h4>';
+          kinds.forEach((k, i) => {
+            const cost = nextCost(s.upgrades, k);
+            const lvl = s.upgrades[k];
+            const btn = document.createElement('button');
+            btn.disabled = cost === null || s.cash < cost;
+            btn.innerHTML = `${i + 1}. ${UPGRADE_INFO[k].label} ${'●'.repeat(lvl)}${'○'.repeat(MAX_LEVEL - lvl)} · ${cost === null ? 'MAX' : '$' + cost}<small>${UPGRADE_INFO[k].blurb}</small>`;
+            btn.addEventListener('click', () => onBuy(k));
+            garagePanel.append(btn);
+          });
+        }
       }
       const tt = w.missions.toast;
       if (tt && s.time - tt.at < 3 && toastShown !== tt.at) {
@@ -189,7 +222,7 @@ export function createUi(parent: HTMLElement, state: State, onInteract: () => vo
       if (toastShown >= 0 && s.time - toastShown > 3) toast.hidden = true;
     },
     dispose() {
-      wrap.remove(); job.remove(); toast.remove(); touchRoot?.remove(); style.remove();
+      wrap.remove(); job.remove(); toast.remove(); garagePanel.remove(); touchRoot?.remove(); style.remove();
     },
   };
 }

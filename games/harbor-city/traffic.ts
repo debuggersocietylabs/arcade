@@ -1,5 +1,6 @@
 import { Rng } from '@shared/rng';
 import { BLOCK, BLOCKS, HALF, PITCH, blockCenter, roadLine } from './logic';
+import { signalFor } from './lights';
 
 /**
  * AI traffic on the road grid + pedestrians on the sidewalks. Pure, deterministic given a seed.
@@ -61,7 +62,8 @@ export function spawnTraffic(rng: Rng, count: number, startId: number, avoid: { 
 /** Something a traffic car should not drive into. */
 export interface Obstacle { x: number; z: number; r: number }
 
-export function stepTraffic(cars: TrafficCar[], rng: Rng, dt: number, obstacles: Obstacle[]): void {
+/** `time` (world seconds) turns the junction signals on; leave it out for lights-free traffic. */
+export function stepTraffic(cars: TrafficCar[], rng: Rng, dt: number, obstacles: Obstacle[], time?: number): void {
   for (const c of cars) {
     const fx = Math.sin(c.heading), fz = Math.cos(c.heading);
     // Brake for anything in a narrow cone ahead.
@@ -80,7 +82,16 @@ export function stepTraffic(cars: TrafficCar[], rng: Rng, dt: number, obstacles:
     // Ease into junctions a little.
     const d2n = Math.abs((c.axis === 'z' ? c.z : c.x) - roadLine(c.nextIdx));
     if (d2n < 8) target = Math.min(target, 7);
-    c.blocked = target === 0 ? c.blocked + dt : 0;
+    // Traffic lights: stop at the line (7 m before the junction centre) unless already committed, or amber is too late to stop for.
+    let atRed = false;
+    if (time !== undefined && d2n > 6 && d2n < 18) {
+      const sig = signalFor(c.axis, time);
+      if (sig === 'red' || (sig === 'amber' && d2n > 9.5)) {
+        atRed = true;
+        target = Math.min(target, Math.max(0, (d2n - 7) * 1.1));
+      }
+    }
+    c.blocked = target === 0 && !atRed ? c.blocked + dt : 0;
     if (c.blocked > 6) target = 3; // deadlock breaker: creep
     c.speed += Math.max(-18 * dt, Math.min(7 * dt, target - c.speed));
 

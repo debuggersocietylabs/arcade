@@ -3,12 +3,13 @@ import { BLOCKS, roadLine } from './logic';
 
 /** Jobs: drive to a job board, take the gig, reach the waypoint(s) before the clock runs out. Pure rules. */
 
-export type JobKind = 'courier' | 'express' | 'tour' | 'fare';
-export const JOB_INFO: Record<JobKind, { label: string; stops: number; pace: number; slack: number; pay: number }> = {
-  courier: { label: 'Parcel delivery', stops: 1, pace: 9, slack: 22, pay: 0.9 },
-  express: { label: 'Express rush', stops: 1, pace: 14, slack: 12, pay: 1.7 },
-  tour: { label: 'City tour', stops: 3, pace: 10, slack: 30, pay: 1.2 },
-  fare: { label: 'Taxi fare', stops: 2, pace: 11, slack: 20, pay: 1.4 },
+export type JobKind = 'courier' | 'express' | 'tour' | 'fare' | 'race';
+export const JOB_INFO: Record<JobKind, { label: string; stops: number; pace: number; slack: number; pay: number; legMin: number; legMax: number; stopBonus: number }> = {
+  courier: { label: 'Parcel delivery', stops: 1, pace: 9, slack: 22, pay: 0.9, legMin: 90, legMax: 340, stopBonus: 0 },
+  express: { label: 'Express rush', stops: 1, pace: 14, slack: 12, pay: 1.7, legMin: 90, legMax: 340, stopBonus: 0 },
+  tour: { label: 'City tour', stops: 3, pace: 10, slack: 30, pay: 1.2, legMin: 90, legMax: 340, stopBonus: 0 },
+  fare: { label: 'Taxi fare', stops: 2, pace: 11, slack: 20, pay: 1.4, legMin: 90, legMax: 340, stopBonus: 0 },
+  race: { label: 'Checkpoint race', stops: 5, pace: 17, slack: 10, pay: 2.1, legMin: 55, legMax: 170, stopBonus: 3 },
 };
 
 export interface JobSpot { id: number; x: number; z: number; kind: JobKind; cooldown: number }
@@ -35,7 +36,7 @@ export const rankOf = (deliveries: number) => 1 + Math.floor(Math.sqrt(deliverie
 const junction = (rng: Rng) => ({ x: roadLine(rng.int(0, BLOCKS)), z: roadLine(rng.int(0, BLOCKS)) });
 
 export function createMissions(rng: Rng): MissionState {
-  const kinds: JobKind[] = ['courier', 'courier', 'express', 'tour', 'courier', 'fare', 'express', 'fare'];
+  const kinds: JobKind[] = ['courier', 'race', 'express', 'tour', 'courier', 'fare', 'race', 'fare', 'express'];
   const spots: JobSpot[] = [];
   let tries = 0;
   while (spots.length < kinds.length && tries++ < 200) {
@@ -56,7 +57,7 @@ export function startMission(m: MissionState, spot: JobSpot, rng: Rng, crashes: 
   let from: Waypoint = spot;
   for (let n = 0; n < info.stops; n++) {
     let w = junction(rng), guard = 0;
-    while ((dist(w, from) < 90 || dist(w, from) > 340) && guard++ < 50) w = junction(rng);
+    while ((dist(w, from) < info.legMin || dist(w, from) > info.legMax) && guard++ < 80) w = junction(rng);
     waypoints.push(w);
     from = w;
   }
@@ -106,7 +107,9 @@ export function stepMissions(m: MissionState, rng: Rng, dt: number, f: Waypoint,
       m.toast = { text: `Delivered! +$${pay} (time bonus $${bonus})`, ok: true, at: now };
       return pay;
     }
-    m.toast = { text: `Checkpoint ${a.index}/${a.waypoints.length}`, ok: true, at: now };
+    const info = JOB_INFO[a.kind];
+    if (info.stopBonus > 0) a.timeLeft += info.stopBonus;
+    m.toast = { text: `Checkpoint ${a.index}/${a.waypoints.length}${info.stopBonus > 0 ? ` +${info.stopBonus}s` : ''}`, ok: true, at: now };
   }
   return 0;
 }

@@ -32,6 +32,8 @@ import { buildCityMesh, createFacade, thinInstanceModel } from './art';
 import { createUi } from './ui';
 import { loadSave, writeSave } from './save';
 import { PAINT_COST, SHOP_RADIUS, tryPaint } from './shop';
+import { GARAGE_RADIUS, buyUpgrade, inGarage, type UpgradeKind, UPGRADE_INFO } from './garage';
+import { SIGNAL_COLOR, signalFor } from './lights';
 import { Color3 as C3 } from '@babylonjs/core/Maths/math.color';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
@@ -54,6 +56,7 @@ import dumpsterUrl from './assets/props/dumpster.glb?url';
 import fountainUrl from './assets/props/fountain.glb?url';
 import towerUrl from './assets/props/water-tower.glb?url';
 import coinUrl from './assets/props/coin.glb?url';
+import garageUrl from './assets/buildings/garage.glb?url';
 import asphaltUrl from './assets/textures/asphalt-color.jpg?url';
 import pavingUrl from './assets/textures/paving-color.jpg?url';
 import grassUrl from './assets/textures/grass-color.jpg?url';
@@ -107,14 +110,15 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   state.cash = save.cash;
   state.world.missions.deliveries = save.deliveries;
   state.world.missions.earned = save.earned;
+  state.upgrades = { ...save.upgrades };
   const forceRain = params.get('rain');
   if (forceRain !== null && Number.isFinite(Number(forceRain))) state.world.rainOverride = Math.max(0, Math.min(1, Number(forceRain)));
 
   hud.showOverlay({ title: 'HARBOR CITY', lines: ['Loading the city…'] });
 
   // ---------------- models ----------------
-  const [sedan, hatch, wagon, taxi, truck, bike, chr, chrPlayer, trees, treesTall, lamp, bench, hydrant, bush, trash, dumpster, fountain, tower, coin] =
-    await Promise.all([sedanUrl, hatchUrl, wagonUrl, taxiUrl, truckUrl, bikeUrl, charUrl, charUrl, treesUrl, treesTallUrl, lightUrl, benchUrl, hydrantUrl, bushUrl, trashUrl, dumpsterUrl, fountainUrl, towerUrl, coinUrl]
+  const [sedan, hatch, wagon, taxi, truck, bike, chr, chrPlayer, trees, treesTall, lamp, bench, hydrant, bush, trash, dumpster, fountain, tower, coin, garageModel] =
+    await Promise.all([sedanUrl, hatchUrl, wagonUrl, taxiUrl, truckUrl, bikeUrl, charUrl, charUrl, treesUrl, treesTallUrl, lightUrl, benchUrl, hydrantUrl, bushUrl, trashUrl, dumpsterUrl, fountainUrl, towerUrl, coinUrl, garageUrl]
       .map((u) => loadModel(scene, u)));
   const carModels: Record<string, AssetContainer> = { sedan: sedan!, hatch: hatch!, wagon: wagon!, taxi: taxi!, truck: truck!, bike: bike! };
 
@@ -355,6 +359,127 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     signMat.emissiveColor = new Color3(1, 1, 1);
   }
 
+  // ---------------- garage: CC0 garage building behind a blue pull-in pad ----------------
+  const gP = state.world.garage;
+  {
+    const ge = garageModel!.instantiateModelsToScene((n) => `garage_${n}`, false);
+    const groot = ge.rootNodes[0] as TransformNode;
+    groot.scaling.scaleInPlace(9);
+    groot.position.set(gP.x - 9.5, 0.2, gP.z);
+    groot.rotationQuaternion = null;
+    groot.rotation.y = Math.PI / 2; // door faces the avenue (east)
+    for (const m of groot.getChildMeshes()) m.isPickable = false;
+    const padMat = emissiveMaterial(scene, 'garagepad', '#4cc9f0');
+    padMat.alpha = 0.5;
+    const pad = MeshBuilder.CreateDisc('garagepad', { radius: GARAGE_RADIUS - 1.4, tessellation: 28 }, scene);
+    pad.rotation.x = Math.PI / 2;
+    pad.position.set(gP.x, 0.06, gP.z);
+    pad.material = padMat;
+    pad.isPickable = false;
+    const gsignMat = emissiveMaterial(scene, 'garagesign', '#e6f9ff');
+    const gsign = MeshBuilder.CreateBox('garagesign', { width: 5.4, height: 1, depth: 0.2 }, scene);
+    gsign.position.set(gP.x - 3.8, 7.4, gP.z);
+    gsign.rotation.y = Math.PI / 2;
+    gsign.material = gsignMat;
+    const gtex = new DynamicTexture('garagesigntex', { width: 256, height: 48 }, scene, false);
+    const g2 = gtex.getContext() as CanvasRenderingContext2D;
+    g2.fillStyle = '#e6f9ff'; g2.fillRect(0, 0, 256, 48);
+    g2.fillStyle = '#126a8a'; g2.font = '700 30px system-ui'; g2.textAlign = 'center'; g2.textBaseline = 'middle';
+    g2.fillText('GARAGE · TUNE-UP', 128, 26);
+    gtex.update();
+    gsignMat.emissiveTexture = gtex;
+    gsignMat.emissiveColor = new Color3(1, 1, 1);
+    gsign.isPickable = false;
+    scene.onBeforeRenderObservable.add(() => { padMat.alpha = 0.4 + Math.sin(state.time * 3 + 1) * 0.15; });
+  }
+
+  // ---------------- traffic lights: four poles per junction, one shared signal per axis ----------------
+  const tlPoles: Matrix[] = [], tlLampZ: Matrix[] = [], tlLampX: Matrix[] = [];
+  for (let a = 0; a <= BLOCKS; a++) {
+    for (let b = 0; b <= BLOCKS; b++) {
+      const jx = roadLine(a), jz = roadLine(b);
+      const place = (dx: number, dz: number, lamps: Matrix[]) => {
+        tlPoles.push(Matrix.Translation(jx + dx, 2.9, jz + dz));
+        lamps.push(Matrix.Translation(jx + dx - Math.sign(dx) * 0.2, 5.5, jz + dz - Math.sign(dz) * 0.2));
+      };
+      place(7.4, -7.4, tlLampZ); place(-7.4, 7.4, tlLampZ); // north/south traffic ('z')
+      place(-7.4, -7.4, tlLampX); place(7.4, 7.4, tlLampX); // east/west traffic ('x')
+    }
+  }
+  const tlPoleMat = litMaterial(scene, 'tlpole', '#2f3441', 0.1);
+  const tlPole = MeshBuilder.CreateBox('tlpole', { width: 0.25, height: 5.8, depth: 0.25 }, scene);
+  tlPole.material = tlPoleMat;
+  thin(tlPole, tlPoles);
+  const mkLamp = (name: string, mats: Matrix[]) => {
+    const m = MeshBuilder.CreateBox(name, { width: 0.5, height: 1.1, depth: 0.5 }, scene);
+    const mat = emissiveMaterial(scene, name, '#33ff77');
+    mat.disableLighting = true;
+    m.material = mat;
+    thin(m, mats);
+    return mat;
+  };
+  const tlMatZ = mkLamp('tlz', tlLampZ), tlMatX = mkLamp('tlx', tlLampX);
+
+  // ---------------- sky: drifting clouds and night stars ----------------
+  const cloudMat = emissiveMaterial(scene, 'cloud', '#ffffff');
+  cloudMat.disableLighting = true;
+  cloudMat.alpha = 0.9;
+  const cloudProto = MeshBuilder.CreateSphere('cloud', { diameter: 1, segments: 6 }, scene);
+  cloudProto.material = cloudMat;
+  const cloudMats: Matrix[] = [];
+  const crng = new Rng(seed + 9001);
+  for (let i = 0; i < 20; i++) {
+    const ang = crng.next() * Math.PI * 2, rad = 160 + crng.next() * 380, y = 85 + crng.next() * 55;
+    const cx = Math.cos(ang) * rad, cz = Math.sin(ang) * rad, sc = 0.7 + crng.next() * 0.9;
+    for (let k = 0; k < 4; k++) {
+      cloudMats.push(Matrix.Scaling((34 + crng.next() * 26) * sc, (9 + crng.next() * 5) * sc, (22 + crng.next() * 12) * sc)
+        .multiply(Matrix.Translation(cx + (k - 1.5) * 22 * sc, y + crng.next() * 4, cz + (crng.next() - 0.5) * 12)));
+    }
+  }
+  thin(cloudProto, cloudMats);
+  cloudProto.isPickable = false;
+  cloudProto.applyFog = false;
+  glow?.addExcludedMesh(cloudProto);
+  const starMat = emissiveMaterial(scene, 'stars', '#ffffff');
+  starMat.disableLighting = true;
+  starMat.alpha = 0;
+  starMat.disableDepthWrite = true;
+  const starProto = MeshBuilder.CreateBox('star', { size: 1.6 }, scene);
+  starProto.material = starMat;
+  const starMats: Matrix[] = [];
+  const strng = new Rng(seed + 31337);
+  for (let i = 0; i < 420; i++) {
+    const az = strng.next() * Math.PI * 2, el = 0.08 + Math.acos(1 - strng.next()) * 0.95; // upper hemisphere, more near the zenith
+    const r = 520, c = Math.cos(el);
+    starMats.push(Matrix.Scaling(0.7 + strng.next(), 0.7 + strng.next(), 1).multiply(Matrix.Translation(Math.cos(az) * c * r, Math.sin(el) * r, Math.sin(az) * c * r)));
+  }
+  thin(starProto, starMats);
+  starProto.infiniteDistance = true;
+  starProto.applyFog = false;
+  starProto.isPickable = false;
+  glow?.addExcludedMesh(starProto);
+  // Lightning: strikes while it rains hard (bolt mesh + flash + delayed thunder).
+  let flash = 0, strikeIn = 6 + Math.random() * 6, thunderIn = -1;
+  let bolt: Mesh | null = null, boltLife = 0;
+  const boltMat = emissiveMaterial(scene, 'bolt', '#f3f6ff');
+  boltMat.disableLighting = true;
+  boltMat.disableDepthWrite = true;
+  const strike = () => {
+    flash = 1;
+    thunderIn = 0.5 + Math.random() * 1.8;
+    const az = camHeading + (Math.random() - 0.5) * 1.8, d = 180 + Math.random() * 120;
+    const bx = camera.position.x + Math.sin(az) * d, bz = camera.position.z + Math.cos(az) * d;
+    const pts: Vector3[] = [];
+    let x = bx, z = bz;
+    for (let y = 130; y >= 0; y -= 13) { pts.push(new Vector3(x, y, z)); x += (Math.random() - 0.5) * 16; z += (Math.random() - 0.5) * 16; }
+    bolt?.dispose();
+    bolt = MeshBuilder.CreateTube('bolt', { path: pts, radius: 0.9, tessellation: 4 }, scene);
+    bolt.material = boltMat;
+    bolt.isPickable = false;
+    glow?.addExcludedMesh(bolt);
+    boltLife = 0.22;
+  };
+
   // ---------------- rain + tyre smoke ----------------
   const RAIN_MAX = lowQuality ? 240 : 800;
   const rainBuf = new Float32Array(RAIN_MAX * 16);
@@ -411,14 +536,17 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   const onKeyDown = (e: KeyboardEvent) => {
     startAudio();
     if (e.code === 'KeyH') hornHeld = true;
+    else if (e.code === 'Digit1' && !e.repeat) buy('engine');
+    else if (e.code === 'Digit2' && !e.repeat) buy('tires');
     else if (e.code === 'KeyM' && !e.repeat) { audio.setMuted(!audio.muted()); refreshMute(); }
   };
   const onKeyUp = (e: KeyboardEvent) => { if (e.code === 'KeyH') hornHeld = false; };
   const flushSave = () => {
-    const key = `${state.cash}|${state.world.missions.deliveries}|${state.world.missions.earned}|${JSON.stringify(save.paint)}`;
+    const key = `${state.cash}|${state.world.missions.deliveries}|${state.world.missions.earned}|${JSON.stringify(save.paint)}|${state.upgrades.engine}${state.upgrades.tires}`;
     if (key === lastSavedKey) return;
     lastSavedKey = key;
     save.cash = state.cash; save.deliveries = state.world.missions.deliveries; save.earned = state.world.missions.earned;
+    save.upgrades = { ...state.upgrades };
     writeSave(save);
   };
   window.addEventListener('pagehide', flushSave);
@@ -510,7 +638,21 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     dismissIntro();
     interact(state);
   };
-  const ui = createUi(canvas.parentElement!, state, doInteract, params.get('touch') === '1');
+  const buy = (k: UpgradeKind) => {
+    const drv = controlledVehicle(state);
+    if (!drv || !inGarage(state.world.garage, drv)) return;
+    const r = buyUpgrade(state.upgrades, k, state.cash);
+    if (r.ok) {
+      state.cash -= r.cost;
+      state.world.missions.toast = { text: `${UPGRADE_INFO[k].label} upgraded to level ${state.upgrades[k]}! -$${r.cost}`, ok: true, at: state.time };
+      audio.blip(520, 0.1, { type: 'square', gain: 0.12 });
+      audio.blip(780, 0.12, { type: 'square', delay: 0.09, gain: 0.12 });
+      audio.blip(1040, 0.2, { type: 'triangle', delay: 0.18, gain: 0.16 });
+    } else {
+      state.world.missions.toast = { text: r.reason === 'max' ? `${UPGRADE_INFO[k].label} is maxed out` : 'Not enough cash', ok: false, at: state.time };
+    }
+  };
+  const ui = createUi(canvas.parentElement!, state, doInteract, params.get('touch') === '1', buy);
   const input = createInput(canvas, (cmd) => {
     if (cmd === 'interact') doInteract();
     else if (cmd === 'tap' && !ui.touchEnabled) doInteract(); // with the touch overlay, ENTER is a button
@@ -536,6 +678,22 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
 
   // ---------------- loop ----------------
   let camHeading = 0;
+  // Drag (mouse or finger) on the view to orbit the camera: persistent on foot, eases back behind the car when driving.
+  let orbitYaw = 0, orbitLift = 0, orbitIdle = 99, dragId = -1, lastPX = 0, lastPY = 0;
+  const onDown = (e: PointerEvent) => { if (e.pointerType === 'mouse' && e.button !== 0) return; dragId = e.pointerId; lastPX = e.clientX; lastPY = e.clientY; };
+  const onMove = (e: PointerEvent) => {
+    if (e.pointerId !== dragId) return;
+    const dx = e.clientX - lastPX, dy = e.clientY - lastPY;
+    lastPX = e.clientX; lastPY = e.clientY;
+    if (state.mode === 'foot') camHeading += dx * 0.008; else orbitYaw += dx * 0.008;
+    orbitLift = Math.max(-0.15, Math.min(0.55, orbitLift - dy * 0.006)); // mouse up = look up
+    orbitIdle = 0;
+  };
+  const onUp = (e: PointerEvent) => { if (e.pointerId === dragId) dragId = -1; };
+  canvas.addEventListener('pointerdown', onDown);
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
   let best = getHighScore(SLUG);
   const angleLerp = (a: number, b: number, t: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
   const camXZ = { x: 0, z: 0 };
@@ -606,6 +764,34 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       rainMesh.thinInstanceRefreshBoundingInfo(false);
     } else rainMesh.setEnabled(false);
 
+    // Clouds drift round the city and take the light of the sky; stars fade in at night.
+    cloudProto.rotation.y = state.time * 0.004;
+    const cl = 0.35 + 0.65 * Math.min(1, L.sunIntensity * 0.9 + L.ambient * 0.25) * (1 - L.night * 0.8);
+    const dim = 1 - rain * 0.45;
+    cloudMat.emissiveColor.set(cl * dim * (1 + (1 - L.night) * 0.04), cl * dim, Math.min(1, cl * dim + L.night * 0.12 + 0.05));
+    cloudMat.alpha = 0.55 + rain * 0.4;
+    starMat.alpha = Math.max(0, L.night - 0.35) * 1.4 * (1 - rain);
+    // Traffic lights.
+    const sz = SIGNAL_COLOR[signalFor('z', state.time)], sx = SIGNAL_COLOR[signalFor('x', state.time)];
+    tlMatZ.emissiveColor.set(sz[0], sz[1], sz[2]);
+    tlMatX.emissiveColor.set(sx[0], sx[1], sx[2]);
+    // Lightning.
+    if (rain > 0.55) {
+      strikeIn -= dt;
+      if (strikeIn <= 0) { strike(); strikeIn = 7 + Math.random() * 12; }
+    }
+    if (thunderIn >= 0) {
+      thunderIn -= dt;
+      if (thunderIn < 0) { audio.noise(1.6, 0.5, 220); audio.blip(60, 1.2, { type: 'sawtooth', slideTo: 35, gain: 0.2 }); }
+    }
+    if (flash > 0) {
+      flash = Math.max(0, flash - dt * 3.2);
+      const f2 = flash * (0.6 + 0.4 * Math.sin(state.time * 60));
+      hemi.intensity += f2 * 1.1;
+      scene.clearColor.set(Math.min(1, scene.clearColor.r + f2 * 0.5), Math.min(1, scene.clearColor.g + f2 * 0.5), Math.min(1, scene.clearColor.b + f2 * 0.55), 1);
+    }
+    if (bolt) { boltLife -= dt; if (boltLife <= 0) { bolt.dispose(); bolt = null; } }
+
     // Vehicles (parked / driven).
     for (const v of state.vehicles) placeCar(carViews.get(v.id)!, v.x, v.z, v.heading, v.speed, dt);
     w.traffic.forEach((t, i) => placeCar(trafficViews[i]!, t.x, t.z, t.heading, t.speed, dt));
@@ -651,8 +837,12 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     else if (c.throttle > 0.5 && Math.abs(c.steer) < 0.3) camHeading = angleLerp(camHeading, f.heading, 1 - Math.exp(-dt * 2.2));
     const speed = driving ? Math.abs(driving.speed) : 0;
     const dist = driving ? (driving.kind === 'truck' ? 12.5 : 10) + speed * 0.12 : 6.5;
-    const height = driving ? 4.6 + speed * 0.04 : 3.2;
-    const wantedX = f.x - Math.sin(camHeading) * dist, wantedZ = f.z - Math.cos(camHeading) * dist;
+    const height = (driving ? 4.6 + speed * 0.04 : 3.2) + Math.max(0, orbitLift) * -1.5;
+    orbitIdle += dt;
+    if (driving && orbitIdle > 1.5 && dragId < 0) { orbitYaw *= Math.exp(-dt * 2); orbitLift *= Math.exp(-dt * 2); }
+    if (!driving) orbitYaw = 0;
+    const ch = camHeading + orbitYaw;
+    const wantedX = f.x - Math.sin(ch) * dist, wantedZ = f.z - Math.cos(ch) * dist;
     camXZ.x = wantedX; camXZ.z = wantedZ;
     if (resolveBuildings(state.buildings, camXZ, 1.6)) {
       // Slide along the wall but stay within reach of the target.
@@ -663,7 +853,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     camera.position.x += (camXZ.x - camera.position.x) * k;
     camera.position.y += (height - camera.position.y) * k;
     camera.position.z += (camXZ.z - camera.position.z) * k;
-    camera.setTarget(new Vector3(f.x + Math.sin(camHeading) * 3, driving ? 1.4 : 1.6, f.z + Math.cos(camHeading) * 3));
+    camera.setTarget(new Vector3(f.x + Math.sin(ch) * 3, (driving ? 1.4 : 1.6) + orbitLift * 20, f.z + Math.cos(ch) * 3));
     camera.fov = 0.9 + Math.min(speed / 32, 1) * 0.2;
 
     // Headlights for the player's vehicle after dark.
@@ -771,6 +961,10 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('pointerdown', onPointer);
+      canvas.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
       window.removeEventListener('pagehide', flushSave);
       muteBtn.remove();
       audio.dispose();
@@ -791,7 +985,8 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
         deliveries: state.world.missions.deliveries, failures: state.world.missions.failures,
         spots: state.world.missions.spots.map((s) => ({ x: s.x, z: s.z, kind: s.kind })),
         rain: state.world.rain, muted: audio.muted(), shop: { x: state.world.shop.x, z: state.world.shop.z },
-        paintedCars: Object.keys(save.paint).length, soundOn: engineV !== null,
+        paintedCars: Object.keys(save.paint).length, upgrades: state.upgrades, garage: { x: state.world.garage.x, z: state.world.garage.z },
+        signal: { x: signalFor('x', state.time), z: signalFor('z', state.time) }, orbit: orbitYaw, pitch: orbitLift, soundOn: engineV !== null,
       };
     },
     command(name) {
@@ -806,6 +1001,8 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       else if (name === 'hide-intro') dismissIntro();
       else if (name.startsWith('rain:')) { state.world.rainOverride = Math.max(0, Math.min(1, Number(name.slice(5)))); state.world.rain = state.world.rainOverride; }
       else if (name.startsWith('cash:')) state.cash = Number(name.slice(5));
+      else if (name === 'buy:engine' || name === 'buy:tires') buy(name.slice(4) as UpgradeKind);
+      else if (name === 'strike') strike();
     },
   };
 };

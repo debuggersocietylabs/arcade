@@ -32,9 +32,9 @@ Tags: `[idea]` new game idea · `[game:<slug>]` work on an existing game · `[bu
 - [ ] [game:neon-runner] Add WebAudio blips (coin / jump / crash) with a mute toggle.
 - [ ] [game:neon-runner] Particle burst on coin pickup and crash.
 - [ ] [game:neon-runner] New obstacle types: moving wall, power-up (shield).
-- [ ] [game:harbor-city] Garage 2.0: engine/handling upgrades, garage building, paint finishes, persist pickups.
-- [ ] [game:harbor-city] More job types: checkpoint races, stunt ramps, photo/collect missions.
-- [ ] [game:harbor-city] Traffic lights, harbor/water district, weather 2.0 (lightning, fog, puddle splashes), mouse look on foot.
+- [ ] [game:harbor-city] Garage 3.0: brakes, paint finishes, vehicle shop, persist pickups (engine/tyre upgrades shipped 2026-11-29).
+- [ ] [game:harbor-city] More job types: stunt ramps, photo/collect missions, race best-times (checkpoint races shipped).
+- [ ] [game:harbor-city] Harbor/water district, sky gradient dome, weather 2.0 (fog, puddle splashes, wipers).
 
 ## Bugs
 <!-- Add `- [ ] [bug] [game:<slug>] what happens / how to reproduce`. -->

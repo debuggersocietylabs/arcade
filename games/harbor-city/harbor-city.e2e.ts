@@ -115,3 +115,32 @@ test('harbor-city: rain, paint shop, saved cash and the mute toggle', async ({ p
   expect((await ext(page)).muted).toBe(true);
   expect(await page.evaluate(() => window.__arcade!.errors)).toEqual([]);
 });
+
+test('harbor-city: garage upgrades, traffic lights and orbit camera', async ({ page }) => {
+  await page.goto('/games/harbor-city/?seed=1');
+  await page.waitForFunction(() => window.__arcade?.ready === true);
+  type G = { garage: { x: number; z: number }; upgrades: { engine: number; tires: number }; cash: number; signal: { x: string; z: string }; orbit: number };
+  const g = () => page.evaluate(() => window.__arcade!.game!.getState!() as G);
+  await cmd(page, 'hide-intro');
+  await page.keyboard.press('KeyE');
+  await expect.poll(async () => (await world(page)).mode).toBe('driving');
+  const gp = (await g()).garage;
+  await cmd(page, 'cash:1000');
+  await cmd(page, `tp:${gp.x},${gp.z}`);
+  await expect(page.locator('.hc-garage')).toBeVisible();
+  await page.keyboard.press('Digit1');
+  await expect.poll(async () => (await g()).upgrades.engine).toBe(1);
+  expect((await g()).cash).toBe(850);
+  await page.locator('.hc-garage button').nth(1).click();
+  await expect.poll(async () => (await g()).upgrades.tires).toBe(1);
+  const s = await g();
+  expect([s.signal.x, s.signal.z].filter((c) => c === 'green').length).toBeLessThanOrEqual(1);
+
+  // Dragging the view orbits the camera (eases back behind the car).
+  await page.mouse.move(400, 300);
+  await page.mouse.down();
+  await page.mouse.move(520, 300, { steps: 4 });
+  expect(Math.abs((await g()).orbit)).toBeGreaterThan(0.2);
+  await page.mouse.up();
+  expect(await page.evaluate(() => window.__arcade!.errors)).toEqual([]);
+});

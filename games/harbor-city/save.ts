@@ -1,8 +1,8 @@
 /** Persisted progress (localStorage). Pure helpers + guarded storage so tests and private windows are safe. */
 export const SAVE_KEY = 'arcade:harbor-city:save';
 
-export interface Save { v: 1; cash: number; deliveries: number; earned: number; paint: Record<string, string> }
-export const emptySave = (): Save => ({ v: 1, cash: 0, deliveries: 0, earned: 0, paint: {} });
+export interface Save { v: 1; cash: number; deliveries: number; earned: number; paint: Record<string, string>; upgrades: { engine: number; tires: number } }
+export const emptySave = (): Save => ({ v: 1, cash: 0, deliveries: 0, earned: 0, paint: {}, upgrades: { engine: 0, tires: 0 } });
 
 export function parseSave(raw: string | null): Save {
   if (!raw) return emptySave();
@@ -13,7 +13,9 @@ export function parseSave(raw: string | null): Save {
     if (j.paint && typeof j.paint === 'object') {
       for (const [k, v] of Object.entries(j.paint)) if (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)) paint[k] = v;
     }
-    return { v: 1, cash: num(j.cash), deliveries: num(j.deliveries), earned: num(j.earned), paint };
+    const lvl = (n: unknown) => Math.min(3, num(n));
+    const up = (j.upgrades ?? {}) as Partial<Save['upgrades']>;
+    return { v: 1, cash: num(j.cash), deliveries: num(j.deliveries), earned: num(j.earned), paint, upgrades: { engine: lvl(up.engine), tires: lvl(up.tires) } };
   } catch { return emptySave(); }
 }
 

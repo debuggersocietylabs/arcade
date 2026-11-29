@@ -8,7 +8,14 @@ a living procedurally generated city you can explore on foot, with vehicles to d
 jobs/missions, traffic, pedestrians, a day/night cycle and a minimap. **No violence/gore, no real brands, no copied
 names or assets.** Think courier/taxi/racing gigs, stunt ramps, collectibles, customisation, not crime.
 
-## Current state (v2, 2026-11-28)
+## Current state (v3, 2026-11-29)
+- **Garage** (`garage.ts`): blue pad + CC0 garage building on the avenue west of the centre. Roll in slowly: keys **1/2** (or tap the panel) buy Engine (+8% top speed, +10% accel per level) and Tyres (+9% steering grip, softer wet-road penalty), 3 levels each ($150/320/600, $100/240/480). Applies to any car you drive; persisted in the save (`upgrades`).
+- **Checkpoint races** (`missions.ts` kind `race`): 5 short legs, +3 s per checkpoint, high pay. 9 job boards now.
+- **Traffic lights** (`lights.ts`): shared 2-phase signal (9 s green, 1.6 amber, 1.2 all-red). AI cars stop at the line on red/late amber; poles + lamps at every junction. The player is not forced to obey. `getState().signal`.
+- **Sky**: drifting clouds (lit by the time of day, thicker in rain) and a night star field. **Lightning** during heavy rain: flash, jagged bolt, delayed thunder (`command('strike')`).
+- **Orbit camera**: drag (mouse or finger) to orbit and tilt; persists on foot, eases back behind the car when driving. Fixes the "no mouse look" issue.
+
+## v2 state (2026-11-28)
 - **Sound** (`src/shared/audio.ts`, WebAudio synth, starts on first key/tap): per-vehicle engine pitch, tyre squeal, rain bed, city hum, horn (hold H), crash thud, coin/job/checkpoint/paint jingles. **M** or the speaker button mutes (persisted).
 - **Weather** (`weather.ts`): rain fronts on a deterministic schedule (`?rain=0..1` forces it). Rain streaks around the camera, overcast grey sky and fog, wet dark tarmac with specular sheen; wet roads reduce turning grip and braking (`gripFor`/`brakeFor`). HUD shows the sky.
 - **Paint shop + economy** (`shop.ts`, `save.ts`): pink booth with a canopy on the avenue east of the centre; roll in with a car to respray it for $60 (cycles 10 colours, once per visit). Cash, jobs done and paint persist in localStorage (`arcade:harbor-city:save`; paint keyed by seed:vehicleId).
@@ -33,10 +40,10 @@ names or assets.** Think courier/taxi/racing gigs, stunt ramps, collectibles, cu
 - `?quality=low|high`: software WebGL (SwiftShader/llvmpipe) auto-selects low (no GlowLayer). `?quality=high` forces it for screenshots.
 
 ## Roadmap (the daily session picks from here and keeps extending it; every session adds depth AND a graphics upgrade)
-1. **Garage 2.0**: engine/handling upgrades bought with cash, owning/keeping a favourite vehicle, a garage building (CC0 `buildings/garage.glb`), paint finishes (matte/metallic), save pickups state.
-2. **More job types**: checkpoint races vs the clock, stunt ramps + jump distance score, photo/collect missions, real taxi fares (a waiting robot at the pickup, bonus in a taxi).
-3. **Weather 2.0**: puddle splashes and wipers, thunder + lightning flashes, morning fog, snow district, wind sway on trees, rain on the minimap.
-4. **Traffic polish**: traffic lights at junctions, honking, taillight/headlight glow at night, parked cars as obstacles for AI, police-free "road works" hazards.
+1. **Garage 3.0**: brakes/weight upgrades, paint finishes (matte/metallic), per-vehicle upgrades, a vehicle shop (buy a new car), save pickups state.
+2. **More job types**: stunt ramps + jump distance score, photo/collect missions, real taxi fares (a waiting robot at the pickup), race ghost / best-time board, red-light fines for couriers.
+3. **Weather 2.0**: puddle splashes and wipers, morning fog, rain on the minimap, snow district, wind sway on trees, rain on the minimap.
+4. **Traffic polish**: cars yielding on turns, honking at the player running a red, taillight/headlight glow at night, parked cars as obstacles for AI, police-free "road works" hazards.
 5. **Pedestrians**: dodge/jump animation, groups, bus stops, robots that wave; use walk animation instead of bobbing.
 6. **World**: harbor/water district with bridge and boats, ramps, a hill/overpass, landmarks (CC0 garage as a vehicle shop), CC0 low-rise buildings for variety near the edges.
 7. **Weather**: rain (particles, wet roads, wipers), fog mornings; weather-affected grip.
@@ -52,7 +59,8 @@ names or assets.** Think courier/taxi/racing gigs, stunt ramps, collectibles, cu
 
 ## Known issues
 - Paint multiplies the CC0 texture so colours are approximate (windows tint too). Cash coins respawn on reload (spawn coin = +$70 each load).
-- The on-foot camera cannot be rotated independently yet (no mouse look).
+- Traffic lights: cars already past the stop line may block the junction; the player is never forced to stop. Light poles overlap the street-lamp poles at two corners of each junction.
+- Clouds/stars are thin-instanced and unfogged; the sky is still a flat colour with no gradient dome.
 - Not hearable in CI: audio is verified only by the `soundOn` hook, tune the mix by ear.
 - Traffic cars cut through the junction centre when turning; they can get stuck behind a parked player car (deadlock breaker creeps after 6 s).
 - Wheel spin on the glb cars is approximate (axle assumed X); pedestrians bob instead of using the walk animation.

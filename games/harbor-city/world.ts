@@ -4,6 +4,7 @@ import { createMissions, stepMissions, type MissionState } from './missions';
 import { spawnPeds, spawnTraffic, stepPeds, stepTraffic, type Ped, type TrafficCar } from './traffic';
 import { rainAt, stepRain } from './weather';
 import { createShop, type Shop } from './shop';
+import { createGarage, type Garage } from './garage';
 import { VEHICLE_SPECS, clampWorld, focus, type State } from './logic';
 
 /** Everything beyond the base sandbox: jobs, traffic, pedestrians and the clock. Stored on State.world. */
@@ -20,6 +21,7 @@ export interface WorldExtras {
   /** Test/debug hook: force the rain target (0..1) instead of the schedule. */
   rainOverride: number | null;
   shop: Shop;
+  garage: Garage;
 }
 
 export function createExtras(seed: number, _s: State): WorldExtras {
@@ -34,6 +36,7 @@ export function createExtras(seed: number, _s: State): WorldExtras {
     weatherSeed: seed,
     rainOverride: null,
     shop: createShop(),
+    garage: createGarage(),
   };
 }
 
@@ -46,7 +49,7 @@ export function stepWorld(s: State, dt: number): void {
   // Traffic avoids all player-drivable vehicles and the player on foot.
   const obstacles = s.vehicles.map((v) => ({ x: v.x, z: v.z, r: VEHICLE_SPECS[v.kind].radius }));
   if (s.mode === 'foot') obstacles.push({ x: s.player.x, z: s.player.z, r: 0.8 });
-  stepTraffic(w.traffic, w.rng, dt, obstacles);
+  stepTraffic(w.traffic, w.rng, dt, obstacles, s.time);
   stepPeds(w.peds, dt, w.rng, s.vehicles.filter((v) => Math.abs(v.speed) > 3).map((v) => ({ x: v.x, z: v.z, r: 5 })));
   shoveByTraffic(s, f);
   s.cash += stepMissions(w.missions, w.rng, dt, f, s.crashes, s.time);
