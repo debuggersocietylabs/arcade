@@ -1,0 +1,115 @@
+# Harbor City backlog
+
+**The goal:** make Harbor City a realistic, GTA-style open-world game that keeps growing in size and complexity.
+The closer it gets to that, the better.
+
+This file is the work queue for every Harbor City session. Read it first, tick what you finish, add what you discover.
+
+## How to use it
+- Work from **Priority now** until it is empty, then pick from the feature list, lowest-coverage areas first.
+- Every session ships: **(1)** at least one feature from this list, **(2)** a visible step towards realism, and
+  **(3)** progress on the map or world content at least every other session (see *Map expansion*).
+- Tick `[x]` only when it works in the game and is tested. Partly done stays `[ ]`; note what is missing.
+- Big items: split into sub-items here before starting.
+- You may reorder and add items. Do not delete unticked items.
+
+## Priority now: realism overhaul
+- [ ] Replace the robot player and pedestrians with realistic humans (`characters/*.glb` + `animations/*.glb` from the asset library)
+- [ ] Pedestrian variety: many different people and outfits; low-detail `.lod.glb` for distant ones
+- [ ] Human animations: idle, walk, run, talk, phone, wave (use `retarget` from `@shared/library`)
+- [ ] Realistic sky and lighting from the library HDRIs (day, sunset, overcast, night)
+- [ ] Realistic road, sidewalk, brick, plaster and roof surfaces (PBR: colour, normal, roughness)
+- [ ] Realistic building facades (library facade textures and models) instead of flat window boxes
+- [ ] Realistic street furniture: lamps, hydrants, barriers, benches, bins, utility boxes, power poles, fences
+- [ ] Realistic vehicles from `vehicles/` (sedan, police, taxi, ambulance, vans, pickups, sports) once they are in the catalog
+- [ ] Realistic buildings from `buildings/` (downtown, brownstone, industrial, rural, midcity sets) once they are in the catalog
+- [ ] Remove the old low-poly assets in `games/harbor-city/assets/` once nothing uses them
+- [ ] Streaming and performance: load by district, instancing, LOD, quality settings; stay playable on a laptop
+
+## Map expansion (ongoing, never finished)
+- [ ] Make the world data-driven (districts defined as data), not one fixed 8x8 grid
+- [ ] Downtown with tall towers
+- [ ] Residential brownstone district
+- [ ] Industrial district and rail yard
+- [ ] Harbor and docks with water, piers and bridges
+- [ ] Beach and coastline
+- [ ] Suburbs and rural outskirts
+- [ ] Highway ring, overpasses, ramps and tunnels
+- [ ] Hills and elevation changes
+- [ ] Parks and plazas worth visiting
+- [ ] Airport with runway
+- [ ] Island or second city reachable by bridge, boat or air
+- [ ] Landmarks that help the player navigate
+
+## Feature list
+
+### Open-world city exploration
+- [ ] Open-world city exploration (basic grid city exists; needs size, variety and things to discover)
+
+### Player movement
+- [x] Walking
+- [x] Running
+- [ ] Jumping
+- [ ] Climbing
+- [ ] Swimming
+
+### Vehicles
+- [x] Driving vehicles
+- [ ] Hijacking vehicles (take occupied traffic cars; the driver reacts)
+- [x] Vehicle variety: cars
+- [ ] Vehicle variety: motorcycles (only a scooter so far)
+- [ ] Vehicle variety: boats
+- [ ] Vehicle variety: aircraft (planes, helicopters)
+- [ ] Vehicle physics: suspension, weight, drifting (simple arcade model exists)
+- [ ] Vehicle damage and destruction
+
+### Combat
+- [ ] Weapons and shooting mechanics
+- [ ] Melee combat
+- [ ] Health, armour and damage systems
+
+### Law
+- [ ] Police and wanted level system
+- [ ] Police pursuits and escaping arrest
+
+### People and traffic
+- [ ] Pedestrians and NPC behaviour (they only walk loops)
+- [ ] Traffic system and AI drivers (lanes, turns and traffic lights exist; needs overtaking, smarter drivers)
+- [ ] NPC reactions to crimes and violence
+- [ ] Gangs and enemy factions
+
+### Missions and activities
+- [ ] Main storyline and missions
+- [ ] Side missions and activities (courier, express, tour, taxi and checkpoint races exist; needs much more variety)
+- [ ] Robberies and heists
+- [ ] Random encounters and world events
+
+### Economy and ownership
+- [ ] Money and economy system (cash, paint and garage upgrades exist; needs income variety and more sinks)
+- [ ] Shops and purchasable items
+- [ ] Properties, garages and safehouses
+- [ ] Inventory and weapon selection
+
+### Customisation
+- [ ] Character customization
+- [ ] Vehicle customization (paint and performance upgrades so far)
+- [ ] Weapon customization
+
+### World
+- [ ] Enterable buildings and interiors
+- [x] Day/night cycle
+- [ ] Dynamic weather (rain and lightning exist; add fog, storms, snow, wet-to-dry)
+- [ ] Environmental destruction and explosions
+- [ ] Ragdoll physics
+
+### Navigation and progression
+- [x] Minimap
+- [ ] World map (full-screen)
+- [ ] GPS navigation (route drawn on roads)
+- [ ] Character progression and unlockables (job rank only so far)
+
+## Ideas added by sessions
+<!-- Add new ideas here; move them into the sections above when you plan them. -->
+- [ ] Radio stations with original synthesised music while driving
+- [ ] Recorded ambience and vehicle sounds (CC0) in the asset library
+- [ ] Save slots and a pause menu with settings

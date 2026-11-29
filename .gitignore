@@ -1,4 +1,6 @@
 node_modules/
+# separate repo, cloned inside this one for convenience
+arcade-assets/
 dist/
 test-results/
 playwright-report/

@@ -15,18 +15,18 @@ Output of this session = **one excellent, well-specified idea** committed to the
 Record 3-5 concrete signals in the spec's `## Research` section, one per line, exactly as `- YYYY-MM-DD | https://… | what it shows` (the date you read it). Cite only pages you actually opened or saw in search results this session; never invent or guess a URL. At least 3 sources from 2 or more websites (checked by `tests/unit/research.test.ts`).
 
 ## 3. Diverge, then converge
-Write at least **8 raw concepts** (one line each), deliberately mixing a *mechanic* from one place with a *theme/format* from another. Then score the best 3 on: originality (is it a fresh twist, not a clone?), cultural relevance, **fun in a 2-5 minute session**, "explainable in one sentence", feasibility with procedural or CC0 art and Babylon.js in ONE build session, mobile/touch friendly, variety vs existing games. Pick the winner.
+Write at least **8 raw concepts** (one line each), deliberately mixing a *mechanic* from one place with a *theme/format* from another. Then score the best 3 on: originality (is it a fresh twist, not a clone?), cultural relevance, **fun in a 2-5 minute session**, "explainable in one sentence", feasibility with the asset library and Babylon.js in ONE build session, mobile/touch friendly, variety vs existing games. Pick the winner.
 
 ## 4. Hard rules
 - **Original, not derivative.** Take inspiration from trends, genres and themes; never use trademarked names, characters, logos, song lyrics or copyrighted worlds, and don't make a recognisable clone of one specific game. Parody/homage must be generic enough to be clearly its own thing. Invent an original title.
-- No violence/gore/hate, nothing that targets real people. Family-friendly.
-- Must be buildable from procedural art and/or CC0 models and textures (CLAUDE.md "Assets"), with WebAudio-synthesised sound. Don't depend on a specific asset you have not confirmed you can download.
+- Nothing that targets real people or groups. No child characters.
+- The game must be **3D**, buildable in one session with the shared asset library (CLAUDE.md "Assets"; check `catalog.json` before relying on an asset), with WebAudio-synthesised sound.
 
 ## 5. Write the spec
 Create `progress/ideas/YYYY-MM-DD-<slug>.md`:
 ```markdown
 # <Title>: <one-line pitch>
-**Date:** … · **Type:** 2D|3D · **Slug:** <slug> · **Session length:** …
+**Date:** … · **Type:** 3D · **Slug:** <slug> · **Session length:** …
 ## Research
 - YYYY-MM-DD | https://… | <what this source shows>
 (3 to 5 lines in exactly this form)
@@ -37,8 +37,8 @@ Create `progress/ideas/YYYY-MM-DD-<slug>.md`:
 ## Controls (keyboard + touch)
 ## Systems & content
 <the rules that matter, difficulty ramp, what makes runs differ, scoring>
-## Look & feel (procedural)
-<palette, camera, shapes, juice, audio ideas>
+## Look & feel
+<which library assets (ids), lighting, camera, juice, audio ideas>
 ## MVP scope (one session)
 <the smallest version that is fun and complete>
 ## Stretch goals
@@ -51,4 +51,4 @@ Create `progress/ideas/YYYY-MM-DD-<slug>.md`:
 
 ## 6. Register it
 Add a line at the TOP of "Ideas for new games" in `progress/BACKLOG.md`:
-`- [ ] [idea] **<Title>** (<2D|3D>): <pitch>. Spec: progress/ideas/<file>.md` (tag it `★ trending` if cultural timing matters). Add the runner-ups as plain `[idea]` lines. Create `progress/log/YYYY-MM-DD-ideas.md`, then run the `session-wrapup` skill (commit message prefixed `[idea] <Title>`; `npm run check` must still pass even though only docs changed).
+`- [ ] [idea] **<Title>** (3D): <pitch>. Spec: progress/ideas/<file>.md` (tag it `★ trending` if cultural timing matters). Add the runner-ups as plain `[idea]` lines. Create `progress/log/YYYY-MM-DD-ideas.md`, then run the `session-wrapup` skill (commit message prefixed `[idea] <Title>`; `npm run check` must still pass even though only docs changed).

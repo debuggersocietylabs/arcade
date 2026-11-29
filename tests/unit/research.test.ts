@@ -7,6 +7,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
  * pages were read, so never write a source you did not actually open. Don't weaken this test.
  */
 const CUTOFF = '2026-11-28'; // games and specs up to this date predate the rule
+const ASSET_CUTOFF = '2026-11-29'; // games added after this must be 3D and use the shared asset library
 const LINE = /^- (\d{4}-\d{2}-\d{2}) \| (https:\/\/\S+) \| (.{20,})$/;
 const DAY = 86_400_000;
 
@@ -41,6 +42,20 @@ describe('research checker', () => {
     expect(researchProblems(good, '2027-03-01')).not.toEqual([]);
     expect(researchProblems(good.replaceAll('a.test', 'example.com'), '2027-01-02')).not.toEqual([]);
   });
+});
+
+describe('new games are 3D and use real assets', () => {
+  for (const d of readdirSync('games', { withFileTypes: true })) {
+    if (!d.isDirectory() || !existsSync(`games/${d.name}/game.json`)) continue;
+    const m = JSON.parse(readFileSync(`games/${d.name}/game.json`, 'utf8')) as { added: string; type: string };
+    if (m.added <= ASSET_CUTOFF) continue;
+    it(`${d.name} is 3D and loads library assets`, () => {
+      expect(m.type).toBe('3d');
+      const code = readdirSync(`games/${d.name}`).filter((f) => f.endsWith('.ts')).map((f) => readFileSync(`games/${d.name}/${f}`, 'utf8')).join('\n');
+      expect(code, 'load models/textures with assetUrl() from @shared/library').toContain('assetUrl(');
+    });
+  }
+  it('checks the games folder', () => expect(existsSync('games')).toBe(true));
 });
 
 describe('new games are researched', () => {

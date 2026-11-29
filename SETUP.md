@@ -22,10 +22,14 @@ All sessions begin with no memory; `CLAUDE.md`, `.claude/skills/` and `progress/
 
 | Routine | Schedule (Cairo, winter time) | What it does |
 | --- | --- | --- |
-| **Arcade: Harbor City daily** | daily 00:00 | `harbor-city-daily`: assess, then add depth (new features/systems), upgrade graphics, fix the worst problem |
-| **Arcade: new game (3x daily)** | 06:00, 12:00, 18:00 | `daily-new-game`: research trends, invent an original game, build it and publish it |
+| **Arcade: Harbor City** | 00:00, 12:00, 18:00 | `harbor-city-daily`: build the next items in `games/harbor-city/BACKLOG.md` |
+| **Arcade: new game** | 06:00 | `daily-new-game`: research, invent and publish one 3D game using library assets |
 
-Both exist at claude.ai/code/routines; edit prompts and schedules there. Optional extra: a **Bug hunt** routine (`Use the fix-bugs skill…`).
+Both clone two repositories: `arcade` and `arcade-assets`.
+
+## Asset library
+Repo `debuggersocietylabs/arcade-assets`: **Settings → Pages → Deploy from a branch → `main` / `(root)`** (needs admin).
+See its README for adding assets.
 
 Tips:
 - Routines need a GitHub connection with **push** access to this repo (`/web-setup` from a `gh` login that has it, or the Claude GitHub App installed on the organisation). Without it, runs report success but nothing is published.

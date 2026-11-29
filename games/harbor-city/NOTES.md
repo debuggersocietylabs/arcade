@@ -3,10 +3,8 @@
 **Type:** 3D · **Status:** playable · **Created:** 2026-11-26
 
 ## Vision
-An original, family-friendly open-world sandbox in the spirit of the classic "go anywhere, drive anything" city games:
-a living procedurally generated city you can explore on foot, with vehicles to drive, things to collect and (eventually)
-jobs/missions, traffic, pedestrians, a day/night cycle and a minimap. **No violence/gore, no real brands, no copied
-names or assets.** Think courier/taxi/racing gigs, stunt ramps, collectibles, customisation, not crime.
+A realistic, GTA-style open-world game that keeps growing in complexity and map size. Original names and no real
+brands; no child characters. Realistic assets come from the shared library (CLAUDE.md "Assets"). See BACKLOG.md.
 
 ## Current state (v3, 2026-11-29)
 - **Garage** (`garage.ts`): blue pad + CC0 garage building on the avenue west of the centre. Roll in slowly: keys **1/2** (or tap the panel) buy Engine (+8% top speed, +10% accel per level) and Tyres (+9% steering grip, softer wet-road penalty), 3 levels each ($150/320/600, $100/240/480). Applies to any car you drive; persisted in the save (`upgrades`).
@@ -39,17 +37,8 @@ names or assets.** Think courier/taxi/racing gigs, stunt ramps, collectibles, cu
 - Test hooks: `getState()` (mode, vehicle, hour, mission, spots...), `command('tp:x,z' | 'hour:H' | 'interact' | 'hide-intro')`.
 - `?quality=low|high`: software WebGL (SwiftShader/llvmpipe) auto-selects low (no GlowLayer). `?quality=high` forces it for screenshots.
 
-## Roadmap (the daily session picks from here and keeps extending it; every session adds depth AND a graphics upgrade)
-1. **Garage 3.0**: brakes/weight upgrades, paint finishes (matte/metallic), per-vehicle upgrades, a vehicle shop (buy a new car), save pickups state.
-2. **More job types**: stunt ramps + jump distance score, photo/collect missions, real taxi fares (a waiting robot at the pickup), race ghost / best-time board, red-light fines for couriers.
-3. **Weather 2.0**: puddle splashes and wipers, morning fog, rain on the minimap, snow district, wind sway on trees, rain on the minimap.
-4. **Traffic polish**: cars yielding on turns, honking at the player running a red, taillight/headlight glow at night, parked cars as obstacles for AI, police-free "road works" hazards.
-5. **Pedestrians**: dodge/jump animation, groups, bus stops, robots that wave; use walk animation instead of bobbing.
-6. **World**: harbor/water district with bridge and boats, ramps, a hill/overpass, landmarks (CC0 garage as a vehicle shop), CC0 low-rise buildings for variety near the edges.
-7. **Weather**: rain (particles, wet roads, wipers), fog mornings; weather-affected grip.
-8. **Camera/feel**: mouse look / drag to orbit on foot, first-person/hood cam, skid marks decals, damage, more varied horn/engine samples, a music layer.
-9. **Perf**: chunk/stream, LOD, merge parked-car meshes, cap pixel ratio on phones; measure draw calls.
-10. **Progression**: achievements, daily challenge seed, per-district map unlocks, full-screen map (M).
+## Roadmap
+The work queue is **[BACKLOG.md](BACKLOG.md)** (realism overhaul first, then map expansion and the feature list).
 
 ## Technical notes
 - Coordinates: X right, Z forward/north. Heading 0 faces +Z, positive turns toward +X. Forward = (sin h, cos h).
