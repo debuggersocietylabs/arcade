@@ -88,6 +88,7 @@ type Ext = { cash: number; rain: number; muted: boolean; paintedCars: number; so
 const ext = (page: import('@playwright/test').Page) => page.evaluate(() => window.__arcade!.game!.getState!() as unknown as Ext);
 
 test('harbor-city: rain, paint shop, saved cash and the mute toggle', async ({ page }) => {
+  test.slow(); // boots twice (reload) and loads library models
   await page.goto('/games/harbor-city/?seed=1');
   await page.waitForFunction(() => window.__arcade?.ready === true);
   await cmd(page, 'hide-intro');

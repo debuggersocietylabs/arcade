@@ -110,7 +110,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
 
   // ---------------- models ----------------
   const kinds = Object.keys(CAR_MODEL) as VehicleKind[];
-  const pedCount = lowQuality ? 10 : 30;
+  const pedCount = lowQuality ? 8 : 30;
   const pedSkins = Array.from({ length: pedCount }, (_, i) => (i % 3 === 2 ? FEMALE_SKINS[(i / 3 | 0) % FEMALE_SKINS.length]! : MALE_SKINS[(i - (i / 3 | 0)) % MALE_SKINS.length]!));
   const [people, carList, trees, treesTall, lamp, bench, hydrant, bush, trash, dumpster, fountain, tower, coin, garageModel] = (await Promise.all([
     loadPeople(scene, [PLAYER_SKIN, ...new Set(pedSkins)]),
