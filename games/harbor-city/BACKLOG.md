@@ -31,7 +31,7 @@ This file is the work queue for every Harbor City session. Read it first, tick w
 - [ ] Downtown with tall towers
 - [ ] Residential brownstone district
 - [ ] Industrial district and rail yard
-- [ ] Harbor and docks with water, piers and bridges
+- [ ] Harbor and docks with water, piers and bridges (quay, water, warehouses, containers, cranes, piers shipped 2026-11-30 PM; still: boats, walkable piers, bridge, harbor traffic/peds/missions, minimap)
 - [ ] Beach and coastline
 - [ ] Suburbs and rural outskirts
 - [ ] Highway ring, overpasses, ramps and tunnels
@@ -64,18 +64,18 @@ This file is the work queue for every Harbor City session. Read it first, tick w
 - [ ] Vehicle damage and destruction
 
 ### Combat
-- [ ] Weapons and shooting mechanics
+- [ ] Weapons and shooting mechanics (pistol shipped 2026-11-30 PM: hit-scan, auto-aim, ammo, reload; still: more weapons from `weapons/`, pickups/shop, aiming mode, drive-bys, aim/shoot animation)
 - [ ] Melee combat
-- [ ] Health, armour and damage systems
+- [ ] Health, armour and damage systems (health + wasted shipped; still: armour, health pickups, hospital)
 
 ### Law
-- [ ] Police and wanted level system
-- [ ] Police pursuits and escaping arrest
+- [x] Police and wanted level system (heat -> 5 stars, cruisers chase/ram, busted/wasted; tested in law.test.ts + e2e)
+- [ ] Police pursuits and escaping arrest (cruisers chase and heat fades when hidden; still: officers on foot, roadblocks, helicopters, spike strips, hiding spots)
 
 ### People and traffic
 - [ ] Pedestrians and NPC behaviour (they only walk loops)
 - [ ] Traffic system and AI drivers (lanes, turns and traffic lights exist; needs overtaking, smarter drivers)
-- [ ] NPC reactions to crimes and violence
+- [ ] NPC reactions to crimes and violence (pedestrians die/lie down; still: fleeing, witnesses calling police, panic)
 - [ ] Gangs and enemy factions
 
 ### Missions and activities
@@ -109,6 +109,11 @@ This file is the work queue for every Harbor City session. Read it first, tick w
 - [ ] Character progression and unlockables (job rank only so far)
 
 ## Ideas added by sessions
+- [ ] Pistol hold pose + shoot/aim animation (Rocketbox has no gun clips: build upper-body override), align barrel with facing
+- [ ] Show the harbor on the minimap and add harbor jobs (cargo run, boat chase), boats from the library when added
+- [ ] More weapons: shotgun, SMG, bat/machete melee (all in `weapons/`), weapon wheel, ammo shop
+- [ ] Police officers on foot with the police-male/female characters, roadblocks, helicopter at 5 stars
+- [ ] PBR/HDRI sky from the library (`hdri/day|sunset|night|overcast`) instead of flat clear colour
 - [ ] Vehicle follow-ups: police/ambulance/pickup/sports/bus models (library has them), per-model yaw table is in `CAR_MODEL`, wheel spin and truck/bike check
 <!-- Add new ideas here; move them into the sections above when you plan them. -->
 - [ ] Radio stations with original synthesised music while driving

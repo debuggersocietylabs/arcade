@@ -1,0 +1,308 @@
+import type { Rng } from '@shared/rng';
+import { BLOCKS, HALF, PITCH, WORLD_LIMIT, Z_MIN } from './layout';
+import { resolveBuildings, roadLine, type State } from './logic';
+import { laneFor } from './traffic';
+
+/**
+ * Law & combat (pure): heat -> wanted stars, police cruisers that chase along the road grid,
+ * a pistol with hit-scan shooting, health, busted / wasted. No Babylon, no DOM.
+ */
+export const STAR_THRESHOLDS = [0.6, 2.2, 4.5, 7.5, 11];
+export const MAX_HEALTH = 100;
+export const MAG_SIZE = 12;
+export const START_RESERVE = 48;
+export const FIRE_COOLDOWN = 0.28;
+export const RELOAD_TIME = 1.3;
+export const SHOT_RANGE = 55;
+export const AUTO_AIM = 0.38; // radians either side of the facing direction
+export const COP_HP = 100;
+export const COP_RADIUS = 2.0;
+export const BUST_TIME = 2.4;
+export const PISTOL_DAMAGE = 24;
+
+export const starsOf = (heat: number) => STAR_THRESHOLDS.filter((t) => heat >= t).length;
+export const copTarget = (stars: number) => [0, 1, 2, 3, 5, 6][Math.min(5, stars)]!;
+export const copSpeed = (stars: number) => [0, 19, 22, 25, 28, 31][Math.min(5, stars)]!;
+
+export interface Cop { id: number; x: number; z: number; heading: number; speed: number; hp: number; wreck: number; cooldown: number }
+export type LawEvent =
+  | { t: 'shot'; ox: number; oz: number; hx: number; hz: number; hit: 'miss' | 'wall' | 'ped' | 'cop' }
+  | { t: 'click' } | { t: 'reload' } | { t: 'copDown'; x: number; z: number } | { t: 'pedDown'; x: number; z: number }
+  | { t: 'busted' } | { t: 'wasted' } | { t: 'stars'; stars: number } | { t: 'hurt' };
+
+export interface Law {
+  heat: number;
+  health: number;
+  ammo: number;
+  reserve: number;
+  reload: number;
+  cooldown: number;
+  cops: Cop[];
+  nextCopId: number;
+  bustT: number;
+  hiddenT: number;
+  /** ped id -> time of death (s). */
+  dead: Record<number, number>;
+  kills: number;
+  lastCrashes: number;
+  busted: number;
+  wasted: number;
+  lastStars: number;
+  hurtCooldown: number;
+  events: LawEvent[];
+}
+
+export function createLaw(): Law {
+  return {
+    heat: 0, health: MAX_HEALTH, ammo: MAG_SIZE, reserve: START_RESERVE, reload: 0, cooldown: 0, cops: [], nextCopId: 50_000,
+    bustT: 0, hiddenT: 0, dead: {}, kills: 0, lastCrashes: 0, busted: 0, wasted: 0, lastStars: 0, hurtCooldown: 0, events: [],
+  };
+}
+
+export const stars = (l: Law) => starsOf(l.heat);
+export const addHeat = (l: Law, amount: number) => { l.heat = Math.min(14, Math.max(0, l.heat + amount)); };
+
+const idx = (c: number) => Math.max(0, Math.min(BLOCKS, Math.round((c + HALF) / PITCH)));
+const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+/** Where a road-bound chaser should steer next to reach (tx,tz): follows the grid, goes straight when close. */
+export function steerTarget(x: number, z: number, tx: number, tz: number): { x: number; z: number } {
+  if (Math.hypot(tx - x, tz - z) < 32) return { x: tx, z: tz };
+  const I = idx(x), J = idx(z), ti = idx(tx), tj = idx(tz);
+  const dxl = Math.abs(x - roadLine(I)), dzl = Math.abs(z - roadLine(J));
+  if (dxl < 7 && dzl < 7) { // at a junction: take the next step towards the target junction
+    if (I !== ti) return { x: roadLine(I + Math.sign(ti - I)), z: roadLine(J) };
+    if (J !== tj) return { x: roadLine(I), z: roadLine(J + Math.sign(tj - J)) };
+    return { x: tx, z: tz };
+  }
+  if (dxl < dzl) { // on a north-south road: head to whichever end of this segment is nearer the target row
+    const k = Math.max(0, Math.min(BLOCKS - 1, Math.floor((z + HALF) / PITCH)));
+    const a = roadLine(k), b = roadLine(k + 1);
+    return { x: roadLine(I), z: Math.abs(a - tz) < Math.abs(b - tz) ? a : b };
+  }
+  const k = Math.max(0, Math.min(BLOCKS - 1, Math.floor((x + HALF) / PITCH)));
+  const a = roadLine(k), b = roadLine(k + 1);
+  return { x: Math.abs(a - tx) < Math.abs(b - tx) ? a : b, z: roadLine(J) };
+}
+
+/** Distance along a ray (origin o, unit direction d) to a circle, or null. */
+function rayCircle(ox: number, oz: number, dx: number, dz: number, cx: number, cz: number, r: number): number | null {
+  const px = cx - ox, pz = cz - oz, proj = px * dx + pz * dz;
+  if (proj < 0) return null;
+  const d2 = px * px + pz * pz - proj * proj;
+  if (d2 > r * r) return null;
+  return proj - Math.sqrt(r * r - d2);
+}
+/** Distance along a ray to an axis-aligned box (slab test), or null. */
+function rayBox(ox: number, oz: number, dx: number, dz: number, b: { x: number; z: number; w: number; d: number }): number | null {
+  let tmin = 0, tmax = Infinity;
+  for (const [o, d, lo, hi] of [[ox, dx, b.x - b.w / 2, b.x + b.w / 2], [oz, dz, b.z - b.d / 2, b.z + b.d / 2]] as const) {
+    if (Math.abs(d) < 1e-9) { if (o < lo || o > hi) return null; continue; }
+    let t1 = (lo - o) / d, t2 = (hi - o) / d;
+    if (t1 > t2) [t1, t2] = [t2, t1];
+    tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2);
+    if (tmin > tmax) return null;
+  }
+  return tmin;
+}
+
+export const isAlive = (l: Law, pedId: number) => l.dead[pedId] === undefined;
+
+/** Pick the best auto-aim bearing near `facing` (cops first, then living pedestrians), else `facing`. */
+export function aimAt(s: State, facing: number): number {
+  const l = s.world.law, p = s.player;
+  let best = facing, bestScore = AUTO_AIM;
+  const consider = (x: number, z: number) => {
+    const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
+    if (d > SHOT_RANGE || d < 0.5) return;
+    const diff = Math.abs(wrapAngle(Math.atan2(dx, dz) - facing));
+    const score = diff + d * 0.002;
+    if (diff < AUTO_AIM && score < bestScore) { bestScore = score; best = Math.atan2(dx, dz); }
+  };
+  for (const c of l.cops) if (c.hp > 0) consider(c.x, c.z);
+  for (const q of s.world.peds) if (isAlive(l, q.id)) consider(q.x, q.z);
+  return best;
+}
+
+/** Fire the pistol on foot. Returns the shot event, or null when nothing was fired. */
+export function fire(s: State, facing: number): LawEvent | null {
+  const l = s.world.law;
+  if (s.mode !== 'foot' || l.cooldown > 0 || l.reload > 0 || l.health <= 0) return null;
+  if (l.ammo <= 0) {
+    if (l.reserve > 0) startReload(l);
+    else { l.cooldown = 0.4; l.events.push({ t: 'click' }); }
+    return null;
+  }
+  l.ammo--; l.cooldown = FIRE_COOLDOWN;
+  const aim = aimAt(s, facing);
+  s.player.heading = aim;
+  const dx = Math.sin(aim), dz = Math.cos(aim);
+  const ox = s.player.x + dx * 0.6, oz = s.player.z + dz * 0.6;
+  let bestT = SHOT_RANGE, kind: 'miss' | 'wall' | 'ped' | 'cop' = 'miss';
+  let hitPed: (typeof s.world.peds)[number] | null = null, hitCop: Cop | null = null;
+  for (const b of s.buildings) { const t = rayBox(ox, oz, dx, dz, b); if (t !== null && t < bestT) { bestT = t; kind = 'wall'; } }
+  for (const c of l.cops) { const t = c.hp > 0 ? rayCircle(ox, oz, dx, dz, c.x, c.z, 1.7) : null; if (t !== null && t < bestT) { bestT = t; kind = 'cop'; hitCop = c; } }
+  for (const q of s.world.peds) { const t = isAlive(l, q.id) ? rayCircle(ox, oz, dx, dz, q.x, q.z, 0.55) : null; if (t !== null && t < bestT) { bestT = t; kind = 'ped'; hitPed = q; } }
+  const hx = ox + dx * bestT, hz = oz + dz * bestT;
+  if (kind === 'ped' && hitPed) {
+    killPed(s, hitPed.id, hitPed.x, hitPed.z);
+    addHeat(l, 1.0);
+  } else if (kind === 'cop' && hitCop) {
+    damageCop(s, hitCop, PISTOL_DAMAGE);
+    addHeat(l, 0.5);
+  } else addHeat(l, 0.05);
+  const ev: LawEvent = { t: 'shot', ox, oz, hx, hz, hit: kind };
+  l.events.push(ev);
+  if (l.ammo === 0 && l.reserve > 0) startReload(l);
+  return ev;
+}
+
+export function startReload(l: Law): void {
+  if (l.reload > 0 || l.ammo >= MAG_SIZE || l.reserve <= 0) return;
+  l.reload = RELOAD_TIME;
+  l.events.push({ t: 'reload' });
+}
+
+export function killPed(s: State, id: number, x: number, z: number): void {
+  const l = s.world.law;
+  if (l.dead[id] !== undefined) return;
+  l.dead[id] = s.time;
+  l.kills++;
+  s.cash += 20 + s.world.rng.int(0, 40);
+  l.reserve += 4;
+  l.events.push({ t: 'pedDown', x, z });
+}
+
+function damageCop(s: State, c: Cop, dmg: number): void {
+  const l = s.world.law;
+  const was = c.hp;
+  c.hp -= dmg;
+  if (was > 0 && c.hp <= 0) {
+    c.wreck = 9;
+    c.speed *= 0.3;
+    addHeat(l, 2);
+    s.cash += 120;
+    l.reserve += 6;
+    l.events.push({ t: 'copDown', x: c.x, z: c.z });
+  }
+}
+
+function hurt(s: State, dmg: number): void {
+  const l = s.world.law;
+  if (l.hurtCooldown > 0) return;
+  l.hurtCooldown = 0.45;
+  l.health -= dmg;
+  l.events.push({ t: 'hurt' });
+}
+
+function spawnCop(s: State, rng: Rng, minDist: number): void {
+  const l = s.world.law, f = s.mode === 'driving' ? s.vehicles.find((v) => v.id === s.vehicleId) ?? s.player : s.player;
+  for (let tries = 0; tries < 20; tries++) {
+    const j = rng.int(0, BLOCKS), axis = rng.next() < 0.5 ? 'z' : 'x', dir: 1 | -1 = rng.next() < 0.5 ? 1 : -1;
+    const along = (rng.next() * 2 - 1) * (HALF - 10), lane = laneFor(axis, dir, j);
+    const x = axis === 'z' ? lane : along, z = axis === 'z' ? along : lane;
+    if (Math.hypot(x - f.x, z - f.z) < minDist || Math.hypot(x - f.x, z - f.z) > 230) continue;
+    if (l.cops.some((c) => Math.hypot(c.x - x, c.z - z) < 12)) continue;
+    const heading = axis === 'z' ? (dir === 1 ? 0 : Math.PI) : dir === 1 ? Math.PI / 2 : -Math.PI / 2;
+    l.cops.push({ id: l.nextCopId++, x, z, heading, speed: 6, hp: COP_HP, wreck: 0, cooldown: 0 });
+    return;
+  }
+}
+
+/** Reset after being arrested or killed: lose some cash, clear heat and cops, back on foot at the start. */
+function respawn(s: State, penalty: number): void {
+  const l = s.world.law;
+  const v = s.vehicles.find((o) => o.id === s.vehicleId);
+  if (v) { v.occupied = false; v.speed = 0; }
+  s.vehicleId = null; s.mode = 'foot';
+  s.player.x = 0; s.player.z = -6; s.player.heading = 0;
+  s.cash -= Math.min(s.cash, penalty);
+  l.cops = []; l.heat = 0; l.health = MAX_HEALTH; l.bustT = 0; l.lastStars = 0;
+}
+
+export function stepLaw(s: State, dt: number): void {
+  const l = s.world.law, rng = s.world.rng;
+  l.cooldown = Math.max(0, l.cooldown - dt);
+  l.hurtCooldown = Math.max(0, l.hurtCooldown - dt);
+  if (l.reload > 0) {
+    l.reload -= dt;
+    if (l.reload <= 0) { const n = Math.min(MAG_SIZE - l.ammo, l.reserve); l.ammo += n; l.reserve -= n; l.reload = 0; }
+  }
+  const drv = s.mode === 'driving' ? s.vehicles.find((v) => v.id === s.vehicleId) : undefined;
+  const f = drv ?? s.player;
+
+  // Crashing into traffic draws attention.
+  if (s.crashes > l.lastCrashes) { addHeat(l, 0.3 * (s.crashes - l.lastCrashes)); }
+  l.lastCrashes = s.crashes;
+
+  // Run-overs: fast vehicles kill pedestrians they hit.
+  if (drv && Math.abs(drv.speed) > 5) {
+    for (const q of s.world.peds) {
+      if (l.dead[q.id] === undefined && Math.hypot(q.x - drv.x, q.z - drv.z) < 2.0) { killPed(s, q.id, q.x, q.z); addHeat(l, 0.9); }
+    }
+  }
+  // Pedestrians killed long ago respawn on their loops.
+  for (const k of Object.keys(l.dead)) if (s.time - l.dead[Number(k)]! > 45) delete l.dead[Number(k)];
+
+  // Stars gained / lost.
+  const st = starsOf(l.heat);
+  if (st !== l.lastStars) { l.events.push({ t: 'stars', stars: st }); l.lastStars = st; }
+
+  // Police spawn up to the wanted level; they are cleaned up when the heat is gone.
+  const want = copTarget(st);
+  const alive = l.cops.filter((c) => c.hp > 0).length;
+  if (alive < want && rng.next() < dt * 1.2) spawnCop(s, rng, st >= 4 ? 80 : 110);
+  // Wrecks are towed away; with no heat left the remaining cruisers give up once they are out of sight.
+  l.cops = l.cops.filter((c) => (c.hp > 0 || c.wreck > 0) && (st > 0 || c.hp <= 0 || Math.hypot(c.x - f.x, c.z - f.z) < 60));
+
+  let nearest = Infinity;
+  for (const c of l.cops) {
+    if (c.hp <= 0) { c.wreck -= dt; c.speed *= Math.exp(-dt * 2); c.x += Math.sin(c.heading) * c.speed * dt; c.z += Math.cos(c.heading) * c.speed * dt; continue; }
+    const tgt = steerTarget(c.x, c.z, f.x, f.z);
+    const want2 = Math.atan2(tgt.x - c.x, tgt.z - c.z);
+    const diff = wrapAngle(want2 - c.heading);
+    c.heading += Math.max(-1, Math.min(1, diff * 3)) * 2.6 * dt;
+    const dToP = Math.hypot(f.x - c.x, f.z - c.z);
+    const onFootClose = !drv && dToP < 5.5;
+    const desired = onFootClose ? 0 : copSpeed(st) * (1 - 0.65 * Math.min(1, Math.abs(diff) / 1.1));
+    c.speed += Math.max(-30 * dt, Math.min(14 * dt, desired - c.speed));
+    c.x += Math.sin(c.heading) * c.speed * dt;
+    c.z += Math.cos(c.heading) * c.speed * dt;
+    if (resolveBuildings(s.buildings, c, COP_RADIUS)) c.speed *= 0.4;
+    c.x = Math.max(-WORLD_LIMIT, Math.min(WORLD_LIMIT, c.x)); c.z = Math.max(Z_MIN, Math.min(WORLD_LIMIT, c.z));
+    for (const o of l.cops) {
+      if (o === c) continue;
+      const dx = c.x - o.x, dz = c.z - o.z, d = Math.hypot(dx, dz);
+      if (d < COP_RADIUS * 2 && d > 1e-6) { const push = (COP_RADIUS * 2 - d) / 2; c.x += (dx / d) * push; c.z += (dz / d) * push; }
+    }
+    nearest = Math.min(nearest, dToP);
+    // Contact with the player's car (ramming) or running down the player on foot.
+    if (drv && dToP < COP_RADIUS + 1.7 && dToP > 1e-6) {
+      const nx = (drv.x - c.x) / dToP, nz = (drv.z - c.z) / dToP, push = COP_RADIUS + 1.7 - dToP;
+      drv.x += nx * push * 0.5; drv.z += nz * push * 0.5; c.x -= nx * push * 0.5; c.z -= nz * push * 0.5;
+      const impact = Math.abs(c.speed - drv.speed * 0.5);
+      if (impact > 5) { hurt(s, 5); drv.speed *= 0.82; c.speed *= 0.7; damageCop(s, c, impact * 0.4); s.crashes++; }
+    } else if (!drv && dToP < 2.2 && c.speed > 4) { hurt(s, 22); c.speed *= 0.5; }
+  }
+
+  // Heat cools down when no cop has had eyes on you for a while.
+  l.hiddenT = nearest > 70 ? l.hiddenT + dt : 0;
+  if (l.heat > 0 && l.hiddenT > 4) addHeat(l, -0.4 * dt);
+  else if (l.heat > 0 && l.cops.length === 0) addHeat(l, -0.15 * dt);
+
+  // Arrest: a cruiser right beside you while you are on foot or stopped.
+  const still = !drv || Math.abs(drv.speed) < 3;
+  const boxed = st > 0 && nearest < 5.2 && still;
+  l.bustT = boxed ? l.bustT + dt : Math.max(0, l.bustT - dt * 2);
+  if (l.bustT >= BUST_TIME) {
+    l.busted++; l.events.push({ t: 'busted' });
+    respawn(s, 100 + Math.floor(s.cash * 0.1));
+    return;
+  }
+  if (l.health <= 0) {
+    l.wasted++; l.events.push({ t: 'wasted' });
+    respawn(s, 50 + Math.floor(s.cash * 0.08));
+    return;
+  }
+  if (st === 0 && l.health < MAX_HEALTH) l.health = Math.min(MAX_HEALTH, l.health + 2 * dt);
+}

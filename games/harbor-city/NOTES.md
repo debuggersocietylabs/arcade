@@ -6,7 +6,14 @@
 A realistic, GTA-style open-world game that keeps growing in complexity and map size. Original names and no real
 brands; no child characters. Realistic assets come from the shared library (CLAUDE.md "Assets"). See BACKLOG.md.
 
-## Current state (v4, 2026-11-30): realism pass
+## Current state (v5, 2026-11-30 evening): law, guns and the harbor
+- **Wanted level + police** (`law.ts` pure, `lawview.ts` view): heat -> 0-5 stars (HUD stars). Crimes add heat: killing/running over pedestrians, shooting, crashing, wrecking cruisers. Police cruisers (library `fairheaven-police`, red/blue sirens) spawn 80-110 m away and chase along the road grid (`steerTarget`), ram you, run you over on foot; stopped/on-foot next to a cruiser for 2.4 s = **BUSTED** (fine, back at start); health 0 = **WASTED**. Heat fades after ~4 s out of sight.
+- **Pistol** (library `service-pistol`, on the right hand): **X** (hold) fires with auto-aim cone and hit-scan (walls block, tracer + muzzle flash + synth shot), **R** reload, 12/mag + reserve ammo; kills drop cash and ammo. Touch: FIRE button. Dead pedestrians lie flat for 25 s. On foot only.
+- **Harbor district** (`harbor.ts`, `layout.ts`): quay south of the street grid (z down to `Z_MIN`): warehouses, stacked containers, 2 gantry cranes, wooden piers, buoys, water plane, 14 cash pickups. Layout constants live in `layout.ts` (no imports) to avoid import cycles.
+- Test hooks: `command('heat:N' | 'fire' | 'reload' | 'copnear' | 'face:rad' | 'cam:rad' | 'dcam:x,y,z,tx,ty,tz')`; `getState().law`.
+- Fixed: thin-instanced sets created late (harbor props) did not draw until `thinInstanceBufferUpdated('matrix')` was called; both helpers now call it.
+
+## v4 state (2026-11-30): realism pass
 - Player and pedestrians are realistic library characters (`people.ts`, Rocketbox animations retargeted). Vehicles are library models (`CAR_MODEL` in `game.ts`, yaw -90 deg), paint changes only `*Bodymat` materials. Road/sidewalk/grass use library textures. Old KayKit cars, robot and 3 textures removed.
 - Pedestrians: skinned actors (30 high / 10 low quality), not thin instances; others simulate invisibly.
 
@@ -52,6 +59,9 @@ The work queue is **[BACKLOG.md](BACKLOG.md)** (realism overhaul first, then map
 - If the world grows, chunk/stream it rather than raising BLOCKS a lot (perf in software-WebGL CI is poor).
 
 ## Known issues
+- Pistol is carried at the side (hand pose is the idle animation); barrel direction is not aligned and there is no aiming/shooting animation. Police are cars only (no officers on foot). Drive-bys are not possible yet.
+- Minimap does not draw the harbor (base map covers the street grid only). Piers are decorative (the world clamps at the quay edge). Traffic/pedestrians do not enter the harbor.
+- Police chase uses grid routing only: they can lose you on the quay and bunch up behind containers.
 - Paint multiplies the CC0 texture so colours are approximate (windows tint too). Cash coins respawn on reload (spawn coin = +$70 each load).
 - Traffic lights: cars already past the stop line may block the junction; the player is never forced to stop. Light poles overlap the street-lamp poles at two corners of each junction.
 - Clouds/stars are thin-instanced and unfogged; the sky is still a flat colour with no gradient dome.

@@ -31,6 +31,10 @@ import { JOB_INFO } from './missions';
 import { SIDEWALK_R } from './traffic';
 import { buildCityMesh, createFacade, thinInstanceModel } from './art';
 import { createUi } from './ui';
+import { Z_MIN } from './layout';
+import { CONTAINER_COLORS, harborLayout, QUAY_START, WATER_DEPTH } from './harbor';
+import { createLawView } from './lawview';
+import { addHeat, fire, startReload, stars as starsNow } from './law';
 import { loadSave, writeSave } from './save';
 import { PAINT_COST, SHOP_RADIUS, tryPaint } from './shop';
 import { GARAGE_RADIUS, buyUpgrade, inGarage, type UpgradeKind, UPGRADE_INFO } from './garage';
@@ -113,12 +117,17 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   const kinds = Object.keys(CAR_MODEL) as VehicleKind[];
   const pedCount = lowQuality ? 8 : 30;
   const pedSkins = Array.from({ length: pedCount }, (_, i) => (i % 3 === 2 ? FEMALE_SKINS[(i / 3 | 0) % FEMALE_SKINS.length]! : MALE_SKINS[(i - (i / 3 | 0)) % MALE_SKINS.length]!));
-  const [people, carList, trees, treesTall, lamp, bench, hydrant, bush, trash, dumpster, fountain, tower, coin, garageModel] = (await Promise.all([
+  const [people, carList, policeModel, pistolModel, pierModel, buoyModel, trees, treesTall, lamp, bench, hydrant, bush, trash, dumpster, fountain, tower, coin, garageModel] = (await Promise.all([
     loadPeople(scene, [PLAYER_SKIN, ...new Set(pedSkins)], lowQuality),
     // Low quality (and machines without a GPU) uses the low-detail vehicles: far fewer triangles and draw calls.
     Promise.all(kinds.map((k) => loadModel(scene, lowQuality ? CAR_MODEL[k].url.replace(/\.glb$/, '.lod.glb') : CAR_MODEL[k].url))),
+    loadModel(scene, assetUrl(`vehicles/fairheaven-police${lowQuality ? '.lod' : ''}.glb`)),
+    loadModel(scene, assetUrl('weapons/service-pistol.glb')),
+    loadModel(scene, assetUrl('props/modular-wooden-pier.glb')),
+    loadModel(scene, assetUrl('props/ocean-buoy.glb')),
     ...[treesUrl, treesTallUrl, lightUrl, benchUrl, hydrantUrl, bushUrl, trashUrl, dumpsterUrl, fountainUrl, towerUrl, coinUrl, garageUrl].map((u) => loadModel(scene, u)),
   ] as unknown[])) as [Awaited<ReturnType<typeof loadPeople>>, AssetContainer[], ...AssetContainer[]];
+  if (!people) throw new Error('people failed to load');
   const carModels: Record<string, AssetContainer> = Object.fromEntries(kinds.map((k, i) => [k, carList[i]!]));
 
   // ---------------- ground, roads, sidewalks ----------------
@@ -139,6 +148,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
 
   const thin = (proto: Mesh, matrices: Matrix[]) => {
     for (const m of matrices) proto.thinInstanceAdd(m, false);
+    proto.thinInstanceBufferUpdated('matrix'); // without this, late-created sets can fail to upload
     proto.thinInstanceRefreshBoundingInfo(true);
     proto.alwaysSelectAsActiveMesh = true;
     proto.freezeWorldMatrix();
@@ -198,20 +208,80 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
 
   // ---------------- buildings (one merged mesh with lit windows) ----------------
   const facade = createFacade(scene, seed);
-  const city = buildCityMesh(scene, state.buildings, BUILDING_TINTS);
+  const city = buildCityMesh(scene, state.buildings.filter((b) => !b.prop), BUILDING_TINTS);
   city.material = facade.material;
-  const tallest = [...state.buildings].sort((a, b) => b.h - a.h).slice(0, 7);
+  const tallest = state.buildings.filter((b) => !b.prop && b.z > -HALF).sort((a, b) => b.h - a.h).slice(0, 7);
   thinInstanceModel(tower!, scene, tallest.map((b) => Matrix.Scaling(7, 7, 7).multiply(Matrix.Translation(b.x, b.h, b.z))));
 
   // Edge barriers.
   const barrierMat = emissiveMaterial(scene, 'barrier', '#ff9f43');
   for (const [x, z, w, d] of [
-    [0, WORLD_LIMIT + 1, WORLD_LIMIT * 2 + 2, 0.6], [0, -WORLD_LIMIT - 1, WORLD_LIMIT * 2 + 2, 0.6],
-    [WORLD_LIMIT + 1, 0, 0.6, WORLD_LIMIT * 2 + 2], [-WORLD_LIMIT - 1, 0, 0.6, WORLD_LIMIT * 2 + 2],
+    [0, WORLD_LIMIT + 1, WORLD_LIMIT * 2 + 2, 0.6], [WORLD_LIMIT + 1, Z_MIN / 2 + WORLD_LIMIT / 2, 0.6, WORLD_LIMIT - Z_MIN + 2],
+    [-WORLD_LIMIT - 1, Z_MIN / 2 + WORLD_LIMIT / 2, 0.6, WORLD_LIMIT - Z_MIN + 2],
   ] as const) {
     const b = MeshBuilder.CreateBox('edge', { width: w, height: 1, depth: d }, scene);
     b.material = barrierMat;
     b.position.set(x, 0.5, z);
+  }
+
+
+  // ---------------- harbor district: quay, water, warehouses, containers, cranes, piers ----------------
+  const harbor = harborLayout(seed);
+  {
+    const quayDepth = QUAY_START - Z_MIN, quayW = WORLD_LIMIT * 2 + 24;
+    const quayMat = litMaterial(scene, 'quay', '#ffffff', 0);
+    quayMat.diffuseTexture = tex(lib('concrete'), quayW / 9, quayDepth / 9);
+    quayMat.bumpTexture = tex(lib('concrete', 'normal'), quayW / 9, quayDepth / 9);
+    quayMat.diffuseColor = new Color3(0.5, 0.5, 0.52);
+    const quay = MeshBuilder.CreateBox('quay', { width: quayW, height: 0.2, depth: quayDepth }, scene);
+    quay.position.set(0, 0.1, (QUAY_START + Z_MIN) / 2);
+    quay.material = quayMat;
+    quay.isPickable = false;
+    const water = litMaterial(scene, 'water', '#1d5873', 0.9);
+    water.specularPower = 80;
+    water.alpha = 0.93;
+    const sea = MeshBuilder.CreateGround('sea', { width: 1600, height: WATER_DEPTH + 300 }, scene);
+    sea.position.set(0, 0.05, Z_MIN - (WATER_DEPTH + 300) / 2);
+    sea.material = water;
+    sea.isPickable = false;
+    const kerbMat = litMaterial(scene, 'kerb', '#59606b', 0.05);
+    const kerb = MeshBuilder.CreateBox('kerb', { width: quayW, height: 0.7, depth: 1.4 }, scene);
+    kerb.position.set(0, 0.35, Z_MIN + 0.6);
+    kerb.material = kerbMat;
+    kerb.isPickable = false;
+    scene.onBeforeRenderObservable.add(() => {
+      const k = 0.5 + Math.sin(state.time * 0.7) * 0.5;
+      water.diffuseColor.set(0.1 + 0.03 * k, 0.34 + 0.04 * k, 0.45 + 0.05 * k);
+    });
+    // Containers: one thin-instanced box per colour, metal texture tinted.
+    const metal = tex(lib('metal-plate'), 3, 1);
+    CONTAINER_COLORS.forEach((hex, ci) => {
+      const mats = harbor.containers.filter((c) => c.color === ci)
+        .map((c) => Matrix.Translation(c.x, 0.2 + c.y + c.h / 2, c.z));
+      if (!mats.length) return;
+      const proto = MeshBuilder.CreateBox(`container${ci}`, { width: 12.2, height: 2.6, depth: 2.5 }, scene);
+      const m = litMaterial(scene, `container${ci}`, hex, 0.25);
+      m.diffuseTexture = metal;
+      m.diffuseColor = Color3.FromHexString(hex);
+      m.emissiveColor = Color3.FromHexString(hex).scale(0.42);
+      proto.material = m;
+      thin(proto, mats);
+    });
+    // Gantry cranes (procedural, steel orange) reaching over the water.
+    const craneMat = litMaterial(scene, 'crane', '#d9822b', 0.2);
+    for (const c of harbor.cranes) {
+      const part = (w: number, h: number, d: number, x: number, y: number, z: number) => {
+        const b = MeshBuilder.CreateBox('crane', { width: w, height: h, depth: d }, scene);
+        b.position.set(c.x + x, y, c.z + z); b.material = craneMat; b.isPickable = false;
+      };
+      for (const lx of [-9, 9]) part(1.6, 24, 1.6, lx, 12, 0);
+      part(22, 1.8, 2.6, 0, 24.5, 0); // girder across the legs
+      part(2.6, 1.8, 46, 0, 25.5, -14); // boom reaching over the ship berth
+      part(1.0, 8, 1.0, 0, 21, -26); // trolley hook
+    }
+    // Wooden piers and moored buoys.
+    thinInstanceModel(pierModel!, scene, harbor.piers.map((p) => Matrix.Scaling(1.7, 1.7, 1.7).multiply(Matrix.Translation(p.x, 1.1, p.z - 14))));
+    thinInstanceModel(buoyModel!, scene, harbor.buoys.map((b) => Matrix.Scaling(1.4, 1.4, 1.4).multiply(Matrix.Translation(b.x, 0.9, b.z))));
   }
 
   // ---------------- scenery: parks, props, street lights ----------------
@@ -543,9 +613,11 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     if (e.code === 'KeyH') hornHeld = true;
     else if (e.code === 'Digit1' && !e.repeat) buy('engine');
     else if (e.code === 'Digit2' && !e.repeat) buy('tires');
+    else if (e.code === 'KeyX') fireHeld = true;
+    else if (e.code === 'KeyR' && !e.repeat) startReload(state.world.law);
     else if (e.code === 'KeyM' && !e.repeat) { audio.setMuted(!audio.muted()); refreshMute(); }
   };
-  const onKeyUp = (e: KeyboardEvent) => { if (e.code === 'KeyH') hornHeld = false; };
+  const onKeyUp = (e: KeyboardEvent) => { if (e.code === 'KeyH') hornHeld = false; else if (e.code === 'KeyX') fireHeld = false; };
   const flushSave = () => {
     const key = `${state.cash}|${state.world.missions.deliveries}|${state.world.missions.earned}|${JSON.stringify(save.paint)}|${state.upgrades.engine}${state.upgrades.tires}`;
     if (key === lastSavedKey) return;
@@ -564,6 +636,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
 
   // ---------------- pedestrians (library humans, animated) ----------------
   const PED_YAW = 0;
+  const corpseFlag = new Set<number>();
   const peds: Actor[] = pedSkins.map((skin, i) => {
     const a = people.spawn(skin, `ped${i}`);
     a.play('walk', 0.9 + (i % 5) * 0.08);
@@ -581,6 +654,10 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   playerBlob.material = blobMat;
   playerBlob.parent = playerRoot;
   playerBlob.position.y = 0.04;
+
+  const lawView = createLawView(scene, state, policeModel!, pistolModel!, player, (m) => glow?.addExcludedMesh(m));
+  let fireHeld = false, sirenT = 0, lastStars = 0;
+  const toast = (text: string, ok = true) => { state.world.missions.toast = { text, ok, at: state.time }; };
 
   // ---------------- pickups, beacons ----------------
   const coinSrc = coin!.meshes.find((m) => m.getTotalVertices() > 0) as Mesh;
@@ -656,6 +733,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     else if (cmd === 'tap' && !ui.touchEnabled) doInteract(); // with the touch overlay, ENTER is a button
     else dismissIntro();
   });
+  let touchFireWas = false;
   const readControls = (): Controls => {
     const t = ui.touchControls();
     const c: Controls = {
@@ -666,6 +744,8 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     };
     if (state.mode === 'foot') c.camHeading = camHeading;
     if (t) {
+      if (t.fire) fireHeld = true; else if (touchFireWas) fireHeld = false;
+      touchFireWas = !!t.fire;
       if (t.throttle) c.throttle = t.throttle;
       if (t.steer) c.steer = t.steer;
       c.handbrake ||= !!t.handbrake;
@@ -676,6 +756,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
 
   // ---------------- loop ----------------
   let camHeading = 0;
+  let debugCam: number[] | null = null; // test hook: 'dcam:x,y,z,tx,ty,tz' pins the camera for screenshots
   // Drag (mouse or finger) on the view to orbit the camera: persistent on foot, eases back behind the car when driving.
   let orbitYaw = 0, orbitLift = 0, orbitIdle = 99, dragId = -1, lastPX = 0, lastPY = 0;
   const onDown = (e: PointerEvent) => { if (e.pointerType === 'mouse' && e.button !== 0) return; dragId = e.pointerId; lastPX = e.clientX; lastPY = e.clientY; };
@@ -711,6 +792,28 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     if (introVisible && (c.throttle !== 0 || c.steer !== 0)) dismissIntro();
     step(state, dt, c);
     const w = state.world;
+    if (fireHeld) { dismissIntro(); fire(state, state.player.heading); }
+    for (const ev of w.law.events) {
+      if (ev.t === 'shot') {
+        lawView.shot(ev.ox, ev.oz, ev.hx, ev.hz);
+        audio.noise(0.14, 0.55, 2600); audio.blip(190, 0.11, { type: 'square', slideTo: 55, gain: 0.22 });
+      } else if (ev.t === 'click') audio.blip(900, 0.04, { type: 'square', gain: 0.1 });
+      else if (ev.t === 'reload') { audio.blip(300, 0.06, { type: 'square', gain: 0.1 }); audio.blip(450, 0.08, { type: 'square', delay: 0.9, gain: 0.1 }); toast('Reloading…', true); }
+      else if (ev.t === 'copDown') { toast('Cruiser disabled! +$120', true); audio.noise(0.5, 0.45, 500); }
+      else if (ev.t === 'pedDown') audio.blip(200, 0.25, { type: 'sawtooth', slideTo: 90, gain: 0.12 });
+      else if (ev.t === 'busted') { toast('BUSTED! You paid the fine and walked free', false); audio.blip(220, 0.5, { type: 'sawtooth', slideTo: 90, gain: 0.2 }); }
+      else if (ev.t === 'wasted') { toast('WASTED! Hospital bills paid', false); audio.blip(160, 0.8, { type: 'sawtooth', slideTo: 50, gain: 0.22 }); }
+      else if (ev.t === 'stars') { if (ev.stars > lastStars) { toast(`Wanted level ${ev.stars}!`, false); audio.blip(880, 0.12, { type: 'square', gain: 0.12 }); audio.blip(660, 0.18, { type: 'square', delay: 0.12, gain: 0.12 }); } else if (ev.stars === 0) toast('Wanted level cleared', true); lastStars = ev.stars; }
+      else if (ev.t === 'hurt') audio.noise(0.1, 0.3, 900);
+    }
+    w.law.events.length = 0;
+    lawView.update(dt, state.mode === 'foot');
+    const wst = starsNow(w.law);
+    sirenT -= dt;
+    if (wst > 0 && sirenT <= 0 && w.law.cops.some((q) => q.hp > 0 && Math.hypot(q.x - state.player.x, q.z - state.player.z) < 110)) {
+      sirenT = 0.55;
+      audio.blip(Math.floor(state.time / 0.55) % 2 ? 700 : 940, 0.5, { type: 'triangle', gain: 0.05 });
+    }
 
     // Day / night.
     const L = lightingAt(w.hour);
@@ -805,8 +908,19 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     for (let i = 0; i < peds.length; i++) {
       const p = w.peds[i]!, a = peds[i]!;
       const near = Math.hypot(p.x - f.x, p.z - f.z) < 120;
-      a.root.setEnabled(near);
+      const diedAt = w.law.dead[p.id];
+      const lying = diedAt !== undefined;
+      a.root.setEnabled(near && (!lying || state.time - diedAt! < 25));
       if (!near) continue;
+      if (lying) {
+        // Fallen: laid flat where they were hit, animation frozen.
+        a.root.position.set(p.x, 0.32, p.z);
+        a.root.rotation.set(-Math.PI / 2, p.heading + PED_YAW, 0);
+        a.anims[a.current]?.pause();
+        corpseFlag.add(i);
+        continue;
+      }
+      if (corpseFlag.delete(i)) { a.root.rotation.x = 0; a.anims[a.current]?.restart(); }
       a.root.position.set(p.x, 0.2, p.z);
       a.root.rotation.y = p.heading + PED_YAW;
       a.play(p.speed > 0 ? 'walk' : 'idle', 0.9 + (i % 5) * 0.08);
@@ -853,6 +967,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     camera.position.z += (camXZ.z - camera.position.z) * k;
     camera.setTarget(new Vector3(f.x + Math.sin(ch) * 3, (driving ? 1.4 : 1.6) + orbitLift * 20, f.z + Math.cos(ch) * 3));
     camera.fov = 0.9 + Math.min(speed / 32, 1) * 0.2;
+    if (debugCam) { camera.position.set(debugCam[0]!, debugCam[1]!, debugCam[2]!); camera.setTarget(new Vector3(debugCam[3]!, debugCam[4]!, debugCam[5]!)); }
 
     // Headlights for the player's vehicle after dark.
     if (driving && L.night > 0.25) {
@@ -934,6 +1049,9 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     hud.setStats({
       Cash: `$${state.cash}`, Best: `$${best}`, Time: clockText(w.hour),
       ...(rain > 0.15 ? { Sky: rain > 0.6 ? '🌧 Rain' : '🌦 Showers' } : {}),
+      ...(wst > 0 ? { Wanted: '★'.repeat(wst) + '☆'.repeat(5 - wst) } : {}),
+      HP: `${Math.max(0, Math.ceil(w.law.health))}`,
+      ...(driving ? {} : { Ammo: w.law.reload > 0 ? 'reload…' : `${w.law.ammo}/${w.law.reserve}` }),
       ...(driving ? { Speed: `${Math.round(Math.abs(driving.speed) * 3.6)} km/h` } : {}),
     });
     if (driving) hud.setHint(Math.abs(driving.speed) > 10 ? null : `${ui.touchEnabled ? 'ENTER' : 'E'}: exit ${VEHICLE_SPECS[driving.kind].label.toLowerCase()}`);
@@ -950,7 +1068,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     title: 'HARBOR CITY',
     lines: ui.touchEnabled
       ? ['Left stick: walk & drive · ENTER: get in/out of a car', 'Drive to a yellow marker to take a delivery job', 'Touch the stick to start']
-      : ['WASD / arrows: move & drive · Shift: run', 'E: enter / exit car · Space: handbrake', 'Drive to a yellow marker to take a job · Press any key'],
+      : ['WASD / arrows: move & drive · Shift: run', 'E: enter / exit car · Space: handbrake · X: fire pistol · R: reload', 'Drive to a yellow marker to take a job · X: fire · R: reload · Press any key'],
   });
 
   return {
@@ -986,6 +1104,8 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
         spots: state.world.missions.spots.map((s) => ({ x: s.x, z: s.z, kind: s.kind })),
         rain: state.world.rain, muted: audio.muted(), shop: { x: state.world.shop.x, z: state.world.shop.z },
         paintedCars: Object.keys(save.paint).length, upgrades: state.upgrades, garage: { x: state.world.garage.x, z: state.world.garage.z },
+        law: { heat: state.world.law.heat, stars: starsNow(state.world.law), health: state.world.law.health, ammo: state.world.law.ammo, reserve: state.world.law.reserve, cops: state.world.law.cops.map((q) => ({ x: q.x, z: q.z, hp: q.hp })), kills: state.world.law.kills, busted: state.world.law.busted, wasted: state.world.law.wasted },
+        peds3: state.world.peds.slice(0, 12).map((q) => ({ id: q.id, x: q.x, z: q.z })),
         signal: { x: signalFor('x', state.time), z: signalFor('z', state.time) }, orbit: orbitYaw, pitch: orbitLift, soundOn: engineV !== null,
       };
     },
@@ -1003,6 +1123,13 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       else if (name.startsWith('cash:')) state.cash = Number(name.slice(5));
       else if (name === 'buy:engine' || name === 'buy:tires') buy(name.slice(4) as UpgradeKind);
       else if (name === 'strike') strike();
+      else if (name.startsWith('heat:')) addHeat(state.world.law, Number(name.slice(5)));
+      else if (name === 'copnear') { const l = state.world.law; l.cops.push({ id: l.nextCopId++, x: state.player.x + 14, z: state.player.z + 10, heading: -Math.PI / 2, speed: 0, hp: 100, wreck: 0, cooldown: 0 }); }
+      else if (name.startsWith('dcam:')) debugCam = name.slice(5).split(',').map(Number);
+      else if (name.startsWith('cam:')) camHeading = Number(name.slice(4));
+      else if (name === 'fire') fire(state, state.player.heading);
+      else if (name === 'reload') startReload(state.world.law);
+      else if (name.startsWith('face:')) state.player.heading = Number(name.slice(5));
     },
   };
 };

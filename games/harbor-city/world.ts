@@ -5,6 +5,7 @@ import { spawnPeds, spawnTraffic, stepPeds, stepTraffic, type Ped, type TrafficC
 import { rainAt, stepRain } from './weather';
 import { createShop, type Shop } from './shop';
 import { createGarage, type Garage } from './garage';
+import { createLaw, stepLaw, type Law } from './law';
 import { VEHICLE_SPECS, clampWorld, focus, type State } from './logic';
 
 /** Everything beyond the base sandbox: jobs, traffic, pedestrians and the clock. Stored on State.world. */
@@ -22,6 +23,7 @@ export interface WorldExtras {
   rainOverride: number | null;
   shop: Shop;
   garage: Garage;
+  law: Law;
 }
 
 export function createExtras(seed: number, _s: State): WorldExtras {
@@ -37,6 +39,7 @@ export function createExtras(seed: number, _s: State): WorldExtras {
     rainOverride: null,
     shop: createShop(),
     garage: createGarage(),
+    law: createLaw(),
   };
 }
 
@@ -52,6 +55,7 @@ export function stepWorld(s: State, dt: number): void {
   stepTraffic(w.traffic, w.rng, dt, obstacles, s.time);
   stepPeds(w.peds, dt, w.rng, s.vehicles.filter((v) => Math.abs(v.speed) > 3).map((v) => ({ x: v.x, z: v.z, r: 5 })));
   shoveByTraffic(s, f);
+  stepLaw(s, dt);
   s.cash += stepMissions(w.missions, w.rng, dt, f, s.crashes, s.time);
 }
 

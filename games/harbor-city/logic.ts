@@ -2,6 +2,7 @@ import { Rng } from '@shared/rng';
 import type { WorldExtras } from './world';
 import { createExtras, stepWorld } from './world';
 import { brakeFor, gripFor } from './weather';
+import { harborColliders, harborLayout } from './harbor';
 import { accelMult, noUpgrades, speedMult, turnMult, wetGrip, type Upgrades } from './garage';
 
 /**
@@ -11,12 +12,8 @@ import { accelMult, noUpgrades, speedMult, turnMult, wetGrip, type Upgrades } fr
  */
 
 // ---- city layout ----
-export const BLOCKS = 8; // BLOCKS x BLOCKS city blocks
-export const BLOCK = 40; // block edge length
-export const ROAD = 12; // road width
-export const PITCH = BLOCK + ROAD; // distance between parallel road centre lines
-export const HALF = (BLOCKS * PITCH) / 2; // outermost road centre line is at +/- HALF
-export const WORLD_LIMIT = HALF + ROAD / 2 - 1; // entities are clamped to +/- this
+export { BLOCKS, BLOCK, ROAD, PITCH, HALF, WORLD_LIMIT, HARBOR_DEPTH, Z_MIN } from './layout';
+import { BLOCKS, PITCH, HALF, WORLD_LIMIT, Z_MIN } from './layout';
 
 /** X (or Z) coordinate of road centre line j, j = 0..BLOCKS. */
 export const roadLine = (j: number) => (j - BLOCKS / 2) * PITCH;
@@ -40,7 +37,7 @@ export const TURN_RATE = 1.9;
 export const MAX_EXIT_SPEED = 10;
 export const PICKUP_RADIUS = 2.4;
 
-export interface Building { x: number; z: number; w: number; d: number; h: number; tint: number }
+export interface Building { x: number; z: number; w: number; d: number; h: number; tint: number; /** Collision-only or separately rendered (containers): not part of the merged facade mesh. */ prop?: boolean }
 export type VehicleKind = 'sedan' | 'hatch' | 'wagon' | 'taxi' | 'truck' | 'bike';
 export interface VehicleSpec { maxSpeed: number; accel: number; turn: number; radius: number; label: string }
 /** Per-vehicle handling: the sports-ish hatch is quick, the truck heavy and slow to turn, the bike nimble. */
@@ -83,6 +80,8 @@ export interface Controls {
   steer: number; // -1..1 (left / right)
   handbrake: boolean;
   run: boolean;
+  /** Touch: fire button held. */
+  fire?: boolean;
   /** If set, on-foot movement is camera-relative (stick direction = world direction seen on screen). */
   camHeading?: number;
 }
@@ -144,6 +143,10 @@ export function createState(seed = 1): State {
     const alongZ = rng.next() < 0.5;
     s.pickups.push({ id: s.nextId++, x: alongZ ? line : t, z: alongZ ? t : line, value: rng.int(5, 15) * 10, taken: false });
   }
+  // Harbor district (separate RNG, so the street grid above is unchanged).
+  const harbor = harborLayout(seed);
+  s.buildings.push(...harborColliders(harbor));
+  for (const c of harbor.cash) s.pickups.push({ id: s.nextId++, x: c.x, z: c.z, value: c.value, taken: false });
   s.world = createExtras(seed, s);
   return s;
 }
@@ -179,7 +182,7 @@ export function resolveBuildings(buildings: Building[], p: { x: number; z: numbe
 
 export const clampWorld = (p: { x: number; z: number }) => {
   p.x = clamp(p.x, -WORLD_LIMIT, WORLD_LIMIT);
-  p.z = clamp(p.z, -WORLD_LIMIT, WORLD_LIMIT);
+  p.z = clamp(p.z, Z_MIN, WORLD_LIMIT);
 };
 
 export const vehicleById = (s: State, id: number | null) => s.vehicles.find((v) => v.id === id);

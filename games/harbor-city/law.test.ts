@@ -1,0 +1,114 @@
+import { describe, expect, it } from 'vitest';
+import { createState, step } from './logic';
+import { addHeat, aimAt, copTarget, fire, starsOf, steerTarget, stepLaw, MAG_SIZE } from './law';
+import { roadLine } from './logic';
+
+const fresh = () => {
+  const s = createState(3);
+  s.world.peds = []; s.world.traffic = [];
+  s.buildings = [];
+  s.player.x = 0; s.player.z = 0; s.player.heading = 0;
+  return s;
+};
+
+describe('wanted level', () => {
+  it('maps heat to 0-5 stars and police count', () => {
+    expect(starsOf(0)).toBe(0);
+    expect(starsOf(0.7)).toBe(1);
+    expect(starsOf(5)).toBe(3);
+    expect(starsOf(99)).toBe(5);
+    expect(copTarget(0)).toBe(0);
+    expect(copTarget(5)).toBeGreaterThan(copTarget(1));
+  });
+  it('spawns police that close in once you are wanted', () => {
+    const s = fresh();
+    addHeat(s.world.law, 3);
+    let closest = Infinity, seen = 0;
+    for (let i = 0; i < 600; i++) {
+      step(s, 0.05);
+      const l = s.world.law;
+      seen = Math.max(seen, l.cops.length);
+      for (const c of l.cops) closest = Math.min(closest, Math.hypot(c.x - s.player.x, c.z - s.player.z));
+    }
+    expect(seen).toBeGreaterThan(0);
+    expect(closest).toBeLessThan(15); // they reach you (and arrest you)
+  });
+  it('heat fades when police lose sight of you, and they go away', () => {
+    const s = fresh();
+    addHeat(s.world.law, 1);
+    s.world.law.hiddenT = 10;
+    for (let i = 0; i < 400; i++) { s.world.law.cops = []; stepLaw(s, 0.05); }
+    expect(s.world.law.heat).toBe(0);
+  });
+  it('busts a player on foot when a cruiser sits next to them', () => {
+    const s = fresh();
+    s.cash = 1000;
+    addHeat(s.world.law, 3);
+    s.world.law.cops.push({ id: 1, x: 3, z: 0, heading: 0, speed: 0, hp: 100, wreck: 0, cooldown: 0 });
+    for (let i = 0; i < 80; i++) { s.world.law.cops.forEach((c) => { c.x = 3; c.z = 0; c.speed = 0; }); step(s, 0.05); if (s.world.law.busted) break; }
+    expect(s.world.law.busted).toBe(1);
+    expect(s.cash).toBeLessThan(1000);
+    expect(s.world.law.heat).toBe(0);
+    expect(s.world.law.cops.length).toBe(0);
+  });
+  it('wasted when health runs out', () => {
+    const s = fresh();
+    s.cash = 500;
+    s.world.law.health = 0;
+    stepLaw(s, 0.05);
+    expect(s.world.law.wasted).toBe(1);
+    expect(s.world.law.health).toBeGreaterThan(50);
+    expect(s.cash).toBeLessThan(500);
+  });
+});
+
+describe('road routing for chasers', () => {
+  it('goes straight at nearby targets and along the grid for far ones', () => {
+    expect(steerTarget(0, 0, 10, 10)).toEqual({ x: 10, z: 10 });
+    const t = steerTarget(roadLine(2) + 2, roadLine(2) + 20, roadLine(6), roadLine(6));
+    expect(t.x).toBeCloseTo(roadLine(2));
+  });
+  it('turns at a junction toward the target column', () => {
+    const t = steerTarget(roadLine(3), roadLine(3), roadLine(6), roadLine(3) + 100);
+    expect(t.x).toBeCloseTo(roadLine(4));
+  });
+});
+
+describe('pistol', () => {
+  it('kills a pedestrian in the line of fire and costs ammo', () => {
+    const s = fresh();
+    s.world.peds = [{ id: 7, x: 0, z: 10, heading: 0, bi: 0, bk: 0, u: 0, dir: 1, speed: 0, hue: 0 }];
+    const ev = fire(s, 0);
+    expect(ev && ev.t === 'shot' && ev.hit).toBe('ped');
+    expect(s.world.law.dead[7]).toBeDefined();
+    expect(s.world.law.ammo).toBe(MAG_SIZE - 1);
+    expect(starsOf(s.world.law.heat)).toBeGreaterThanOrEqual(1);
+  });
+  it('is stopped by walls and respects the cooldown and reload', () => {
+    const s = fresh();
+    s.world.peds = [{ id: 7, x: 0, z: 20, heading: 0, bi: 0, bk: 0, u: 0, dir: 1, speed: 0, hue: 0 }];
+    s.buildings = [{ x: 0, z: 10, w: 10, d: 4, h: 10, tint: 0 }];
+    const ev = fire(s, 0);
+    expect(ev && ev.t === 'shot' && ev.hit).toBe('wall');
+    expect(fire(s, 0)).toBeNull(); // cooldown
+    s.world.law.cooldown = 0;
+    s.world.law.ammo = 0;
+    expect(fire(s, 0)).toBeNull();
+    expect(s.world.law.reload).toBeGreaterThan(0);
+    for (let i = 0; i < 40; i++) stepLaw(s, 0.05);
+    expect(s.world.law.ammo).toBe(MAG_SIZE);
+  });
+  it('wrecks a cruiser after enough hits and raises heat', () => {
+    const s = fresh();
+    s.world.law.cops.push({ id: 1, x: 0, z: 12, heading: 0, speed: 0, hp: 100, wreck: 0, cooldown: 0 });
+    for (let i = 0; i < 6; i++) { s.world.law.cooldown = 0; s.world.law.ammo = MAG_SIZE; fire(s, 0); }
+    expect(s.world.law.cops[0]!.hp).toBeLessThanOrEqual(0);
+    expect(starsOf(s.world.law.heat)).toBeGreaterThanOrEqual(2);
+  });
+  it('auto-aims at a nearby target within the cone', () => {
+    const s = fresh();
+    s.world.peds = [{ id: 7, x: 4, z: 20, heading: 0, bi: 0, bk: 0, u: 0, dir: 1, speed: 0, hue: 0 }];
+    expect(aimAt(s, 0)).toBeGreaterThan(0.1);
+    expect(aimAt(s, Math.PI)).toBe(Math.PI);
+  });
+});

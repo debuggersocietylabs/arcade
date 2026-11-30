@@ -109,6 +109,7 @@ export function thinInstanceModel(container: AssetContainer, scene: Scene, place
     scene.addMesh(m);
     m.alwaysSelectAsActiveMesh = true;
     for (const p of placements) m.thinInstanceAdd(p, false);
+    m.thinInstanceBufferUpdated('matrix');
     m.thinInstanceRefreshBoundingInfo(true);
     m.freezeWorldMatrix();
     out.push(m);

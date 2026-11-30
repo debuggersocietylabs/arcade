@@ -145,3 +145,27 @@ test('harbor-city: garage upgrades, traffic lights and orbit camera', async ({ p
   await page.mouse.up();
   expect(await page.evaluate(() => window.__arcade!.errors)).toEqual([]);
 });
+
+type Law = { law: { stars: number; health: number; ammo: number; reserve: number; cops: { x: number; z: number; hp: number }[]; kills: number } ; x: number; z: number };
+const lawState = (page: import('@playwright/test').Page) => page.evaluate(() => window.__arcade!.game!.getState!() as Law);
+
+test('harbor-city: shooting, wanted level, police and the harbor', async ({ page }) => {
+  await page.goto('/games/harbor-city/?seed=1');
+  await page.waitForFunction(() => window.__arcade?.ready === true);
+  await cmd(page, 'hide-intro');
+  const l0 = await lawState(page);
+  expect(l0.law.stars).toBe(0);
+  expect(l0.law.ammo).toBe(12);
+  await cmd(page, 'fire');
+  expect((await lawState(page)).law.ammo).toBe(11);
+  await cmd(page, 'heat:3');
+  await expect.poll(async () => (await lawState(page)).law.stars, { timeout: 5_000 }).toBeGreaterThanOrEqual(2);
+  await cmd(page, 'copnear');
+  await expect.poll(async () => (await lawState(page)).law.cops.length, { timeout: 5_000 }).toBeGreaterThan(0);
+  await expect(page.locator('body')).toContainText('★');
+  // The harbor is reachable and renders without errors.
+  await cmd(page, 'tp:40,-250');
+  await expect.poll(async () => (await lawState(page)).z, { timeout: 5_000 }).toBeLessThan(-240);
+  await page.waitForTimeout(600);
+  expect(await page.evaluate(() => window.__arcade!.errors)).toEqual([]);
+});

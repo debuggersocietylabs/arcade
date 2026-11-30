@@ -88,7 +88,7 @@ export function createUi(parent: HTMLElement, state: State, onInteract: () => vo
 
   // ---- touch overlay ----
   const isTouch = forceTouch || (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
-  const tc = { throttle: 0, steer: 0, handbrake: false, run: false };
+  const tc = { throttle: 0, steer: 0, handbrake: false, run: false, fire: false };
   let touchRoot: HTMLDivElement | null = null;
   if (isTouch) {
     touchRoot = document.createElement('div');
@@ -130,6 +130,7 @@ export function createUi(parent: HTMLElement, state: State, onInteract: () => vo
       touchRoot!.append(el);
     };
     button('ENTER', 22, 110, onInteract);
+    button('FIRE', 22, 200, () => { tc.fire = true; }, () => { tc.fire = false; });
     button('BRAKE', 108, 28, () => { tc.handbrake = true; }, () => { tc.handbrake = false; });
     touchRoot.append(stick);
     parent.append(touchRoot);
@@ -161,6 +162,8 @@ export function createUi(parent: HTMLElement, state: State, onInteract: () => vo
         ctx.fill();
       };
       for (const c of w.traffic) dot(c.x, c.z, 1.6, '#e8e8f0');
+      const blink = Math.floor(s.time * 4) % 2;
+      for (const c of w.law.cops) dot(c.x, c.z, 2.4, c.hp <= 0 ? '#555' : blink ? '#ff3b3b' : '#4a7bff');
       for (const v of s.vehicles) if (!v.occupied) dot(v.x, v.z, 1.8, '#ffb347');
       for (const p of s.pickups) if (!p.taken) dot(p.x, p.z, 1.2, '#7dff8a');
       dot(w.shop.x, w.shop.z, 3.6, '#ff4fd8');
