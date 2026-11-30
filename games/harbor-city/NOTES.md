@@ -6,7 +6,11 @@
 A realistic, GTA-style open-world game that keeps growing in complexity and map size. Original names and no real
 brands; no child characters. Realistic assets come from the shared library (CLAUDE.md "Assets"). See BACKLOG.md.
 
-## Current state (v3, 2026-11-29)
+## Current state (v4, 2026-11-30): realism pass
+- Player and pedestrians are realistic library characters (`people.ts`, Rocketbox animations retargeted). Vehicles are library models (`CAR_MODEL` in `game.ts`, yaw -90 deg), paint changes only `*Bodymat` materials. Road/sidewalk/grass use library textures. Old KayKit cars, robot and 3 textures removed.
+- Pedestrians: skinned actors (30 high / 10 low quality), not thin instances; others simulate invisibly.
+
+## v3 state (2026-11-29)
 - **Garage** (`garage.ts`): blue pad + CC0 garage building on the avenue west of the centre. Roll in slowly: keys **1/2** (or tap the panel) buy Engine (+8% top speed, +10% accel per level) and Tyres (+9% steering grip, softer wet-road penalty), 3 levels each ($150/320/600, $100/240/480). Applies to any car you drive; persisted in the save (`upgrades`).
 - **Checkpoint races** (`missions.ts` kind `race`): 5 short legs, +3 s per checkpoint, high pay. 9 job boards now.
 - **Traffic lights** (`lights.ts`): shared 2-phase signal (9 s green, 1.6 amber, 1.2 all-red). AI cars stop at the line on red/late amber; poles + lamps at every junction. The player is not forced to obey. `getState().signal`.
@@ -52,6 +56,6 @@ The work queue is **[BACKLOG.md](BACKLOG.md)** (realism overhaul first, then map
 - Clouds/stars are thin-instanced and unfogged; the sky is still a flat colour with no gradient dome.
 - Not hearable in CI: audio is verified only by the `soundOn` hook, tune the mix by ear.
 - Traffic cars cut through the junction centre when turning; they can get stuck behind a parked player car (deadlock breaker creeps after 6 s).
-- Wheel spin on the glb cars is approximate (axle assumed X); pedestrians bob instead of using the walk animation.
+- Wheel spin disabled on library cars. Truck and motorcycle model scale/orientation unverified visually.
 - Stick overlaps the minimap when `?touch=1` is forced on a wide desktop window (phones are fine).
 - Status is `playable` (missions, touch, ambient life, sound all exist).

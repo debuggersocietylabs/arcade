@@ -10,7 +10,6 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { AssetContainer } from '@babylonjs/core/assetContainer';
-import type { AnimationGroup } from '@babylonjs/core/Animations/animationGroup';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Scene } from '@babylonjs/core/scene';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
@@ -18,6 +17,8 @@ import { createScene, emissiveMaterial, litMaterial } from '@shared/engine';
 import { createInput } from '@shared/input';
 import { createAudio, type Voice } from '@shared/audio';
 import { loadModel } from '@shared/models';
+import { assetUrl } from '@shared/library';
+import { FEMALE_SKINS, MALE_SKINS, PLAYER_SKIN, loadPeople, type Actor } from './people';
 import { Rng } from '@shared/rng';
 import { getHighScore, submitHighScore } from '@shared/storage';
 import type { GameContext, GameFactory, GameInstance } from '@shared/types';
@@ -38,13 +39,6 @@ import { Color3 as C3 } from '@babylonjs/core/Maths/math.color';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 
-import sedanUrl from './assets/vehicles/car-sedan.glb?url';
-import hatchUrl from './assets/vehicles/car-hatchback.glb?url';
-import wagonUrl from './assets/vehicles/car-stationwagon.glb?url';
-import taxiUrl from './assets/vehicles/car-taxi.glb?url';
-import truckUrl from './assets/vehicles/truck.glb?url';
-import bikeUrl from './assets/vehicles/motorcycle.glb?url';
-import charUrl from './assets/characters/character.glb?url';
 import treesUrl from './assets/nature/trees.glb?url';
 import treesTallUrl from './assets/nature/trees-tall.glb?url';
 import lightUrl from './assets/props/streetlight.glb?url';
@@ -57,21 +51,19 @@ import fountainUrl from './assets/props/fountain.glb?url';
 import towerUrl from './assets/props/water-tower.glb?url';
 import coinUrl from './assets/props/coin.glb?url';
 import garageUrl from './assets/buildings/garage.glb?url';
-import asphaltUrl from './assets/textures/asphalt-color.jpg?url';
-import pavingUrl from './assets/textures/paving-color.jpg?url';
-import grassUrl from './assets/textures/grass-color.jpg?url';
+const lib = (name: string, map = 'color') => assetUrl(`textures/${name}/${map}.jpg`);
 
 const SLUG = 'harbor-city';
 const BUILDING_TINTS = ['#e4ebf5', '#f3dccb', '#d3dbe8', '#e6dff2', '#c7dad8', '#f0e4b8'];
 
 /** glTF model scale + ground offset per vehicle kind (native models are tiny). */
-const CAR_MODEL: Record<VehicleKind, { url: string; scale: number; lift: number }> = {
-  sedan: { url: sedanUrl, scale: 4.5, lift: 0.07 },
-  hatch: { url: hatchUrl, scale: 4.8, lift: 0.07 },
-  wagon: { url: wagonUrl, scale: 4.5, lift: 0.07 },
-  taxi: { url: taxiUrl, scale: 4.5, lift: 0.07 },
-  truck: { url: truckUrl, scale: 1.9, lift: 0 },
-  bike: { url: bikeUrl, scale: 0.9, lift: 0 },
+const CAR_MODEL: Record<VehicleKind, { url: string; scale: number; lift: number; yaw: number }> = {
+  sedan: { url: assetUrl('vehicles/fairheaven-sedan.glb'), scale: 1, lift: 0, yaw: -Math.PI / 2 },
+  hatch: { url: assetUrl('vehicles/kiri-hatchback.glb'), scale: 1, lift: 0, yaw: -Math.PI / 2 },
+  wagon: { url: assetUrl('vehicles/fairheaven-wagon.glb'), scale: 1, lift: 0, yaw: -Math.PI / 2 },
+  taxi: { url: assetUrl('vehicles/fairheaven-taxi.glb'), scale: 1, lift: 0, yaw: -Math.PI / 2 },
+  truck: { url: assetUrl('vehicles/lct-van.glb'), scale: 1, lift: 0, yaw: -Math.PI / 2 },
+  bike: { url: assetUrl('vehicles/classic-motorcycle.glb'), scale: 1, lift: 0, yaw: -Math.PI / 2 },
 };
 
 interface CarView { holder: TransformNode; wheels: TransformNode[]; blob: Mesh; body: AbstractMesh[]; painted: boolean }
@@ -117,10 +109,15 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   hud.showOverlay({ title: 'HARBOR CITY', lines: ['Loading the city…'] });
 
   // ---------------- models ----------------
-  const [sedan, hatch, wagon, taxi, truck, bike, chr, chrPlayer, trees, treesTall, lamp, bench, hydrant, bush, trash, dumpster, fountain, tower, coin, garageModel] =
-    await Promise.all([sedanUrl, hatchUrl, wagonUrl, taxiUrl, truckUrl, bikeUrl, charUrl, charUrl, treesUrl, treesTallUrl, lightUrl, benchUrl, hydrantUrl, bushUrl, trashUrl, dumpsterUrl, fountainUrl, towerUrl, coinUrl, garageUrl]
-      .map((u) => loadModel(scene, u)));
-  const carModels: Record<string, AssetContainer> = { sedan: sedan!, hatch: hatch!, wagon: wagon!, taxi: taxi!, truck: truck!, bike: bike! };
+  const kinds = Object.keys(CAR_MODEL) as VehicleKind[];
+  const pedCount = lowQuality ? 10 : 30;
+  const pedSkins = Array.from({ length: pedCount }, (_, i) => (i % 3 === 2 ? FEMALE_SKINS[(i / 3 | 0) % FEMALE_SKINS.length]! : MALE_SKINS[(i - (i / 3 | 0)) % MALE_SKINS.length]!));
+  const [people, carList, trees, treesTall, lamp, bench, hydrant, bush, trash, dumpster, fountain, tower, coin, garageModel] = (await Promise.all([
+    loadPeople(scene, [PLAYER_SKIN, ...new Set(pedSkins)]),
+    Promise.all(kinds.map((k) => loadModel(scene, CAR_MODEL[k].url))),
+    ...[treesUrl, treesTallUrl, lightUrl, benchUrl, hydrantUrl, bushUrl, trashUrl, dumpsterUrl, fountainUrl, towerUrl, coinUrl, garageUrl].map((u) => loadModel(scene, u)),
+  ] as unknown[])) as [Awaited<ReturnType<typeof loadPeople>>, AssetContainer[], ...AssetContainer[]];
+  const carModels: Record<string, AssetContainer> = Object.fromEntries(kinds.map((k, i) => [k, carList[i]!]));
 
   // ---------------- ground, roads, sidewalks ----------------
   const tex = (url: string, u: number, v: number) => {
@@ -131,8 +128,9 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   const span = HALF * 2 + ROAD * 3;
   const ground = MeshBuilder.CreateGround('ground', { width: span + 400, height: span + 400 }, scene);
   const asphalt = litMaterial(scene, 'asphalt', '#ffffff', 0);
-  asphalt.diffuseTexture = tex(asphaltUrl, (span + 400) / 10, (span + 400) / 10);
-  asphalt.diffuseColor = new Color3(0.72, 0.76, 0.84); // cancels the reddish stains in the source texture
+  asphalt.diffuseTexture = tex(lib('road-asphalt'), (span + 400) / 8, (span + 400) / 8);
+  asphalt.bumpTexture = tex(lib('road-asphalt', 'normal'), (span + 400) / 8, (span + 400) / 8);
+  asphalt.diffuseColor = new Color3(0.8, 0.8, 0.8);
   ground.material = asphalt;
   const lineMat = emissiveMaterial(scene, 'lane', '#f3e9a6');
   const whiteMat = emissiveMaterial(scene, 'zebra', '#a9acb4');
@@ -155,12 +153,14 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   }
   const sidewalkProto = MeshBuilder.CreateBox('sidewalk', { width: BLOCK, height: 0.2, depth: BLOCK }, scene);
   const paving = litMaterial(scene, 'paving', '#ffffff', 0);
-  paving.diffuseTexture = tex(pavingUrl, 5, 5);
+  paving.diffuseTexture = tex(lib('sidewalk-paving'), 5, 5);
+  paving.bumpTexture = tex(lib('sidewalk-paving', 'normal'), 5, 5);
   sidewalkProto.material = paving;
   thin(sidewalkProto, sidewalkBlocks);
   const parkProto = MeshBuilder.CreateBox('park', { width: BLOCK, height: 0.2, depth: BLOCK }, scene);
   const grass = litMaterial(scene, 'grass', '#ffffff', 0);
-  grass.diffuseTexture = tex(grassUrl, 5, 5);
+  grass.diffuseTexture = tex(lib('grass'), 5, 5);
+  grass.bumpTexture = tex(lib('grass', 'normal'), 5, 5);
   parkProto.material = grass;
   thin(parkProto, parkBlocks);
 
@@ -291,7 +291,9 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     model.parent = holder;
     model.scaling.scaleInPlace(cfg.scale);
     model.position.y = cfg.lift * cfg.scale;
-    const wheels = model.getChildTransformNodes(false).filter((n) => /wheel/i.test(n.name));
+    model.rotationQuaternion = null;
+    model.rotation.y = cfg.yaw;
+    const wheels: TransformNode[] = [];
     const blob = MeshBuilder.CreateDisc(`${name}_blob`, { radius: 1.5, tessellation: 12 }, scene);
     blob.rotation.x = Math.PI / 2;
     blob.scaling.set(1.1, kind === 'bike' ? 1.3 : 1.9, 1);
@@ -299,7 +301,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     blob.position.y = 0.04;
     blob.material = blobMat;
     blob.parent = holder;
-    const body = holder.getChildMeshes().filter((m) => m !== blob && !/wheel|blob|underside|fork/i.test(`${m.name} ${m.parent?.name ?? ''}`));
+    const body = holder.getChildMeshes().filter((m) => m !== blob && /body|boby/i.test(m.material?.name ?? ''));
     return { holder, wheels, blob, body, painted: false };
   };
   const spin = (n: TransformNode, angle: number) => {
@@ -312,7 +314,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     for (const m of view.body) {
       if (!view.painted && m.material) m.material = m.material.clone(`${m.name}_paint`) as typeof m.material;
       const mat = m.material as PBRMaterial | null;
-      if (mat) { mat.albedoColor = col.scale(2.4); mat.emissiveColor = col.scale(0.22); }
+      if (mat) { mat.albedoColor = col; mat.emissiveColor = col.scale(0.04); }
     }
     view.painted = true;
   };
@@ -557,25 +559,18 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   const ENGINE_BASE: Record<VehicleKind, number> = { sedan: 52, hatch: 62, wagon: 46, taxi: 50, truck: 34, bike: 88 };
   let wasInShop = false, lastCrashes = 0, lastToastAt = -1, lastPickups = 0, saveAt = 0, lastSavedKey = '';
 
-  // ---------------- pedestrians (friendly robots) ----------------
-  const pedMats = state.world.peds.map(() => Matrix.Identity());
-  const pedMeshes = thinInstanceModel(chr!, scene, pedMats);
+  // ---------------- pedestrians (library humans, animated) ----------------
   const PED_YAW = 0;
+  const peds: Actor[] = pedSkins.map((skin, i) => {
+    const a = people.spawn(skin, `ped${i}`);
+    a.play('walk', 0.9 + (i % 5) * 0.08);
+    return a;
+  });
 
   // ---------------- player ----------------
-  const pEntries = chrPlayer!.instantiateModelsToScene((n) => `player_${n}`, false);
-  const playerRoot = new TransformNode('player', scene);
-  const pModel = pEntries.rootNodes[0] as TransformNode;
-  pModel.parent = playerRoot;
-  pModel.scaling.scaleInPlace(1.7);
-  const anims: Record<string, AnimationGroup | undefined> = Object.fromEntries(pEntries.animationGroups.map((g) => [g.name.replace(/^.*?(idle|walk|jump|static)$/i, '$1').toLowerCase(), g]));
-  let curAnim = '';
-  const playAnim = (name: string) => {
-    if (curAnim === name) return;
-    anims[curAnim]?.stop();
-    curAnim = name;
-    anims[name]?.start(true);
-  };
+  const player = people.spawn(PLAYER_SKIN, 'player');
+  const playerRoot = player.root;
+  const playAnim = (name: string) => player.play(name);
   playAnim('idle');
   const playerBlob = MeshBuilder.CreateDisc('pblob', { radius: 0.7, tessellation: 10 }, scene);
   playerBlob.rotation.x = Math.PI / 2;
@@ -697,7 +692,6 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   let best = getHighScore(SLUG);
   const angleLerp = (a: number, b: number, t: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
   const camXZ = { x: 0, z: 0 };
-  const tmpM = new Matrix();
   const sunDirV = new Vector3();
   let frame = 0;
 
@@ -802,17 +796,18 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     playerRoot.setEnabled(!driving);
     playerRoot.position.set(state.player.x, 0.2, state.player.z);
     playerRoot.rotation.y = state.player.heading + PED_YAW;
-    playAnim(Math.hypot(c.throttle, c.steer) > 0.1 && !driving ? 'walk' : 'idle');
+    playAnim(Math.hypot(c.throttle, c.steer) > 0.1 && !driving ? (c.run ? 'run' : 'walk') : 'idle');
 
-    // Pedestrians: matrices rewritten each frame, one buffer upload per mesh.
-    w.peds.forEach((p, i) => {
-      const bob = Math.abs(Math.sin(state.time * 7 + i)) * 0.05;
-      Matrix.RotationYToRef(p.heading + PED_YAW, tmpM);
-      tmpM.multiplyToRef(Matrix.Scaling(1.5, 1.5, 1.5), tmpM);
-      tmpM.setTranslationFromFloats(p.x, 0.2 + bob, p.z);
-      for (const m of pedMeshes) m.thinInstanceSetMatrixAt(i, tmpM, false);
-    });
-    for (const m of pedMeshes) m.thinInstanceBufferUpdated('matrix');
+    // Pedestrians: the first N walk with real animation; far ones are hidden and paused.
+    for (let i = 0; i < peds.length; i++) {
+      const p = w.peds[i]!, a = peds[i]!;
+      const near = Math.hypot(p.x - f.x, p.z - f.z) < 120;
+      a.root.setEnabled(near);
+      if (!near) continue;
+      a.root.position.set(p.x, 0.2, p.z);
+      a.root.rotation.y = p.heading + PED_YAW;
+      a.play(p.speed > 0 ? 'walk' : 'idle', 0.9 + (i % 5) * 0.08);
+    }
 
     // Pickups and beacons.
     state.pickups.forEach((p, i) => {
@@ -981,6 +976,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
         heading: focus(state).heading, speed: dv?.speed ?? 0, canEnter: nearestEnterable(state) !== undefined,
         vehicle: dv?.kind ?? null, hour: state.world.hour, quality: lowQuality ? 'low' : 'high',
         traffic: state.world.traffic.length, peds: state.world.peds.length,
+        vehicles: state.vehicles.map((v) => ({ id: v.id, kind: v.kind, x: v.x, z: v.z })),
         mission: a ? { kind: a.kind, label: JOB_INFO[a.kind].label, timeLeft: a.timeLeft, index: a.index, stops: a.waypoints.length, target: a.waypoints[a.index] } : null,
         deliveries: state.world.missions.deliveries, failures: state.world.missions.failures,
         spots: state.world.missions.spots.map((s) => ({ x: s.x, z: s.z, kind: s.kind })),

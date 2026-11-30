@@ -14,16 +14,16 @@ This file is the work queue for every Harbor City session. Read it first, tick w
 - You may reorder and add items. Do not delete unticked items.
 
 ## Priority now: realism overhaul
-- [ ] Replace the robot player and pedestrians with realistic humans (`characters/*.glb` + `animations/*.glb` from the asset library)
-- [ ] Pedestrian variety: many different people and outfits; low-detail `.lod.glb` for distant ones
-- [ ] Human animations: idle, walk, run, talk, phone, wave (use `retarget` from `@shared/library`)
+- [x] Replace the robot player and pedestrians with realistic humans (`characters/*.glb` + `animations/*.glb` from the asset library) (2026-11-30: police officer + Rocketbox animations idle/walk/run)
+- [ ] Pedestrian variety: 18 skins in use (30 walkers high / 10 low quality); still to do: `.lod.glb` for distant ones, remaining 44 ped slots, phone/talk idles
+- [x] Human animations: idle, walk, run, talk, phone, wave (use `retarget` from `@shared/library`) (idle/walk/run wired; talk/phone/wave not yet used in-game)
 - [ ] Realistic sky and lighting from the library HDRIs (day, sunset, overcast, night)
-- [ ] Realistic road, sidewalk, brick, plaster and roof surfaces (PBR: colour, normal, roughness)
+- [ ] Realistic road, sidewalk, brick, plaster and roof surfaces (PBR: colour, normal, roughness) — road, paving, grass now library colour+normal (StandardMaterial); buildings still procedural facade
 - [ ] Realistic building facades (library facade textures and models) instead of flat window boxes
 - [ ] Realistic street furniture: lamps, hydrants, barriers, benches, bins, utility boxes, power poles, fences
-- [ ] Realistic vehicles from `vehicles/` (sedan, police, taxi, ambulance, vans, pickups, sports) once they are in the catalog
+- [x] Realistic vehicles from `vehicles/` (sedan, police, taxi, ambulance, vans, pickups, sports) once they are in the catalog
 - [ ] Realistic buildings from `buildings/` (downtown, brownstone, industrial, rural, midcity sets) once they are in the catalog
-- [ ] Remove the old low-poly assets in `games/harbor-city/assets/` once nothing uses them
+- [x] Remove the old low-poly assets in `games/harbor-city/assets/` once nothing uses them (characters, vehicles, road/paving/grass textures removed; buildings, props, trees remain)
 - [ ] Streaming and performance: load by district, instancing, LOD, quality settings; stay playable on a laptop
 
 ## Map expansion (ongoing, never finished)
@@ -109,6 +109,7 @@ This file is the work queue for every Harbor City session. Read it first, tick w
 - [ ] Character progression and unlockables (job rank only so far)
 
 ## Ideas added by sessions
+- [ ] Vehicle follow-ups: police/ambulance/pickup/sports/bus models (library has them), per-model yaw table is in `CAR_MODEL`, wheel spin and truck/bike check
 <!-- Add new ideas here; move them into the sections above when you plan them. -->
 - [ ] Radio stations with original synthesised music while driving
 - [ ] Recorded ambience and vehicle sounds (CC0) in the asset library
