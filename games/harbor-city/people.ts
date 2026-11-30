@@ -24,13 +24,13 @@ export interface PeopleLibrary {
 }
 
 /** Load the character files and the shared animation sets once; spawn() then stamps out animated people. */
-export async function loadPeople(scene: Scene, skins: string[]): Promise<PeopleLibrary> {
+export async function loadPeople(scene: Scene, skins: string[], lod = false): Promise<PeopleLibrary> {
   const [maleAnim, femaleAnim] = await Promise.all([
     loadModel(scene, assetUrl('animations/male.glb')),
     loadModel(scene, assetUrl('animations/female.glb')),
   ]);
   const containers = new Map<string, AssetContainer>();
-  await Promise.all(skins.map(async (s) => { containers.set(s, await loadModel(scene, assetUrl(`characters/${s}.glb`))); }));
+  await Promise.all(skins.map(async (s) => { containers.set(s, await loadModel(scene, assetUrl(`characters/${s}${lod ? '.lod' : ''}.glb`))); }));
   return {
     spawn(skin, name) {
       const c = containers.get(skin)!;

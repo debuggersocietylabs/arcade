@@ -72,6 +72,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   const params = new URLSearchParams(location.search);
   const renderer = String(engine.getGlInfo().renderer ?? '');
   const lowQuality = params.get('quality') === 'low' || (params.get('quality') !== 'high' && /swiftshader|llvmpipe|software/i.test(renderer));
+  if (lowQuality) engine.setHardwareScalingLevel(2); // render at half resolution without a GPU
   const scene = createScene(engine, '#9fd0ff');
   scene.fogMode = Scene.FOGMODE_LINEAR;
   scene.fogStart = 90;
@@ -113,8 +114,9 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   const pedCount = lowQuality ? 8 : 30;
   const pedSkins = Array.from({ length: pedCount }, (_, i) => (i % 3 === 2 ? FEMALE_SKINS[(i / 3 | 0) % FEMALE_SKINS.length]! : MALE_SKINS[(i - (i / 3 | 0)) % MALE_SKINS.length]!));
   const [people, carList, trees, treesTall, lamp, bench, hydrant, bush, trash, dumpster, fountain, tower, coin, garageModel] = (await Promise.all([
-    loadPeople(scene, [PLAYER_SKIN, ...new Set(pedSkins)]),
-    Promise.all(kinds.map((k) => loadModel(scene, CAR_MODEL[k].url))),
+    loadPeople(scene, [PLAYER_SKIN, ...new Set(pedSkins)], lowQuality),
+    // Low quality (and machines without a GPU) uses the low-detail vehicles: far fewer triangles and draw calls.
+    Promise.all(kinds.map((k) => loadModel(scene, lowQuality ? CAR_MODEL[k].url.replace(/\.glb$/, '.lod.glb') : CAR_MODEL[k].url))),
     ...[treesUrl, treesTallUrl, lightUrl, benchUrl, hydrantUrl, bushUrl, trashUrl, dumpsterUrl, fountainUrl, towerUrl, coinUrl, garageUrl].map((u) => loadModel(scene, u)),
   ] as unknown[])) as [Awaited<ReturnType<typeof loadPeople>>, AssetContainer[], ...AssetContainer[]];
   const carModels: Record<string, AssetContainer> = Object.fromEntries(kinds.map((k, i) => [k, carList[i]!]));

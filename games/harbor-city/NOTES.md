@@ -45,6 +45,7 @@ brands; no child characters. Realistic assets come from the shared library (CLAU
 The work queue is **[BACKLOG.md](BACKLOG.md)** (realism overhaul first, then map expansion and the feature list).
 
 ## Technical notes
+- **Low quality** (`?quality=low`, and automatically without a GPU): half-resolution rendering, `.lod.glb` vehicles and people. CI renders in software, so anything heavy added to the scene needs a cheap low-quality path or the e2e tests time out there (they ran at about 1 fps before this).
 - Coordinates: X right, Z forward/north. Heading 0 faces +Z, positive turns toward +X. Forward = (sin h, cos h).
 - Modules: `game.ts` (scene/loop), `art.ts` (facade texture, merged city mesh, thin-instance model helper), `ui.ts` (minimap, job panel, touch). Roads are implicit: the city is a grid, road centre lines at `roadLine(j)`, blocks at `blockCenter(i)`. Collision is circle-vs-AABB (`resolveBuildings`).
 - Static scenery uses thin instances (sidewalks, lane dashes) and frozen instanced buildings: keep new scenery batched.
