@@ -58,6 +58,16 @@ describe('new games are 3D and use real assets', () => {
   it('checks the games folder', () => expect(existsSync('games')).toBe(true));
 });
 
+describe('games using library assets show credits', () => {
+  for (const d of readdirSync('games', { withFileTypes: true })) {
+    if (!d.isDirectory() || !existsSync(`games/${d.name}/game.json`)) continue;
+    const code = readdirSync(`games/${d.name}`).filter((f) => f.endsWith('.ts')).map((f) => readFileSync(`games/${d.name}/${f}`, 'utf8')).join('\n');
+    if (!code.includes('assetUrl(')) continue;
+    it(`${d.name} adds the credits link`, () => expect(code, 'call addCreditsLink() from @shared/library (CC-BY)').toContain('addCreditsLink('));
+  }
+  it('checks the games folder', () => expect(existsSync('games')).toBe(true));
+});
+
 describe('new games are researched', () => {
   const games = readdirSync('games', { withFileTypes: true }).filter((d) => d.isDirectory() && existsSync(`games/${d.name}/game.json`));
   it('finds the games to check', () => expect(games.length).toBeGreaterThan(0));

@@ -1,11 +1,21 @@
 #!/usr/bin/env node
 // Orientation for humans and agents: npm run status
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const read = (p) => (existsSync(p) ? readFileSync(p, 'utf8') : '');
+
+// Merged branches are deleted by auto-merge, so any claude/ branch left on origin is work that never reached main.
+try {
+  const heads = execFileSync('git', ['ls-remote', '--heads', 'origin', 'refs/heads/claude/*'], { cwd: root, encoding: 'utf8', timeout: 20_000, stdio: ['ignore', 'pipe', 'ignore'] });
+  const pending = heads.split('\n').filter(Boolean).map((l) => l.split('refs/heads/')[1]);
+  if (pending.length) console.log(`=== UNMERGED BRANCHES (recover these first, see CLAUDE.md) ===\n${pending.join('\n')}\n`);
+} catch {
+  console.log('(could not list remote branches)\n');
+}
 
 console.log('=== GAMES ===');
 const gamesDir = join(root, 'games');

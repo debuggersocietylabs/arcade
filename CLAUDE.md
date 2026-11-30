@@ -8,6 +8,7 @@ Most work here is done by **autonomous scheduled sessions with no memory of earl
 | --- | --- |
 | `npm ci` | Install (first thing in a fresh checkout) |
 | `npm run status` | One-screen summary: games, open backlog, recent sessions. **Run first.** |
+| `npm run wait-merge` | After pushing: wait until the branch is merged, or CI fails. **Required.** |
 | `npm run dev` | Dev server (http://localhost:5173, games at `/games/<slug>/`) |
 | `npm run new-game -- <slug> --type 2d\|3d --title "Title"` | Scaffold a game from `templates/` |
 | `npm run typecheck` / `npm test` | tsc / Vitest unit tests |
@@ -24,12 +25,12 @@ If Playwright's browser is missing: `npx playwright install --with-deps chromium
 - Vite auto-discovers `games/*/index.html` (folders starting with `_` are ignored). The site uses `base: './'` (relative URLs) so it works under `/<repo>/`.
 
 ## Session protocol (every autonomous session)
-1. `npm ci && npm run status`. Read `progress/BACKLOG.md` and the `NOTES.md` of any game you will touch.
+1. `npm ci && npm run status`. If it lists **unmerged branches** of your kind of work, recover those first (they are finished work that CI rejected). Read `progress/BACKLOG.md` and the `NOTES.md` of any game you will touch.
 2. Pick **one** focused task (see skills: `new-game`, `continue-game`, `fix-bugs`). Don't sprawl.
 3. Work on a branch `claude/<kind>-<slug>-<date>` (e.g. `claude/new-game-orbit-defender-2026-12-01`).
 4. `npm run check` must be green. Look at the game in the browser (Playwright screenshot) at least once for visual work.
 5. Run the `session-wrapup` skill: update the game's `NOTES.md`, `progress/BACKLOG.md`, add `progress/log/<date>-<slug>.md`.
-6. Commit with a clear message and push the branch: **GitHub Action `auto-merge.yml` verifies it, merges it into `main` and deploys**. No PR needed (open one only if your task says so). If checks fail on the branch, fix and push again.
+6. Commit with a clear message and push the branch: **GitHub Action `auto-merge.yml` verifies it, merges it into `main` and deploys**. No PR needed (open one only if your task says so). Then run `npm run wait-merge` and do not finish until you know the result; if checks fail on the branch, fix and push again.
 
 ## Rules
 - **Never leave `main` broken.** Deploys run on every push to `main` and are gated by CI.
@@ -55,7 +56,7 @@ If Playwright's browser is missing: `npx playwright install --with-deps chromium
 - Load at runtime: `loadModel(scene, assetUrl('characters/police-male-01.glb'))` with `assetUrl` from `@shared/library`. Textures/HDRIs the same way. `retarget()` puts `animations/male.glb` or `female.glb` onto a character.
 - Dev and preview serve `/arcade-assets/` automatically (`scripts/asset-server.ts`).
 - Characters face +Z and are about 1.8 m tall. Use `*.lod.glb` for distant or crowd characters. Check each model's `size` and orientation; scales differ between sources.
-- CC-BY assets need credit: keep a visible "Credits" link to `/arcade-assets/CREDITS.md` in games that use them.
+- CC-BY assets need credit: every game that uses library assets calls `addCreditsLink()` from `@shared/library` (a unit test checks this).
 - Load only what is needed, show a loading screen, instance repeated things. Software-WebGL tests must still boot in time (`?quality=low` should use LODs and fewer objects).
 
 **2. Adding new assets to the library** (when it is checked out next to this repo and you can push to it): follow `arcade-assets/CLAUDE.md` (CC0, MIT or CC-BY only; add via `tools/`; `npm run catalog && npm run validate`; commit to its `main`). Push assets **before** pushing game code that loads them.

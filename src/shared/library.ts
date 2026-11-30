@@ -25,6 +25,21 @@ const BASE: string = import.meta.env?.VITE_ASSET_BASE ?? '/arcade-assets/';
 /** URL of a library file, e.g. assetUrl('characters/police-male-01.glb'). Use it with loadModel from @shared/models. */
 export const assetUrl = (file: string): string => BASE + file;
 
+/**
+ * The visible "Credits" link that CC-BY assets require. Every game that uses library assets calls this once;
+ * call .remove() on the result in dispose(). Opens in a new tab so the game is not lost.
+ */
+export function addCreditsLink(parent: HTMLElement = document.getElementById('app') ?? document.body): HTMLAnchorElement {
+  const link = document.createElement('a');
+  link.className = 'credits-link';
+  link.href = assetUrl('CREDITS.md');
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.textContent = 'Asset credits';
+  parent.append(link);
+  return link;
+}
+
 export async function loadCatalog(): Promise<LibraryAsset[]> {
   const res = await fetch(assetUrl('catalog.json'));
   if (!res.ok) throw new Error(`asset catalog: HTTP ${res.status}`);

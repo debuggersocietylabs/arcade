@@ -10,6 +10,9 @@ Harbor City is the arcade's flagship. **The goal: a realistic, GTA-style open-wo
 ## 0. Preflight: can you deliver?
 Before any other work run `git push --dry-run origin HEAD:refs/heads/claude/preflight`. If it is refused for lack of access (HTTP 403 / "doesn't have GitHub access"), **stop now**: do not build anything (unpushed work is lost with the container). Send a notification and finish by stating the exact error.
 
+## 0b. Recover unmerged work
+`npm run status` lists claude/ branches that never reached `main`. For each `claude/harbor-city-*` one: `git fetch origin <branch> && git checkout <branch>`, run the check, find out why CI rejected it and fix it, then push the same branch (no force-push) and run `npm run wait-merge`. If it no longer merges cleanly, move its commits onto a new branch from `main` instead, and delete the old branch only after the new one has merged. Do this **before** any new work: otherwise you will redo it and create conflicts.
+
 ## 1. Orient
 `npm ci && npm run status`. Read **`games/harbor-city/BACKLOG.md`** (the work queue), `games/harbor-city/NOTES.md` (current state, technical notes), the last 3 `progress/log/*harbor-city*` entries, and any `[bug]` items for harbor-city. Read CLAUDE.md "Assets" and the library's `catalog.json`.
 

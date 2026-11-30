@@ -10,6 +10,9 @@ description: Invent AND build AND publish one brand-new original 3D game with re
 ## 0. Preflight: can you deliver?
 Before any other work run `git push --dry-run origin HEAD:refs/heads/claude/preflight`. If it is refused for lack of access (HTTP 403 / "doesn't have GitHub access"), **stop now**: do not build anything (unpushed work is lost with the container). Send a notification and finish by stating the exact error.
 
+## 0b. Recover unmerged work
+`npm run status` lists claude/ branches that never reached `main`. For each `claude/new-game-*` one: `git fetch origin <branch> && git checkout <branch>`, run the check, find out why CI rejected it and fix it, then push the same branch (no force-push) and run `npm run wait-merge`. If it no longer merges cleanly, move its commits onto a new branch from `main` instead, and delete the old branch only after the new one has merged. Do this first, then still build today's game.
+
 ## 1. Research, then ideate (about 20% of the session; research is mandatory)
 Follow `ideate-game` steps 1-5 (check what exists, research what is trending now, brainstorm at least 8 concepts, pick one original winner, write the spec to `progress/ideas/`). Pick for **buildability today**: one core mechanic that is fun within 10 seconds, explainable in one sentence. It **must be 3D** (`--type 3d`) and **must use models/textures from the shared asset library** (check `catalog.json` for what exists, CLAUDE.md "Assets"). Then continue immediately; do not stop after the spec.
 
