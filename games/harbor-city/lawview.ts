@@ -9,15 +9,18 @@ import type { Scene } from '@babylonjs/core/scene';
 import { emissiveMaterial } from '@shared/engine';
 import type { Actor } from './people';
 import type { State } from './logic';
+import { WEAPON_ORDER, type WeaponId } from './law';
 
 export const POLICE_POOL = 7;
 export interface LawView {
   update(dt: number, onFoot: boolean): void;
   /** Visual + audio for a shot. */
   shot(ox: number, oz: number, hx: number, hz: number): void;
+  /** Show a weapon model on the ground at a position (returns a handle to update). */
+  makePickup(weapon: WeaponId): TransformNode;
 }
 
-export function createLawView(scene: Scene, state: State, policeModel: AssetContainer, pistolModel: AssetContainer, player: Actor, glowExclude: (m: Mesh) => void): LawView {
+export function createLawView(scene: Scene, state: State, policeModel: AssetContainer, weaponModels: Record<WeaponId, AssetContainer>, player: Actor, glowExclude: (m: Mesh) => void): LawView {
   const redMat = emissiveMaterial(scene, 'siren-red', '#ff2020');
   const blueMat = emissiveMaterial(scene, 'siren-blue', '#2a55ff');
   redMat.disableLighting = true; blueMat.disableLighting = true;
@@ -38,17 +41,31 @@ export function createLawView(scene: Scene, state: State, policeModel: AssetCont
     return { holder, lights };
   });
 
-  // Pistol parented to the player's right hand, scaled to a real-world size whatever the skeleton scale is.
+  // Weapons: each model is normalised to a real-world length with its longest axis along the hand's local z.
+  const LENGTH: Record<WeaponId, number> = { pistol: 0.24, smg: 0.5, shotgun: 0.95, bat: 0.85 };
   const hand = player.root.getChildTransformNodes(false).find((n) => /R[ _]Hand$/i.test(n.name)) ?? null;
-  const gunRoot = new TransformNode('pistol', scene);
-  const gunEntries = pistolModel.instantiateModelsToScene((n) => `pistol_${n}`, false);
-  const gunModel = gunEntries.rootNodes[0] as TransformNode;
-  gunModel.parent = gunRoot;
-  gunModel.rotationQuaternion = null;
-  gunModel.scaling.setAll(0.9);
-  gunModel.rotation.set(0, Math.PI / 2, 0);
-  for (const m of gunRoot.getChildMeshes()) m.isPickable = false;
-  if (hand) gunRoot.parent = hand;
+  const instance = (id: WeaponId, tag: string) => {
+    const holder = new TransformNode(`${tag}_${id}`, scene);
+    const entries = weaponModels[id].instantiateModelsToScene((n) => `${tag}_${id}_${n}`, false);
+    const model = entries.rootNodes[0] as TransformNode;
+    model.parent = holder; model.rotationQuaternion = null;
+    const { min, max } = holder.getHierarchyBoundingVectors(true);
+    const ext = max.subtract(min), long = Math.max(ext.x, ext.y, ext.z) || 1;
+    const k = LENGTH[id] / long;
+    const centre = min.add(max).scale(0.5);
+    // Wrap so the model is centred, scaled and rotated (longest axis -> z).
+    const pivot = new TransformNode(`${tag}_${id}_pivot`, scene);
+    model.parent = pivot;
+    pivot.parent = holder;
+    pivot.scaling.setAll(k);
+    model.position.copyFrom(centre.scale(-1));
+    if (ext.x >= ext.y && ext.x >= ext.z) pivot.rotation.y = Math.PI / 2;
+    else if (ext.y >= ext.z) pivot.rotation.x = Math.PI / 2;
+    for (const m of holder.getChildMeshes()) m.isPickable = false;
+    return holder;
+  };
+  const held = Object.fromEntries(WEAPON_ORDER.map((id) => [id, instance(id, 'held')])) as Record<WeaponId, TransformNode>;
+  for (const id of WEAPON_ORDER) { held[id].setEnabled(false); if (hand) held[id].parent = hand; }
   let gunFixed = false;
 
   const tracerMat = emissiveMaterial(scene, 'tracer', '#fff2b0');
@@ -72,15 +89,20 @@ export function createLawView(scene: Scene, state: State, policeModel: AssetCont
       flash.setEnabled(true);
       tracerLife = 0.07;
     },
+    makePickup(weapon) {
+      const n = instance(weapon, 'pick');
+      n.scaling.setAll(1.6);
+      return n;
+    },
     update(dt, onFoot) {
       const law = state.world.law, t = state.time;
-      // Pistol only while on foot (hidden inside cars); fix up its scale once the skeleton has been posed.
-      gunRoot.setEnabled(onFoot && !!hand);
+      // Weapon only while on foot (hidden inside cars); fix up its scale once the skeleton has been posed.
       if (hand && !gunFixed && onFoot) {
         const s = new Vector3();
         hand.computeWorldMatrix(true).decompose(s);
-        if (s.x > 1e-4) { gunRoot.scaling.setAll(1 / s.x); gunFixed = true; }
+        if (s.x > 1e-4) { for (const id of WEAPON_ORDER) held[id].scaling.setAll(1 / s.x); gunFixed = true; }
       }
+      for (const id of WEAPON_ORDER) held[id].setEnabled(onFoot && !!hand && law.weapon === id);
       if (tracerLife > 0) { tracerLife -= dt; if (tracerLife <= 0) { tracer.setEnabled(false); flash.setEnabled(false); } }
       // Sirens: alternate red and blue.
       const phase = Math.floor(t * 6) % 2;

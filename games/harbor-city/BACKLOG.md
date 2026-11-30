@@ -17,7 +17,7 @@ This file is the work queue for every Harbor City session. Read it first, tick w
 - [x] Replace the robot player and pedestrians with realistic humans (`characters/*.glb` + `animations/*.glb` from the asset library) (2026-11-30: police officer + Rocketbox animations idle/walk/run)
 - [ ] Pedestrian variety: 18 skins in use (30 walkers high / 10 low quality); still to do: `.lod.glb` for distant ones, remaining 44 ped slots, phone/talk idles
 - [x] Human animations: idle, walk, run, talk, phone, wave (use `retarget` from `@shared/library`) (idle/walk/run wired; talk/phone/wave not yet used in-game)
-- [ ] Realistic sky and lighting from the library HDRIs (day, sunset, overcast, night)
+- [ ] Realistic sky and lighting from the library HDRIs (day, sunset, overcast, night) — 2026-11-30 late: procedural gradient sky dome (zenith/horizon/sun glow, time-of-day + overcast) shipped; still: HDRI image-based lighting/reflections, stars, clouds
 - [ ] Realistic road, sidewalk, brick, plaster and roof surfaces (PBR: colour, normal, roughness) — road, paving, grass now library colour+normal (StandardMaterial); buildings still procedural facade
 - [ ] Realistic building facades (library facade textures and models) instead of flat window boxes
 - [ ] Realistic street furniture: lamps, hydrants, barriers, benches, bins, utility boxes, power poles, fences
@@ -64,8 +64,8 @@ This file is the work queue for every Harbor City session. Read it first, tick w
 - [ ] Vehicle damage and destruction
 
 ### Combat
-- [ ] Weapons and shooting mechanics (pistol shipped 2026-11-30 PM: hit-scan, auto-aim, ammo, reload; still: more weapons from `weapons/`, pickups/shop, aiming mode, drive-bys, aim/shoot animation)
-- [ ] Melee combat
+- [ ] Weapons and shooting mechanics (pistol, SMG, shotgun with pellet spread, bat melee shipped with pickups + switching; still: rifle/carbine, shop, aiming mode, drive-bys, aim/shoot animation)
+- [ ] Melee combat (bat swing shipped: kills peds / damages cruisers in 2.6 m; still: machete/hatchet, combos, melee animation, knockback)
 - [ ] Health, armour and damage systems (health + wasted shipped; still: armour, health pickups, hospital)
 
 ### Law
@@ -88,7 +88,7 @@ This file is the work queue for every Harbor City session. Read it first, tick w
 - [ ] Money and economy system (cash, paint and garage upgrades exist; needs income variety and more sinks)
 - [ ] Shops and purchasable items
 - [ ] Properties, garages and safehouses
-- [ ] Inventory and weapon selection
+- [ ] Inventory and weapon selection (keys 1-4 / Q / touch GUN button switch owned weapons; still: weapon wheel UI, persistence in save)
 
 ### Customisation
 - [ ] Character customization
@@ -111,7 +111,7 @@ This file is the work queue for every Harbor City session. Read it first, tick w
 ## Ideas added by sessions
 - [ ] Pistol hold pose + shoot/aim animation (Rocketbox has no gun clips: build upper-body override), align barrel with facing
 - [ ] Show the harbor on the minimap and add harbor jobs (cargo run, boat chase), boats from the library when added
-- [ ] More weapons: shotgun, SMG, bat/machete melee (all in `weapons/`), weapon wheel, ammo shop
+- [ ] More weapons: machete/hatchet melee, assault rifle/carbine (all in `weapons/`), weapon wheel, ammo shop, save owned weapons
 - [ ] Police officers on foot with the police-male/female characters, roadblocks, helicopter at 5 stars
 - [ ] PBR/HDRI sky from the library (`hdri/day|sunset|night|overcast`) instead of flat clear colour
 - [ ] Vehicle follow-ups: police/ambulance/pickup/sports/bus models (library has them), per-model yaw table is in `CAR_MODEL`, wheel spin and truck/bike check

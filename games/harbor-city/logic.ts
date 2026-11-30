@@ -1,4 +1,5 @@
 import { Rng } from '@shared/rng';
+import { giveWeapon, type WeaponId } from './law';
 import type { WorldExtras } from './world';
 import { createExtras, stepWorld } from './world';
 import { brakeFor, gripFor } from './weather';
@@ -52,6 +53,7 @@ export const VEHICLE_SPECS: Record<VehicleKind, VehicleSpec> = {
 export const VEHICLE_KINDS = Object.keys(VEHICLE_SPECS) as VehicleKind[];
 export interface Vehicle { id: number; x: number; z: number; heading: number; speed: number; color: string; occupied: boolean; kind: VehicleKind }
 export interface Pickup { id: number; x: number; z: number; value: number; taken: boolean }
+export interface WeaponPickup { id: number; x: number; z: number; weapon: WeaponId; taken: boolean; respawn: number }
 export interface Mover { x: number; z: number; heading: number }
 
 export type Mode = 'foot' | 'driving';
@@ -67,6 +69,7 @@ export interface State {
   /** Block centres that are parks (no buildings). */
   parks: { x: number; z: number }[];
   pickups: Pickup[];
+  weaponPickups: WeaponPickup[];
   cash: number;
   upgrades: Upgrades;
   crashes: number;
@@ -93,7 +96,7 @@ export function createState(seed = 1): State {
   const rng = new Rng(seed);
   const s: State = {
     rng, time: 0, mode: 'foot', player: { x: 0, z: 0, heading: 0 }, vehicleId: null,
-    vehicles: [], buildings: [], parks: [], pickups: [], cash: 0, upgrades: noUpgrades(), crashes: 0, nextId: 1,
+    vehicles: [], buildings: [], parks: [], pickups: [], weaponPickups: [], cash: 0, upgrades: noUpgrades(), crashes: 0, nextId: 1,
     world: undefined as unknown as WorldExtras,
   };
 
@@ -147,6 +150,10 @@ export function createState(seed = 1): State {
   const harbor = harborLayout(seed);
   s.buildings.push(...harborColliders(harbor));
   for (const c of harbor.cash) s.pickups.push({ id: s.nextId++, x: c.x, z: c.z, value: c.value, taken: false });
+  // Weapons lying on the pavement (they reappear after a while).
+  const wp = (weapon: WeaponId, x: number, z: number) => s.weaponPickups.push({ id: s.nextId++, x, z, weapon, taken: false, respawn: 0 });
+  wp('smg', 7, 7); wp('shotgun', roadLine(2) + 6.5, roadLine(5) + 6.5); wp('smg', roadLine(6) + 6.5, roadLine(1) + 6.5);
+  wp('shotgun', roadLine(7) - 6.5, roadLine(6) - 6.5); wp('shotgun', 12, Z_MIN + 26); wp('smg', -14, Z_MIN + 40);
   s.world = createExtras(seed, s);
   return s;
 }
@@ -320,6 +327,15 @@ export function step(s: State, dt: number, c: Controls = NO_CONTROLS): void {
     if (!k.taken && Math.hypot(k.x - f.x, k.z - f.z) < PICKUP_RADIUS) {
       k.taken = true;
       s.cash += k.value;
+    }
+  }
+  // Weapon pickups (on foot only).
+  for (const k of s.weaponPickups) {
+    if (k.taken) { k.respawn -= dt; if (k.respawn <= 0) k.taken = false; continue; }
+    if (s.mode === 'foot' && Math.hypot(k.x - f.x, k.z - f.z) < 1.8) {
+      k.taken = true; k.respawn = 90;
+      giveWeapon(s.world.law, k.weapon);
+      s.world.law.events.push({ t: 'pickup', weapon: k.weapon });
     }
   }
 }

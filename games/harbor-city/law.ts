@@ -14,6 +14,22 @@ export const START_RESERVE = 48;
 export const FIRE_COOLDOWN = 0.28;
 export const RELOAD_TIME = 1.3;
 export const SHOT_RANGE = 55;
+
+export type WeaponId = 'pistol' | 'smg' | 'shotgun' | 'bat';
+export interface WeaponDef {
+  id: WeaponId; name: string; mag: number; cooldown: number; reload: number; range: number; damage: number;
+  /** Rays per trigger pull and their total spread (radians). */
+  pellets: number; spread: number; melee: boolean; heat: number; price: number; key: string;
+}
+export const WEAPONS: Record<WeaponId, WeaponDef> = {
+  pistol: { id: 'pistol', name: 'Pistol', mag: 12, cooldown: 0.28, reload: 1.3, range: 55, damage: 24, pellets: 1, spread: 0, melee: false, heat: 1, price: 0, key: 'Digit1' },
+  smg: { id: 'smg', name: 'SMG', mag: 30, cooldown: 0.09, reload: 1.7, range: 48, damage: 14, pellets: 1, spread: 0.07, melee: false, heat: 0.8, price: 450, key: 'Digit2' },
+  shotgun: { id: 'shotgun', name: 'Shotgun', mag: 6, cooldown: 0.85, reload: 2.2, range: 26, damage: 22, pellets: 7, spread: 0.34, melee: false, heat: 1.4, price: 700, key: 'Digit3' },
+  bat: { id: 'bat', name: 'Bat', mag: 0, cooldown: 0.5, reload: 0, range: 2.6, damage: 40, pellets: 1, spread: 0, melee: true, heat: 0.7, price: 0, key: 'Digit4' },
+};
+export const WEAPON_ORDER: WeaponId[] = ['pistol', 'smg', 'shotgun', 'bat'];
+/** Reserve ammo granted by a pickup / found on a kill, per weapon. */
+export const PICKUP_AMMO: Record<WeaponId, number> = { pistol: 24, smg: 60, shotgun: 16, bat: 0 };
 export const AUTO_AIM = 0.38; // radians either side of the facing direction
 export const COP_HP = 100;
 export const COP_RADIUS = 2.0;
@@ -26,7 +42,8 @@ export const copSpeed = (stars: number) => [0, 19, 22, 25, 28, 31][Math.min(5, s
 
 export interface Cop { id: number; x: number; z: number; heading: number; speed: number; hp: number; wreck: number; cooldown: number }
 export type LawEvent =
-  | { t: 'shot'; ox: number; oz: number; hx: number; hz: number; hit: 'miss' | 'wall' | 'ped' | 'cop' }
+  | { t: 'shot'; ox: number; oz: number; hx: number; hz: number; hit: 'miss' | 'wall' | 'ped' | 'cop'; weapon: WeaponId }
+  | { t: 'switch'; weapon: WeaponId } | { t: 'pickup'; weapon: WeaponId }
   | { t: 'click' } | { t: 'reload' } | { t: 'copDown'; x: number; z: number } | { t: 'pedDown'; x: number; z: number }
   | { t: 'busted' } | { t: 'wasted' } | { t: 'stars'; stars: number } | { t: 'hurt' };
 
@@ -50,12 +67,18 @@ export interface Law {
   lastStars: number;
   hurtCooldown: number;
   events: LawEvent[];
+  weapon: WeaponId;
+  owned: Record<WeaponId, boolean>;
+  /** Stored magazine/reserve of the weapons not currently held. */
+  stash: Record<WeaponId, { ammo: number; reserve: number }>;
 }
 
 export function createLaw(): Law {
   return {
     heat: 0, health: MAX_HEALTH, ammo: MAG_SIZE, reserve: START_RESERVE, reload: 0, cooldown: 0, cops: [], nextCopId: 50_000,
     bustT: 0, hiddenT: 0, dead: {}, kills: 0, lastCrashes: 0, busted: 0, wasted: 0, lastStars: 0, hurtCooldown: 0, events: [],
+    weapon: 'pistol', owned: { pistol: true, smg: false, shotgun: false, bat: true },
+    stash: { pistol: { ammo: 0, reserve: 0 }, smg: { ammo: 0, reserve: 0 }, shotgun: { ammo: 0, reserve: 0 }, bat: { ammo: 0, reserve: 0 } },
   };
 }
 
@@ -124,42 +147,82 @@ export function aimAt(s: State, facing: number): number {
   return best;
 }
 
-/** Fire the pistol on foot. Returns the shot event, or null when nothing was fired. */
-export function fire(s: State, facing: number): LawEvent | null {
+/** Ray hit helper: nearest wall / cop / pedestrian along a ray. */
+function castRay(s: State, ox: number, oz: number, dx: number, dz: number, range: number) {
   const l = s.world.law;
+  let bestT = range, kind: 'miss' | 'wall' | 'ped' | 'cop' = 'miss';
+  let ped: (typeof s.world.peds)[number] | null = null, cop: Cop | null = null;
+  for (const b of s.buildings) { const t = rayBox(ox, oz, dx, dz, b); if (t !== null && t < bestT) { bestT = t; kind = 'wall'; } }
+  for (const c of l.cops) { const t = c.hp > 0 ? rayCircle(ox, oz, dx, dz, c.x, c.z, 1.7) : null; if (t !== null && t < bestT) { bestT = t; kind = 'cop'; cop = c; } }
+  for (const q of s.world.peds) { const t = isAlive(l, q.id) ? rayCircle(ox, oz, dx, dz, q.x, q.z, 0.55) : null; if (t !== null && t < bestT) { bestT = t; kind = 'ped'; ped = q; } }
+  return { bestT, kind, ped, cop };
+}
+
+export const currentWeapon = (l: Law): WeaponDef => WEAPONS[l.weapon];
+
+/** Switch to an owned weapon (stores the magazine of the old one). Returns true on change. */
+export function switchWeapon(l: Law, id: WeaponId): boolean {
+  if (id === l.weapon || !l.owned[id]) return false;
+  l.stash[l.weapon] = { ammo: l.ammo, reserve: l.reserve };
+  l.weapon = id;
+  l.ammo = l.stash[id].ammo; l.reserve = l.stash[id].reserve;
+  l.reload = 0; l.cooldown = 0.25;
+  l.events.push({ t: 'switch', weapon: id });
+  return true;
+}
+export function cycleWeapon(l: Law, dir: 1 | -1 = 1): void {
+  const owned = WEAPON_ORDER.filter((w) => l.owned[w]);
+  const i = owned.indexOf(l.weapon);
+  switchWeapon(l, owned[(i + dir + owned.length) % owned.length]!);
+}
+/** Pick up (or restock) a weapon. Auto-equips a newly acquired weapon. */
+export function giveWeapon(l: Law, id: WeaponId): void {
+  const def = WEAPONS[id];
+  const fresh = !l.owned[id];
+  l.owned[id] = true;
+  if (def.melee) return;
+  if (id === l.weapon) { l.reserve += PICKUP_AMMO[id]; return; }
+  const st = l.stash[id];
+  if (fresh) st.ammo = def.mag;
+  st.reserve += PICKUP_AMMO[id];
+  if (fresh) switchWeapon(l, id);
+}
+
+/** Fire the held weapon on foot (melee swing for the bat). Returns the shot event, or null when nothing was fired. */
+export function fire(s: State, facing: number): LawEvent | null {
+  const l = s.world.law, w = WEAPONS[l.weapon];
   if (s.mode !== 'foot' || l.cooldown > 0 || l.reload > 0 || l.health <= 0) return null;
-  if (l.ammo <= 0) {
+  if (!w.melee && l.ammo <= 0) {
     if (l.reserve > 0) startReload(l);
     else { l.cooldown = 0.4; l.events.push({ t: 'click' }); }
     return null;
   }
-  l.ammo--; l.cooldown = FIRE_COOLDOWN;
+  if (!w.melee) l.ammo--;
+  l.cooldown = w.cooldown;
   const aim = aimAt(s, facing);
   s.player.heading = aim;
-  const dx = Math.sin(aim), dz = Math.cos(aim);
-  const ox = s.player.x + dx * 0.6, oz = s.player.z + dz * 0.6;
-  let bestT = SHOT_RANGE, kind: 'miss' | 'wall' | 'ped' | 'cop' = 'miss';
-  let hitPed: (typeof s.world.peds)[number] | null = null, hitCop: Cop | null = null;
-  for (const b of s.buildings) { const t = rayBox(ox, oz, dx, dz, b); if (t !== null && t < bestT) { bestT = t; kind = 'wall'; } }
-  for (const c of l.cops) { const t = c.hp > 0 ? rayCircle(ox, oz, dx, dz, c.x, c.z, 1.7) : null; if (t !== null && t < bestT) { bestT = t; kind = 'cop'; hitCop = c; } }
-  for (const q of s.world.peds) { const t = isAlive(l, q.id) ? rayCircle(ox, oz, dx, dz, q.x, q.z, 0.55) : null; if (t !== null && t < bestT) { bestT = t; kind = 'ped'; hitPed = q; } }
-  const hx = ox + dx * bestT, hz = oz + dz * bestT;
-  if (kind === 'ped' && hitPed) {
-    killPed(s, hitPed.id, hitPed.x, hitPed.z);
-    addHeat(l, 1.0);
-  } else if (kind === 'cop' && hitCop) {
-    damageCop(s, hitCop, PISTOL_DAMAGE);
-    addHeat(l, 0.5);
-  } else addHeat(l, 0.05);
-  const ev: LawEvent = { t: 'shot', ox, oz, hx, hz, hit: kind };
-  l.events.push(ev);
-  if (l.ammo === 0 && l.reserve > 0) startReload(l);
-  return ev;
+  let last: LawEvent | null = null;
+  let hitPedAny = false, hitCopAny = false;
+  for (let p = 0; p < w.pellets; p++) {
+    const a = aim + (w.pellets > 1 ? ((p / (w.pellets - 1)) - 0.5) * w.spread : (s.world.rng.next() - 0.5) * w.spread);
+    const dx = Math.sin(a), dz = Math.cos(a);
+    const ox = s.player.x + dx * 0.6, oz = s.player.z + dz * 0.6;
+    const r = castRay(s, ox, oz, dx, dz, w.range);
+    const hx = ox + dx * r.bestT, hz = oz + dz * r.bestT;
+    if (r.kind === 'ped' && r.ped) { killPed(s, r.ped.id, r.ped.x, r.ped.z); hitPedAny = true; }
+    else if (r.kind === 'cop' && r.cop) { damageCop(s, r.cop, w.damage); hitCopAny = true; }
+    last = { t: 'shot', ox, oz, hx, hz, hit: r.kind, weapon: w.id };
+    l.events.push(last);
+  }
+  addHeat(l, hitPedAny ? w.heat : hitCopAny ? w.heat * 0.5 : w.melee ? 0.05 : 0.05 * Math.min(3, w.pellets));
+  if (!w.melee && l.ammo === 0 && l.reserve > 0) startReload(l);
+  return last;
 }
 
 export function startReload(l: Law): void {
-  if (l.reload > 0 || l.ammo >= MAG_SIZE || l.reserve <= 0) return;
-  l.reload = RELOAD_TIME;
+  const w = WEAPONS[l.weapon];
+  if (w.melee || l.reload > 0 || l.ammo >= w.mag || l.reserve <= 0) return;
+  l.reload = w.reload;
   l.events.push({ t: 'reload' });
 }
 
@@ -169,7 +232,7 @@ export function killPed(s: State, id: number, x: number, z: number): void {
   l.dead[id] = s.time;
   l.kills++;
   s.cash += 20 + s.world.rng.int(0, 40);
-  l.reserve += 4;
+  if (!WEAPONS[l.weapon].melee) l.reserve += 4;
   l.events.push({ t: 'pedDown', x, z });
 }
 
@@ -182,7 +245,7 @@ function damageCop(s: State, c: Cop, dmg: number): void {
     c.speed *= 0.3;
     addHeat(l, 2);
     s.cash += 120;
-    l.reserve += 6;
+    if (!WEAPONS[l.weapon].melee) l.reserve += 6;
     l.events.push({ t: 'copDown', x: c.x, z: c.z });
   }
 }
@@ -217,7 +280,7 @@ function respawn(s: State, penalty: number): void {
   s.vehicleId = null; s.mode = 'foot';
   s.player.x = 0; s.player.z = -6; s.player.heading = 0;
   s.cash -= Math.min(s.cash, penalty);
-  l.cops = []; l.heat = 0; l.health = MAX_HEALTH; l.bustT = 0; l.lastStars = 0;
+  l.cops = []; l.heat = 0; l.health = MAX_HEALTH; l.reload = 0; l.bustT = 0; l.lastStars = 0;
 }
 
 export function stepLaw(s: State, dt: number): void {
@@ -226,7 +289,7 @@ export function stepLaw(s: State, dt: number): void {
   l.hurtCooldown = Math.max(0, l.hurtCooldown - dt);
   if (l.reload > 0) {
     l.reload -= dt;
-    if (l.reload <= 0) { const n = Math.min(MAG_SIZE - l.ammo, l.reserve); l.ammo += n; l.reserve -= n; l.reload = 0; }
+    if (l.reload <= 0) { const n = Math.min(WEAPONS[l.weapon].mag - l.ammo, l.reserve); l.ammo += n; l.reserve -= n; l.reload = 0; }
   }
   const drv = s.mode === 'driving' ? s.vehicles.find((v) => v.id === s.vehicleId) : undefined;
   const f = drv ?? s.player;

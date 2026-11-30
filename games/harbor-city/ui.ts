@@ -38,7 +38,7 @@ export interface Ui {
   touchEnabled: boolean;
 }
 
-export function createUi(parent: HTMLElement, state: State, onInteract: () => void, forceTouch: boolean, onBuy: (k: UpgradeKind) => void = () => {}): Ui {
+export function createUi(parent: HTMLElement, state: State, onInteract: () => void, forceTouch: boolean, onBuy: (k: UpgradeKind) => void = () => {}, onWeapon: () => void = () => {}): Ui {
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.append(style);
@@ -131,6 +131,7 @@ export function createUi(parent: HTMLElement, state: State, onInteract: () => vo
     };
     button('ENTER', 22, 110, onInteract);
     button('FIRE', 22, 200, () => { tc.fire = true; }, () => { tc.fire = false; });
+    button('GUN', 108, 200, onWeapon);
     button('BRAKE', 108, 28, () => { tc.handbrake = true; }, () => { tc.handbrake = false; });
     touchRoot.append(stick);
     parent.append(touchRoot);

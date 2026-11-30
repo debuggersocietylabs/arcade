@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createState, step } from './logic';
-import { addHeat, aimAt, copTarget, fire, starsOf, steerTarget, stepLaw, MAG_SIZE } from './law';
+import { createState, step, NO_CONTROLS } from './logic';
+import { addHeat, aimAt, copTarget, fire, starsOf, steerTarget, stepLaw, MAG_SIZE, WEAPONS, cycleWeapon, giveWeapon, switchWeapon } from './law';
 import { roadLine } from './logic';
 
 const fresh = () => {
@@ -110,5 +110,60 @@ describe('pistol', () => {
     s.world.peds = [{ id: 7, x: 4, z: 20, heading: 0, bi: 0, bk: 0, u: 0, dir: 1, speed: 0, hue: 0 }];
     expect(aimAt(s, 0)).toBeGreaterThan(0.1);
     expect(aimAt(s, Math.PI)).toBe(Math.PI);
+  });
+});
+
+describe('weapons', () => {
+  const foot = () => { const s = createState(5); s.mode = 'foot'; s.player.x = 0; s.player.z = 0; return s; };
+  it('starts with pistol and bat; others locked', () => {
+    const l = foot().world.law;
+    expect(l.owned).toMatchObject({ pistol: true, bat: true, smg: false, shotgun: false });
+    expect(switchWeapon(l, 'smg')).toBe(false);
+  });
+  it('picking up a weapon equips it with a full magazine and keeps the old stash', () => {
+    const l = foot().world.law;
+    l.ammo = 5; l.reserve = 7;
+    giveWeapon(l, 'shotgun');
+    expect(l.weapon).toBe('shotgun');
+    expect(l.ammo).toBe(WEAPONS.shotgun.mag);
+    switchWeapon(l, 'pistol');
+    expect(l.ammo).toBe(5); expect(l.reserve).toBe(7);
+  });
+  it('picking up the held weapon only adds ammo; cycling skips locked weapons', () => {
+    const l = foot().world.law;
+    giveWeapon(l, 'smg'); giveWeapon(l, 'smg');
+    expect(l.reserve).toBeGreaterThan(60);
+    cycleWeapon(l, 1);
+    expect(l.owned[l.weapon]).toBe(true);
+  });
+  it('shotgun fires several pellets and one trigger pull uses one shell', () => {
+    const s = foot(); const l = s.world.law;
+    giveWeapon(l, 'shotgun'); l.cooldown = 0;
+    fire(s, 0);
+    const shots = l.events.filter((e) => e.t === 'shot');
+    expect(shots.length).toBe(WEAPONS.shotgun.pellets);
+    expect(l.ammo).toBe(WEAPONS.shotgun.mag - 1);
+  });
+  it('shotgun is much slower than the SMG', () => {
+    expect(WEAPONS.smg.cooldown).toBeLessThan(WEAPONS.shotgun.cooldown / 4);
+  });
+  it('bat swings without ammo and kills a pedestrian in reach', () => {
+    const s = foot(); const l = s.world.law;
+    switchWeapon(l, 'bat'); l.cooldown = 0;
+    const q = s.world.peds[0]!; q.x = 0; q.z = 1.6;
+    fire(s, 0);
+    expect(l.dead[q.id]).toBeDefined();
+    expect(l.ammo).toBe(0);
+    expect(l.events.some((e) => e.t === 'click')).toBe(false);
+  });
+  it('walking onto a weapon pickup collects it, and it respawns later', () => {
+    const s = foot(); const p = s.weaponPickups[0]!;
+    s.player.x = p.x; s.player.z = p.z;
+    step(s, 0.05, NO_CONTROLS);
+    expect(p.taken).toBe(true);
+    expect(s.world.law.owned[p.weapon]).toBe(true);
+    s.player.x = 500;
+    for (let i = 0; i < 2000; i++) step(s, 0.05, NO_CONTROLS);
+    expect(p.taken).toBe(false);
   });
 });

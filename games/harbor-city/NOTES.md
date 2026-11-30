@@ -6,7 +6,11 @@
 A realistic, GTA-style open-world game that keeps growing in complexity and map size. Original names and no real
 brands; no child characters. Realistic assets come from the shared library (CLAUDE.md "Assets"). See BACKLOG.md.
 
-## Current state (v5, 2026-11-30 evening): law, guns and the harbor
+## Current state (v6, 2026-11-30 night): arsenal and sky
+- **Weapons** (`law.ts` `WEAPONS` table, pure): pistol, SMG (full-auto, spread), shotgun (7 pellets, slow), bat (melee, 2.6 m). **1-4** or **Q** switch owned weapons (digits 1/2 buy upgrades only while driving), touch GUN button cycles; **X/F** fire. Each weapon keeps its own magazine/reserve (`law.stash`). Weapon pickups (`State.weaponPickups`, orange ring + floating model, respawn after 90 s) lie on pavements and the quay: first pickup auto-equips with a full mag, later ones add ammo. Models are normalised to real length in `lawview.ts` (longest axis -> hand z). Hook: `command('give:smg|shotgun|bat')`, `getState().law.weapon/owned`. Owned weapons are NOT saved yet.
+- **Sky dome** (`skydome.ts`, pure colours in `skycolor.ts`): vertex-coloured dome following the camera: horizon = fog colour, deeper zenith, sun glow, overcast greying. Use emissive (not diffuse) white with vertex colours on `disableLighting` materials.
+
+## Previous state (v5, 2026-11-30 evening): law, guns and the harbor
 - **Wanted level + police** (`law.ts` pure, `lawview.ts` view): heat -> 0-5 stars (HUD stars). Crimes add heat: killing/running over pedestrians, shooting, crashing, wrecking cruisers. Police cruisers (library `fairheaven-police`, red/blue sirens) spawn 80-110 m away and chase along the road grid (`steerTarget`), ram you, run you over on foot; stopped/on-foot next to a cruiser for 2.4 s = **BUSTED** (fine, back at start); health 0 = **WASTED**. Heat fades after ~4 s out of sight.
 - **Pistol** (library `service-pistol`, on the right hand): **X** (hold) fires with auto-aim cone and hit-scan (walls block, tracer + muzzle flash + synth shot), **R** reload, 12/mag + reserve ammo; kills drop cash and ammo. Touch: FIRE button. Dead pedestrians lie flat for 25 s. On foot only.
 - **Harbor district** (`harbor.ts`, `layout.ts`): quay south of the street grid (z down to `Z_MIN`): warehouses, stacked containers, 2 gantry cranes, wooden piers, buoys, water plane, 14 cash pickups. Layout constants live in `layout.ts` (no imports) to avoid import cycles.
@@ -59,12 +63,12 @@ The work queue is **[BACKLOG.md](BACKLOG.md)** (realism overhaul first, then map
 - If the world grows, chunk/stream it rather than raising BLOCKS a lot (perf in software-WebGL CI is poor).
 
 ## Known issues
-- Pistol is carried at the side (hand pose is the idle animation); barrel direction is not aligned and there is no aiming/shooting animation. Police are cars only (no officers on foot). Drive-bys are not possible yet.
+- Weapons are carried at the side (hand pose is the idle animation); barrel direction is not aligned and there is no aiming/shooting animation. Police are cars only (no officers on foot). Drive-bys are not possible yet.
 - Minimap does not draw the harbor (base map covers the street grid only). Piers are decorative (the world clamps at the quay edge). Traffic/pedestrians do not enter the harbor.
 - Police chase uses grid routing only: they can lose you on the quay and bunch up behind containers.
 - Paint multiplies the CC0 texture so colours are approximate (windows tint too). Cash coins respawn on reload (spawn coin = +$70 each load).
 - Traffic lights: cars already past the stop line may block the junction; the player is never forced to stop. Light poles overlap the street-lamp poles at two corners of each junction.
-- Clouds/stars are thin-instanced and unfogged; the sky is still a flat colour with no gradient dome.
+- Clouds/stars are thin-instanced and unfogged; the sky dome is a plain gradient (no HDRI, no star field, no cloud texture).
 - Not hearable in CI: audio is verified only by the `soundOn` hook, tune the mix by ear.
 - Traffic cars cut through the junction centre when turning; they can get stuck behind a parked player car (deadlock breaker creeps after 6 s).
 - Wheel spin disabled on library cars. Truck and motorcycle model scale/orientation unverified visually.

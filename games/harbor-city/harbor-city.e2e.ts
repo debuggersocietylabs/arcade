@@ -169,3 +169,22 @@ test('harbor-city: shooting, wanted level, police and the harbor', async ({ page
   await page.waitForTimeout(600);
   expect(await page.evaluate(() => window.__arcade!.errors)).toEqual([]);
 });
+
+test('harbor-city: weapons can be picked up, switched and fired', async ({ page }) => {
+  await page.goto('/games/harbor-city/?seed=1');
+  await page.waitForFunction(() => window.__arcade?.ready === true);
+  type L = { law: { weapon: string; ammo: number; owned: Record<string, boolean> } };
+  const law = async () => ((await page.evaluate(() => window.__arcade!.game!.getState!())) as unknown as L).law;
+  expect((await law()).weapon).toBe('pistol');
+  await page.keyboard.press('Digit2'); // SMG not owned yet: ignored
+  expect((await law()).weapon).toBe('pistol');
+  await cmd(page, 'give:shotgun');
+  await expect.poll(async () => (await law()).weapon).toBe('shotgun');
+  expect((await law()).ammo).toBe(6);
+  await expect.poll(async () => { await cmd(page, 'fire'); return (await law()).ammo; }).toBeLessThan(6); // right after a switch the weapon is briefly busy
+  await page.keyboard.press('Digit1');
+  await expect.poll(async () => (await law()).weapon).toBe('pistol');
+  await page.keyboard.press('KeyQ');
+  await expect.poll(async () => (await law()).weapon).toBe('shotgun');
+  expect(await page.evaluate(() => window.__arcade!.errors)).toEqual([]);
+});
