@@ -1,0 +1,11 @@
+{
+  "slug": "detour-duty",
+  "title": "Detour Duty",
+  "description": "Sinkholes keep opening in a busy road and cars only see cones: drop traffic cones to steer traffic around the holes and never hold up an ambulance.",
+  "type": "3d",
+  "status": "playable",
+  "controls": "tap a lane or press 1-5 (← → + Space) to drop or pick up a cone · M mutes",
+  "emoji": "🚧",
+  "color": "#ff8a1f",
+  "added": "2026-11-30"
+}

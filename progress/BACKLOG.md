@@ -7,6 +7,10 @@ Format: `- [ ] [tag] description` → mark done with `- [x]` and move to **Done*
 Tags: `[idea]` new game idea · `[game:<slug>]` work on an existing game · `[bug]` defect · `[infra]` shell/tooling/CI.
 
 ## Ideas for new games
+- [x] [idea] **Detour Duty** (3D): drop traffic cones to steer cars around sudden sinkholes. Built 2026-11-30. Spec: progress/ideas/2026-11-30-detour-duty.md
+- [ ] [idea] **Crane Catch** (3D): swing a crane to catch falling cargo onto a moving barge.
+- [ ] [idea] **Lamp Lighter** (3D): light street lamps ahead of a walking crowd in the dark.
+- [ ] [game:detour-duty] Rain/night mode, tow-truck power-up, daily seed, ambient music, wheel spin.
 - [x] [idea] **Snowdrift Shift** (3D): plough drifts off a village road, merging them by mass. Built 2026-11-29. Spec: progress/ideas/2026-11-29-snowdrift-shift.md
 - [x] [idea] **Hue Hush** (2D): gecko camouflage vs sweeping lanterns. Built 2026-11-29. Spec: progress/ideas/2026-11-29-hue-hush.md
 - [x] [idea] **Pulse Pup** (2D): gravity-pulse sheepdog herding puffs. Built 2026-11-29. Spec: progress/ideas/2026-11-29-pulse-pup.md

@@ -20,4 +20,5 @@ See [CLAUDE.md](CLAUDE.md) for conventions, [SETUP.md](SETUP.md) for GitHub Page
 | Echo Bat | 2D | Sonar-pinged cave flight: light the walls with echoes, fly blind |
 | Hue Hush | 2D | Gecko camouflage: match the drifting carpet colour or dodge sweeping lantern beams |
 | Pulse Pup | 2D | Gravity-pulse sheepdog: pull and push fluffy puffs into the pen, dodge ponds |
+| Detour Duty | 3D | Road-crew traffic control: drop cones to steer cars around sudden sinkholes and keep ambulances moving |
 | Snowdrift Shift | 3D | Snowplough sandbox: shove drifts off the road, merge them into heavy giants for big points, do not get snowed in |
