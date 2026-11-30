@@ -8,6 +8,8 @@ Tags: `[idea]` new game idea · `[game:<slug>]` work on an existing game · `[bu
 
 ## Ideas for new games
 - [x] [idea] **Detour Duty** (3D): drop traffic cones to steer cars around sudden sinkholes. Built 2026-11-30. Spec: progress/ideas/2026-11-30-detour-duty.md
+- [ ] [bug] [game:detour-duty] On a 390px-wide phone the four score boxes overlap the "← Arcade" link (found 2026-11-30).
+- [ ] [game:detour-duty] Buildings are plain textured boxes; use the library's building sets.
 - [ ] [idea] **Crane Catch** (3D): swing a crane to catch falling cargo onto a moving barge.
 - [ ] [idea] **Lamp Lighter** (3D): light street lamps ahead of a walking crowd in the dark.
 - [ ] [game:detour-duty] Rain/night mode, tow-truck power-up, daily seed, ambient music, wheel spin.

@@ -12,7 +12,7 @@ Five lanes of traffic drive toward the camera. Sinkholes open in random lanes (f
 ## Next steps
 1. Rain / night mode, tow-truck power-up (clears a wreck), daily seed, ambient music.
 2. Wheel spin and brake lights; shadows.
-3. A visible Credits link (CC-BY vehicles and cones) in the start overlay.
+3. Better buildings (library building sets); fix the phone HUD overlapping the back link.
 
 ## Design / technical notes
 - Rules in `logic.ts`: fixed cone row (CONE_Z) and hazard zone; hazards only spawn in lanes with no car stuck between cone row and hole (fairness), cars prefer swerving to lanes without hazards. A balance test pits an idle player and a cone bot against the sim.

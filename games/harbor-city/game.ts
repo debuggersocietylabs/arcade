@@ -17,7 +17,7 @@ import { createScene, emissiveMaterial, litMaterial } from '@shared/engine';
 import { createInput } from '@shared/input';
 import { createAudio, type Voice } from '@shared/audio';
 import { loadModel } from '@shared/models';
-import { assetUrl } from '@shared/library';
+import { addCreditsLink, assetUrl } from '@shared/library';
 import { FEMALE_SKINS, MALE_SKINS, PLAYER_SKIN, loadPeople, type Actor } from './people';
 import { Rng } from '@shared/rng';
 import { getHighScore, submitHighScore } from '@shared/storage';
@@ -537,6 +537,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   muteBtn.addEventListener('click', (e) => { startAudio(); audio.setMuted(!audio.muted()); refreshMute(); (e.currentTarget as HTMLElement).blur(); });
   refreshMute();
   canvas.parentElement!.append(muteBtn);
+  const credits = addCreditsLink(canvas.parentElement!);
   const onKeyDown = (e: KeyboardEvent) => {
     startAudio();
     if (e.code === 'KeyH') hornHeld = true;
@@ -964,6 +965,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       window.removeEventListener('pointercancel', onUp);
       window.removeEventListener('pagehide', flushSave);
       muteBtn.remove();
+      credits.remove();
       audio.dispose();
       input.dispose();
       ui.dispose();

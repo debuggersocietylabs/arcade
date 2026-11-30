@@ -15,7 +15,7 @@ import type { AssetContainer, InstantiatedEntries } from '@babylonjs/core/assetC
 import type { AnimationGroup } from '@babylonjs/core/Animations/animationGroup';
 import { Rng } from '@shared/rng';
 import { createScene, emissiveMaterial, litMaterial } from '@shared/engine';
-import { assetUrl, retarget } from '@shared/library';
+import { addCreditsLink, assetUrl, retarget } from '@shared/library';
 import { loadModel } from '@shared/models';
 import { getHighScore, submitHighScore } from '@shared/storage';
 import type { GameContext, GameFactory, GameInstance } from '@shared/types';
@@ -73,6 +73,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   scene.fogStart = 70;
   scene.fogEnd = 210;
   const sfx = createSfx();
+  const credits = addCreditsLink();
   hud.showOverlay({ title: '🚧 Detour Duty', lines: ['Loading assets…'] });
 
   const seedParam = Number(params.get('seed'));
@@ -120,9 +121,10 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   const fitCamera = () => {
     const aspect = engine.getRenderWidth() / Math.max(1, engine.getRenderHeight());
     const portrait = aspect < 1.1;
-    camera.position.set(0, portrait ? 33 : 21, portrait ? -27 : -25);
-    camera.setTarget(new Vector3(0, 0, portrait ? 22 : 27));
-    camera.fov = portrait ? 1.15 : 0.9;
+    // High and narrow, framed on the stretch where cones and sinkholes are, so cars and cones read clearly.
+    camera.position.set(0, portrait ? 44 : 31, portrait ? -16 : -12);
+    camera.setTarget(new Vector3(0, 0, portrait ? 25 : 28));
+    camera.fov = portrait ? 0.92 : 0.6;
   };
   fitCamera();
   engine.onResizeObservable.add(fitCamera);
@@ -450,6 +452,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       window.removeEventListener('keydown', onKey);
       scene.dispose();
       hud.dispose();
+      credits.remove();
     },
     getState() {
       return {

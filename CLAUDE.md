@@ -55,7 +55,7 @@ If Playwright's browser is missing: `npx playwright install --with-deps chromium
 - Browse `catalog.json` (in the local clone `./arcade-assets` or `../arcade-assets`, else https://debuggersocietylabs.github.io/arcade-assets/catalog.json) for ids, files, sizes (metres), triangle counts and animation names.
 - Load at runtime: `loadModel(scene, assetUrl('characters/police-male-01.glb'))` with `assetUrl` from `@shared/library`. Textures/HDRIs the same way. `retarget()` puts `animations/male.glb` or `female.glb` onto a character.
 - Dev and preview serve `/arcade-assets/` automatically (`scripts/asset-server.ts`).
-- Characters face +Z and are about 1.8 m tall. Use `*.lod.glb` for distant or crowd characters. Check each model's `size` and orientation; scales differ between sources.
+- Characters face +Z and are about 1.8 m tall. Use `*.lod.glb` (characters and vehicles) for distant, crowd or traffic copies, and in low quality. Check each model's `size` and orientation; scales differ between sources.
 - CC-BY assets need credit: every game that uses library assets calls `addCreditsLink()` from `@shared/library` (a unit test checks this).
 - Load only what is needed, show a loading screen, instance repeated things. Software-WebGL tests must still boot in time (`?quality=low` should use LODs and fewer objects).
 
