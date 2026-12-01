@@ -1,0 +1,11 @@
+{
+  "slug": "long-exposure",
+  "title": "Long Exposure",
+  "description": "Photograph the Geminid meteor shower: hold the shutter open to stack streaks on one plate, but close it before passing headlights ruin the shot.",
+  "type": "3d",
+  "status": "playable",
+  "controls": "Arrows / WASD aim · hold Space = shutter · touch: drag the sky, hold the shutter button · M mutes",
+  "emoji": "📷",
+  "color": "#8fb4ff",
+  "added": "2026-12-01"
+}
