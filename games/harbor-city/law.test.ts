@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createState, step, NO_CONTROLS } from './logic';
-import { addHeat, aimAt, copTarget, fire, starsOf, steerTarget, stepLaw, MAG_SIZE, WEAPONS, cycleWeapon, giveWeapon, switchWeapon } from './law';
+import { addHeat, aimAt, copTarget, fire, starsOf, steerTarget, stepLaw, MAG_SIZE, WEAPONS, cycleWeapon, giveWeapon, switchWeapon, applyArmor, createLaw, heal, addArmor } from './law';
 import { roadLine } from './logic';
 
 const fresh = () => {
@@ -166,4 +166,36 @@ describe('weapons', () => {
     for (let i = 0; i < 2000; i++) step(s, 0.05, NO_CONTROLS);
     expect(p.taken).toBe(false);
   });
+});
+
+describe('armour and supplies', () => {
+  it('armour soaks 70% of a hit and wears down', () => {
+    const l = createLaw(); l.armor = 50;
+    expect(applyArmor(l, 20)).toBeCloseTo(6);
+    expect(l.armor).toBeCloseTo(36);
+    l.armor = 5;
+    expect(applyArmor(l, 20)).toBeCloseTo(15);
+    expect(l.armor).toBe(0);
+  });
+  it('heal and armour cap at their maxima', () => {
+    const l = createLaw(); l.health = 30;
+    heal(l, 500); addArmor(l, 500);
+    expect(l.health).toBe(100); expect(l.armor).toBe(100);
+  });
+});
+
+it('walking onto a kit heals once, armour kit only when needed', () => {
+  const s = createState(3);
+  const kit = s.supplies.find((k) => k.kind === 'health')!;
+  const armor = s.supplies.find((k) => k.kind === 'armor')!;
+  s.player.x = kit.x; s.player.z = kit.z;
+  step(s, 0.05, NO_CONTROLS);
+  expect(kit.taken).toBe(false); // full health: left alone
+  s.world.law.health = 20;
+  step(s, 0.05, NO_CONTROLS);
+  expect(kit.taken).toBe(true);
+  expect(s.world.law.health).toBeGreaterThanOrEqual(80);
+  s.player.x = armor.x; s.player.z = armor.z;
+  step(s, 0.05, NO_CONTROLS);
+  expect(s.world.law.armor).toBe(60);
 });

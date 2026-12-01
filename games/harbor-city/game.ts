@@ -29,7 +29,7 @@ import {
 import { clockText, lightingAt } from './daynight';
 import { JOB_INFO } from './missions';
 import { SIDEWALK_R } from './traffic';
-import { buildCityMesh, createFacade, thinInstanceModel } from './art';
+import { buildCityMesh, createFacade, modelBounds, thinInstanceModel } from './art';
 import { createUi } from './ui';
 import { createSkyDome } from './skydome';
 import { Z_MIN } from './layout';
@@ -47,10 +47,7 @@ import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import treesUrl from './assets/nature/trees.glb?url';
 import treesTallUrl from './assets/nature/trees-tall.glb?url';
 import lightUrl from './assets/props/streetlight.glb?url';
-import benchUrl from './assets/props/bench.glb?url';
-import hydrantUrl from './assets/props/fire-hydrant.glb?url';
 import bushUrl from './assets/props/bush.glb?url';
-import trashUrl from './assets/props/trash.glb?url';
 import dumpsterUrl from './assets/props/dumpster.glb?url';
 import fountainUrl from './assets/props/fountain.glb?url';
 import towerUrl from './assets/props/water-tower.glb?url';
@@ -119,7 +116,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   const kinds = Object.keys(CAR_MODEL) as VehicleKind[];
   const pedCount = lowQuality ? 8 : 30;
   const pedSkins = Array.from({ length: pedCount }, (_, i) => (i % 3 === 2 ? FEMALE_SKINS[(i / 3 | 0) % FEMALE_SKINS.length]! : MALE_SKINS[(i - (i / 3 | 0)) % MALE_SKINS.length]!));
-  const [people, carList, policeModel, pistolModel, smgModel, shotgunModel, batModel, pierModel, buoyModel, trees, treesTall, lamp, bench, hydrant, bush, trash, dumpster, fountain, tower, coin, garageModel] = (await Promise.all([
+  const [people, carList, policeModel, pistolModel, smgModel, shotgunModel, batModel, pierModel, buoyModel, trees, treesTall, lamp, bush, dumpster, fountain, tower, coin, garageModel, libBench, libHydrant, libTrash, libBox, libBarrier] = (await Promise.all([
     loadPeople(scene, [PLAYER_SKIN, ...new Set(pedSkins)], lowQuality),
     // Low quality (and machines without a GPU) uses the low-detail vehicles: far fewer triangles and draw calls.
     Promise.all(kinds.map((k) => loadModel(scene, lowQuality ? CAR_MODEL[k].url.replace(/\.glb$/, '.lod.glb') : CAR_MODEL[k].url))),
@@ -130,7 +127,8 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     loadModel(scene, assetUrl('weapons/baseball-bat.glb')),
     loadModel(scene, assetUrl('props/modular-wooden-pier.glb')),
     loadModel(scene, assetUrl('props/ocean-buoy.glb')),
-    ...[treesUrl, treesTallUrl, lightUrl, benchUrl, hydrantUrl, bushUrl, trashUrl, dumpsterUrl, fountainUrl, towerUrl, coinUrl, garageUrl].map((u) => loadModel(scene, u)),
+    ...[treesUrl, treesTallUrl, lightUrl, bushUrl, dumpsterUrl, fountainUrl, towerUrl, coinUrl, garageUrl].map((u) => loadModel(scene, u)),
+    ...['props/painted-wooden-bench.glb', 'props/fire-hydrant.glb', 'props/metal-trash-can.glb', 'props/utility-box-01.glb', 'props/concrete-road-barrier.glb'].map((f) => loadModel(scene, assetUrl(f))),
   ] as unknown[])) as [Awaited<ReturnType<typeof loadPeople>>, AssetContainer[], ...AssetContainer[]];
   if (!people) throw new Error('people failed to load');
   const carModels: Record<string, AssetContainer> = Object.fromEntries(kinds.map((k, i) => [k, carList[i]!]));
@@ -308,7 +306,12 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   thinInstanceModel(treesTall!, scene, parkTilesTall);
   thinInstanceModel(fountain!, scene, fountains);
 
-  const props: Record<'bench' | 'hydrant' | 'bush' | 'trash' | 'dumpster', Matrix[]> = { bench: [], hydrant: [], bush: [], trash: [], dumpster: [] };
+  const props: Record<'bench' | 'hydrant' | 'bush' | 'trash' | 'dumpster' | 'box' | 'barrier', Matrix[]> = { bench: [], hydrant: [], bush: [], trash: [], dumpster: [], box: [], barrier: [] };
+  // Library props are scaled to a real-world height and grounded/centred from their bounds.
+  const libPlace = (arr: Matrix[], c: AssetContainer, height: number, x: number, z: number, yaw: number) => {
+    const b = modelBounds(c), sc = height / Math.max(0.01, b.max[1] - b.min[1]);
+    arr.push(Matrix.Translation(-(b.min[0] + b.max[0]) / 2, -b.min[1], -(b.min[2] + b.max[2]) / 2).multiply(Matrix.Scaling(sc, sc, sc)).multiply(Matrix.RotationY(yaw)).multiply(Matrix.Translation(x, 0.2, z)));
+  };
   const lampMats: Matrix[] = [], lampGlow: Matrix[] = [], poolMats: Matrix[] = [];
   const edge = BLOCK / 2 - 0.9;
   for (let i = 0; i < BLOCKS; i++) {
@@ -330,18 +333,22 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
         if (isPark) continue;
         const roll = srng.next();
         const at = (dx: number, dz: number) => [cx + x + dx, cz + z + dz] as const;
-        if (roll < 0.3) pick(props.bench, ...at(0, 0), yaw, 5);
-        else if (roll < 0.5) pick(props.bush, ...at(0, 0), yaw, 5);
-        else if (roll < 0.65) pick(props.dumpster, ...at(0, 0), yaw, 5);
-        else if (roll < 0.8) pick(props.trash, ...at(0, 0), yaw, 5);
+        if (roll < 0.25) libPlace(props.bench, libBench!, 0.9, ...at(0, 0), yaw);
+        else if (roll < 0.4) pick(props.bush, ...at(0, 0), yaw, 5);
+        else if (roll < 0.5) pick(props.dumpster, ...at(0, 0), yaw, 5);
+        else if (roll < 0.65) libPlace(props.trash, libTrash!, 0.95, ...at(0, 0), yaw);
+        else if (roll < 0.78) libPlace(props.box, libBox!, 1.1, ...at(0, 0), yaw);
+        else if (roll < 0.84) libPlace(props.barrier, libBarrier!, 0.85, ...at(0, 0), yaw);
       }
-      pick(props.hydrant, cx + edge - 1.5, cz - edge, 0, 5);
+      libPlace(props.hydrant, libHydrant!, 0.8, cx + edge - 1.5, cz - edge, 0);
     }
   }
-  thinInstanceModel(bench!, scene, props.bench);
-  thinInstanceModel(hydrant!, scene, props.hydrant);
+  thinInstanceModel(libBench!, scene, props.bench);
+  thinInstanceModel(libHydrant!, scene, props.hydrant);
+  thinInstanceModel(libBox!, scene, props.box);
+  thinInstanceModel(libBarrier!, scene, props.barrier);
   thinInstanceModel(bush!, scene, props.bush);
-  thinInstanceModel(trash!, scene, props.trash);
+  thinInstanceModel(libTrash!, scene, props.trash);
   thinInstanceModel(dumpster!, scene, props.dumpster);
   thinInstanceModel(lamp!, scene, lampMats);
   const lampHeadMat = emissiveMaterial(scene, 'lamphead', '#ffe9a8');
@@ -683,6 +690,23 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     ring.material = emissiveMaterial(scene, `wring-mat${p.id}`, '#ff8a3d'); ring.position.set(p.x, 0.15, p.z); ring.isPickable = false;
     return { n, ring };
   });
+  const kitMat = emissiveMaterial(scene, 'kit', '#f4f4f4'), crossMat = emissiveMaterial(scene, 'kit-cross', '#e02424'), vestMat = emissiveMaterial(scene, 'vest', '#2f5fa8');
+  const supplyViews = state.supplies.map((p) => {
+    const n = new TransformNode(`supply${p.id}`, scene);
+    const isKit = p.kind === 'health';
+    const body = MeshBuilder.CreateBox(`supply-body${p.id}`, isKit ? { width: 0.6, height: 0.42, depth: 0.3 } : { width: 0.55, height: 0.65, depth: 0.22 }, scene);
+    body.material = isKit ? kitMat : vestMat; body.parent = n; body.isPickable = false;
+    if (isKit) {
+      for (const [w, h] of [[0.34, 0.1], [0.1, 0.3]] as const) {
+        const c = MeshBuilder.CreateBox(`supply-x${p.id}`, { width: w, height: h, depth: 0.34 }, scene);
+        c.material = crossMat; c.parent = n; c.isPickable = false;
+      }
+    }
+    n.position.set(p.x, 0.9, p.z);
+    const ring = MeshBuilder.CreateTorus(`sring${p.id}`, { diameter: 1.6, thickness: 0.1, tessellation: 20 }, scene);
+    ring.material = emissiveMaterial(scene, `sring-mat${p.id}`, isKit ? '#ff4d4d' : '#4da3ff'); ring.position.set(p.x, 0.15, p.z); ring.isPickable = false;
+    return { n, ring };
+  });
   const beaconMat = emissiveMaterial(scene, 'beacon', '#ffd166');
   beaconMat.alpha = 0.28;
   beaconMat.disableDepthWrite = true;
@@ -822,6 +846,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       else if (ev.t === 'stars') { if (ev.stars > lastStars) { toast(`Wanted level ${ev.stars}!`, false); audio.blip(880, 0.12, { type: 'square', gain: 0.12 }); audio.blip(660, 0.18, { type: 'square', delay: 0.12, gain: 0.12 }); } else if (ev.stars === 0) toast('Wanted level cleared', true); lastStars = ev.stars; }
       else if (ev.t === 'pickup') { toast(`${WEAPONS[ev.weapon].name} picked up`, true); audio.blip(520, 0.08, { type: 'square', gain: 0.12 }); audio.blip(780, 0.1, { type: 'square', delay: 0.08, gain: 0.12 }); }
       else if (ev.t === 'switch') audio.blip(420, 0.05, { type: 'square', gain: 0.08 });
+      else if (ev.t === 'supply') { toast(ev.kind === 'health' ? 'First aid: +60 health' : 'Body armour: +60', true); audio.blip(660, 0.08, { type: 'sine', gain: 0.14 }); audio.blip(990, 0.12, { type: 'sine', delay: 0.08, gain: 0.14 }); }
       else if (ev.t === 'hurt') audio.noise(0.1, 0.3, 900);
     }
     w.law.events.length = 0;
@@ -957,6 +982,11 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       v.n.setEnabled(!p.taken); v.ring.setEnabled(!p.taken);
       v.n.rotation.y = state.time * 1.8; v.n.position.y = 1.0 + Math.sin(state.time * 2.4 + i) * 0.12;
     });
+    state.supplies.forEach((p, i) => {
+      const v = supplyViews[i]!;
+      v.n.setEnabled(!p.taken); v.ring.setEnabled(!p.taken);
+      v.n.rotation.y = state.time * 1.6; v.n.position.y = 0.95 + Math.sin(state.time * 2.2 + i) * 0.1;
+    });
     const mis = w.missions;
     mis.spots.forEach((sp, i) => spotBeacons[i]!.setEnabled(!mis.active && sp.cooldown === 0));
     if (mis.active) {
@@ -1075,6 +1105,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       ...(rain > 0.15 ? { Sky: rain > 0.6 ? '🌧 Rain' : '🌦 Showers' } : {}),
       ...(wst > 0 ? { Wanted: '★'.repeat(wst) + '☆'.repeat(5 - wst) } : {}),
       HP: `${Math.max(0, Math.ceil(w.law.health))}`,
+      ...(w.law.armor > 0 ? { Armour: `${Math.ceil(w.law.armor)}` } : {}),
       ...(driving ? {} : { [WEAPONS[w.law.weapon].name]: WEAPONS[w.law.weapon].melee ? 'melee' : w.law.reload > 0 ? 'reload…' : `${w.law.ammo}/${w.law.reserve}` }),
       ...(driving ? { Speed: `${Math.round(Math.abs(driving.speed) * 3.6)} km/h` } : {}),
     });
@@ -1118,6 +1149,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       const a = state.world.missions.active;
       const dv = controlledVehicle(state);
       return {
+        supplies: state.supplies.map((k) => ({ kind: k.kind, x: k.x, z: k.z, taken: k.taken })),
         mode: state.mode, cash: state.cash, crashes: state.crashes, x: focus(state).x, z: focus(state).z,
         heading: focus(state).heading, speed: dv?.speed ?? 0, canEnter: nearestEnterable(state) !== undefined,
         vehicle: dv?.kind ?? null, hour: state.world.hour, quality: lowQuality ? 'low' : 'high',
@@ -1128,7 +1160,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
         spots: state.world.missions.spots.map((s) => ({ x: s.x, z: s.z, kind: s.kind })),
         rain: state.world.rain, muted: audio.muted(), shop: { x: state.world.shop.x, z: state.world.shop.z },
         paintedCars: Object.keys(save.paint).length, upgrades: state.upgrades, garage: { x: state.world.garage.x, z: state.world.garage.z },
-        law: { heat: state.world.law.heat, stars: starsNow(state.world.law), health: state.world.law.health, weapon: state.world.law.weapon, owned: { ...state.world.law.owned }, ammo: state.world.law.ammo, reserve: state.world.law.reserve, cops: state.world.law.cops.map((q) => ({ x: q.x, z: q.z, hp: q.hp })), kills: state.world.law.kills, busted: state.world.law.busted, wasted: state.world.law.wasted },
+        law: { heat: state.world.law.heat, stars: starsNow(state.world.law), health: state.world.law.health, armor: state.world.law.armor, weapon: state.world.law.weapon, owned: { ...state.world.law.owned }, ammo: state.world.law.ammo, reserve: state.world.law.reserve, cops: state.world.law.cops.map((q) => ({ x: q.x, z: q.z, hp: q.hp })), kills: state.world.law.kills, busted: state.world.law.busted, wasted: state.world.law.wasted },
         peds3: state.world.peds.slice(0, 12).map((q) => ({ id: q.id, x: q.x, z: q.z })),
         signal: { x: signalFor('x', state.time), z: signalFor('z', state.time) }, orbit: orbitYaw, pitch: orbitLift, soundOn: engineV !== null,
       };
@@ -1144,6 +1176,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       } else if (name.startsWith('hour:')) state.world.hour = Number(name.slice(5));
       else if (name === 'hide-intro') dismissIntro();
       else if (name.startsWith('rain:')) { state.world.rainOverride = Math.max(0, Math.min(1, Number(name.slice(5)))); state.world.rain = state.world.rainOverride; }
+      else if (name.startsWith('hp:')) state.world.law.health = Number(name.slice(3));
       else if (name.startsWith('cash:')) state.cash = Number(name.slice(5));
       else if (name === 'buy:engine' || name === 'buy:tires') buy(name.slice(4) as UpgradeKind);
       else if (name === 'strike') strike();

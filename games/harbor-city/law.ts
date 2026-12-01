@@ -9,6 +9,9 @@ import { laneFor } from './traffic';
  */
 export const STAR_THRESHOLDS = [0.6, 2.2, 4.5, 7.5, 11];
 export const MAX_HEALTH = 100;
+export const MAX_ARMOR = 100;
+/** Armour soaks this share of each hit until it runs out. */
+export const ARMOR_ABSORB = 0.7;
 export const MAG_SIZE = 12;
 export const START_RESERVE = 48;
 export const FIRE_COOLDOWN = 0.28;
@@ -45,11 +48,12 @@ export type LawEvent =
   | { t: 'shot'; ox: number; oz: number; hx: number; hz: number; hit: 'miss' | 'wall' | 'ped' | 'cop'; weapon: WeaponId }
   | { t: 'switch'; weapon: WeaponId } | { t: 'pickup'; weapon: WeaponId }
   | { t: 'click' } | { t: 'reload' } | { t: 'copDown'; x: number; z: number } | { t: 'pedDown'; x: number; z: number }
-  | { t: 'busted' } | { t: 'wasted' } | { t: 'stars'; stars: number } | { t: 'hurt' };
+  | { t: 'busted' } | { t: 'wasted' } | { t: 'stars'; stars: number } | { t: 'hurt' } | { t: 'supply'; kind: 'health' | 'armor' };
 
 export interface Law {
   heat: number;
   health: number;
+  armor: number;
   ammo: number;
   reserve: number;
   reload: number;
@@ -75,7 +79,7 @@ export interface Law {
 
 export function createLaw(): Law {
   return {
-    heat: 0, health: MAX_HEALTH, ammo: MAG_SIZE, reserve: START_RESERVE, reload: 0, cooldown: 0, cops: [], nextCopId: 50_000,
+    heat: 0, health: MAX_HEALTH, armor: 0, ammo: MAG_SIZE, reserve: START_RESERVE, reload: 0, cooldown: 0, cops: [], nextCopId: 50_000,
     bustT: 0, hiddenT: 0, dead: {}, kills: 0, lastCrashes: 0, busted: 0, wasted: 0, lastStars: 0, hurtCooldown: 0, events: [],
     weapon: 'pistol', owned: { pistol: true, smg: false, shotgun: false, bat: true },
     stash: { pistol: { ammo: 0, reserve: 0 }, smg: { ammo: 0, reserve: 0 }, shotgun: { ammo: 0, reserve: 0 }, bat: { ammo: 0, reserve: 0 } },
@@ -250,11 +254,21 @@ function damageCop(s: State, c: Cop, dmg: number): void {
   }
 }
 
+/** Armour absorbs a share of the damage (and wears down). Returns the damage that reaches health. */
+export function applyArmor(l: Law, dmg: number): number {
+  if (l.armor <= 0) return dmg;
+  const soak = Math.min(l.armor, dmg * ARMOR_ABSORB);
+  l.armor -= soak;
+  return dmg - soak;
+}
+export function heal(l: Law, amount: number): void { l.health = Math.min(MAX_HEALTH, l.health + amount); }
+export function addArmor(l: Law, amount: number): void { l.armor = Math.min(MAX_ARMOR, l.armor + amount); }
+
 function hurt(s: State, dmg: number): void {
   const l = s.world.law;
   if (l.hurtCooldown > 0) return;
   l.hurtCooldown = 0.45;
-  l.health -= dmg;
+  l.health -= applyArmor(l, dmg);
   l.events.push({ t: 'hurt' });
 }
 
@@ -280,7 +294,7 @@ function respawn(s: State, penalty: number): void {
   s.vehicleId = null; s.mode = 'foot';
   s.player.x = 0; s.player.z = -6; s.player.heading = 0;
   s.cash -= Math.min(s.cash, penalty);
-  l.cops = []; l.heat = 0; l.health = MAX_HEALTH; l.reload = 0; l.bustT = 0; l.lastStars = 0;
+  l.cops = []; l.heat = 0; l.health = MAX_HEALTH; l.armor = 0; l.reload = 0; l.bustT = 0; l.lastStars = 0;
 }
 
 export function stepLaw(s: State, dt: number): void {

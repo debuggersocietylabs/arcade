@@ -12,7 +12,7 @@ Sizes are native model units (width x height x length); **scale them to game uni
 | buildings/garage | 1 x 0.55 x 1 | ~10 | Good spot for a vehicle shop. |
 | nature/trees, trees-tall | ~1 x 0.7 x 1 | ~7 | A tile of grass with several trees. |
 | props/streetlight (0.96 tall), trafficlight (0.73) | | ~6 | |
-| props/bench, fire-hydrant, trash, dumpster, bush, box | 0.13-0.57 | ~4-5 | |
+| props/dumpster, bush, box | 0.13-0.57 | ~4-5 | |
 | props/water-tower, fountain | | ~8 | Landmarks. |
 | props/coin | 0.42 | ~2.5 | Could replace the box-shaped cash pickups. |
 | textures/{asphalt,concrete,grass,bricks,paving}-{color,normal}.jpg | 512x512, tileable | set `uScale`/`vScale` | ambientCG; normal maps are OpenGL convention. |

@@ -1,5 +1,5 @@
 import { Rng } from '@shared/rng';
-import { giveWeapon, type WeaponId } from './law';
+import { MAX_ARMOR, MAX_HEALTH, addArmor, giveWeapon, heal, type WeaponId } from './law';
 import type { WorldExtras } from './world';
 import { createExtras, stepWorld } from './world';
 import { brakeFor, gripFor } from './weather';
@@ -54,6 +54,7 @@ export const VEHICLE_KINDS = Object.keys(VEHICLE_SPECS) as VehicleKind[];
 export interface Vehicle { id: number; x: number; z: number; heading: number; speed: number; color: string; occupied: boolean; kind: VehicleKind }
 export interface Pickup { id: number; x: number; z: number; value: number; taken: boolean }
 export interface WeaponPickup { id: number; x: number; z: number; weapon: WeaponId; taken: boolean; respawn: number }
+export interface SupplyPickup { id: number; x: number; z: number; kind: 'health' | 'armor'; taken: boolean; respawn: number }
 export interface Mover { x: number; z: number; heading: number }
 
 export type Mode = 'foot' | 'driving';
@@ -70,6 +71,7 @@ export interface State {
   parks: { x: number; z: number }[];
   pickups: Pickup[];
   weaponPickups: WeaponPickup[];
+  supplies: SupplyPickup[];
   cash: number;
   upgrades: Upgrades;
   crashes: number;
@@ -96,7 +98,7 @@ export function createState(seed = 1): State {
   const rng = new Rng(seed);
   const s: State = {
     rng, time: 0, mode: 'foot', player: { x: 0, z: 0, heading: 0 }, vehicleId: null,
-    vehicles: [], buildings: [], parks: [], pickups: [], weaponPickups: [], cash: 0, upgrades: noUpgrades(), crashes: 0, nextId: 1,
+    vehicles: [], buildings: [], parks: [], pickups: [], weaponPickups: [], supplies: [], cash: 0, upgrades: noUpgrades(), crashes: 0, nextId: 1,
     world: undefined as unknown as WorldExtras,
   };
 
@@ -154,6 +156,12 @@ export function createState(seed = 1): State {
   const wp = (weapon: WeaponId, x: number, z: number) => s.weaponPickups.push({ id: s.nextId++, x, z, weapon, taken: false, respawn: 0 });
   wp('smg', 7, 7); wp('shotgun', roadLine(2) + 6.5, roadLine(5) + 6.5); wp('smg', roadLine(6) + 6.5, roadLine(1) + 6.5);
   wp('shotgun', roadLine(7) - 6.5, roadLine(6) - 6.5); wp('shotgun', 12, Z_MIN + 26); wp('smg', -14, Z_MIN + 40);
+  // First-aid kits and body armour (respawn after 120 s).
+  const sp = (kind: 'health' | 'armor', x: number, z: number) => s.supplies.push({ id: s.nextId++, x, z, kind, taken: false, respawn: 0 });
+  sp('health', -7, 7); sp('armor', 7, -7);
+  sp('health', roadLine(3) + 6.5, roadLine(3) - 6.5); sp('armor', roadLine(1) - 6.5, roadLine(6) + 6.5);
+  sp('health', roadLine(6) - 6.5, roadLine(2) + 6.5); sp('armor', roadLine(7) + 6.5, roadLine(4) - 6.5);
+  sp('health', -10, Z_MIN + 30); sp('armor', 16, Z_MIN + 50);
   s.world = createExtras(seed, s);
   return s;
 }
@@ -337,5 +345,16 @@ export function step(s: State, dt: number, c: Controls = NO_CONTROLS): void {
       giveWeapon(s.world.law, k.weapon);
       s.world.law.events.push({ t: 'pickup', weapon: k.weapon });
     }
+  }
+  // Health kits and armour (on foot; a kit is left alone at full health).
+  const law = s.world.law;
+  for (const k of s.supplies) {
+    if (k.taken) { k.respawn -= dt; if (k.respawn <= 0) k.taken = false; continue; }
+    if (s.mode !== 'foot' || law.health <= 0 || Math.hypot(k.x - f.x, k.z - f.z) > 1.8) continue;
+    if (k.kind === 'health' && law.health >= MAX_HEALTH) continue;
+    if (k.kind === 'armor' && law.armor >= MAX_ARMOR) continue;
+    k.taken = true; k.respawn = 120;
+    if (k.kind === 'health') heal(law, 60); else addArmor(law, 60);
+    law.events.push({ t: 'supply', kind: k.kind });
   }
 }

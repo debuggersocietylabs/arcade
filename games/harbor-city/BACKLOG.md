@@ -20,7 +20,7 @@ This file is the work queue for every Harbor City session. Read it first, tick w
 - [ ] Realistic sky and lighting from the library HDRIs (day, sunset, overcast, night) — 2026-11-30 late: procedural gradient sky dome (zenith/horizon/sun glow, time-of-day + overcast) shipped; still: HDRI image-based lighting/reflections, stars, clouds
 - [ ] Realistic road, sidewalk, brick, plaster and roof surfaces (PBR: colour, normal, roughness) — road, paving, grass now library colour+normal (StandardMaterial); buildings still procedural facade
 - [ ] Realistic building facades (library facade textures and models) instead of flat window boxes
-- [ ] Realistic street furniture: lamps, hydrants, barriers, benches, bins, utility boxes, power poles, fences
+- [ ] Realistic street furniture: lamps, hydrants, barriers, benches, bins, utility boxes, power poles, fences (2026-12-01: hydrants, benches, bins, utility boxes, road barriers now library models; still: street lamps, power poles, fences, signs)
 - [x] Realistic vehicles from `vehicles/` (sedan, police, taxi, ambulance, vans, pickups, sports) once they are in the catalog
 - [ ] Realistic buildings from `buildings/` (downtown, brownstone, industrial, rural, midcity sets) once they are in the catalog
 - [x] Remove the old low-poly assets in `games/harbor-city/assets/` once nothing uses them (characters, vehicles, road/paving/grass textures removed; buildings, props, trees remain)
@@ -66,7 +66,7 @@ This file is the work queue for every Harbor City session. Read it first, tick w
 ### Combat
 - [ ] Weapons and shooting mechanics (pistol, SMG, shotgun with pellet spread, bat melee shipped with pickups + switching; still: rifle/carbine, shop, aiming mode, drive-bys, aim/shoot animation)
 - [ ] Melee combat (bat swing shipped: kills peds / damages cruisers in 2.6 m; still: machete/hatchet, combos, melee animation, knockback)
-- [ ] Health, armour and damage systems (health + wasted shipped; still: armour, health pickups, hospital)
+- [x] Health, armour and damage systems (health, wasted, body armour soaking 70% of hits, first-aid kits and armour pickups shipped 2026-12-01; hospital still open)
 
 ### Law
 - [x] Police and wanted level system (heat -> 5 stars, cruisers chase/ram, busted/wasted; tested in law.test.ts + e2e)
@@ -119,3 +119,4 @@ This file is the work queue for every Harbor City session. Read it first, tick w
 - [ ] Radio stations with original synthesised music while driving
 - [ ] Recorded ambience and vehicle sounds (CC0) in the asset library
 - [ ] Save slots and a pause menu with settings
+- [ ] Armour/health not saved; hospital as a health shop; armour-piercing enemies; supplies on the minimap

@@ -6,7 +6,11 @@
 A realistic, GTA-style open-world game that keeps growing in complexity and map size. Original names and no real
 brands; no child characters. Realistic assets come from the shared library (CLAUDE.md "Assets"). See BACKLOG.md.
 
-## Current state (v6, 2026-11-30 night): arsenal and sky
+## Current state (v7, 2026-12-01): armour, supplies, library street furniture
+- **Armour + supplies**: `law.armor` (0-100) soaks 70% of each hit (`applyArmor`); first-aid kits (+60 HP) and body-armour pickups (+60) lie around the city and quay (`State.supplies`, respawn 120 s, on foot, kits ignored at full health). HUD shows Armour when >0. Hooks: `command('hp:N')`, `getState().supplies`, `law.armor`.
+- Hydrants, benches, bins, utility boxes and concrete barriers are library models (`libPlace` in game.ts scales by bounds); old KayKit bench/hydrant/trash removed.
+
+## Previous state (v6, 2026-11-30 night): arsenal and sky
 - **Weapons** (`law.ts` `WEAPONS` table, pure): pistol, SMG (full-auto, spread), shotgun (7 pellets, slow), bat (melee, 2.6 m). **1-4** or **Q** switch owned weapons (digits 1/2 buy upgrades only while driving), touch GUN button cycles; **X/F** fire. Each weapon keeps its own magazine/reserve (`law.stash`). Weapon pickups (`State.weaponPickups`, orange ring + floating model, respawn after 90 s) lie on pavements and the quay: first pickup auto-equips with a full mag, later ones add ammo. Models are normalised to real length in `lawview.ts` (longest axis -> hand z). Hook: `command('give:smg|shotgun|bat')`, `getState().law.weapon/owned`. Owned weapons are NOT saved yet.
 - **Sky dome** (`skydome.ts`, pure colours in `skycolor.ts`): vertex-coloured dome following the camera: horizon = fog colour, deeper zenith, sun glow, overcast greying. Use emissive (not diffuse) white with vertex colours on `disableLighting` materials.
 
