@@ -18,7 +18,7 @@ import { createInput } from '@shared/input';
 import { createAudio, type Voice } from '@shared/audio';
 import { loadModel } from '@shared/models';
 import { addCreditsLink, assetUrl } from '@shared/library';
-import { FEMALE_SKINS, MALE_SKINS, PLAYER_SKIN, loadPeople, type Actor } from './people';
+import { FEMALE_SKINS, MALE_SKINS, OFFICER_SKINS, PLAYER_SKIN, loadPeople, type Actor } from './people';
 import { Rng } from '@shared/rng';
 import { getHighScore, submitHighScore } from '@shared/storage';
 import type { GameContext, GameFactory, GameInstance } from '@shared/types';
@@ -117,7 +117,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   const pedCount = lowQuality ? 8 : 30;
   const pedSkins = Array.from({ length: pedCount }, (_, i) => (i % 3 === 2 ? FEMALE_SKINS[(i / 3 | 0) % FEMALE_SKINS.length]! : MALE_SKINS[(i - (i / 3 | 0)) % MALE_SKINS.length]!));
   const [people, carList, policeModel, pistolModel, smgModel, shotgunModel, batModel, pierModel, buoyModel, trees, treesTall, lamp, bush, dumpster, fountain, tower, coin, garageModel, libBench, libHydrant, libTrash, libBox, libBarrier] = (await Promise.all([
-    loadPeople(scene, [PLAYER_SKIN, ...new Set(pedSkins)], lowQuality),
+    loadPeople(scene, [PLAYER_SKIN, ...OFFICER_SKINS, ...new Set(pedSkins)], lowQuality),
     // Low quality (and machines without a GPU) uses the low-detail vehicles: far fewer triangles and draw calls.
     Promise.all(kinds.map((k) => loadModel(scene, lowQuality ? CAR_MODEL[k].url.replace(/\.glb$/, '.lod.glb') : CAR_MODEL[k].url))),
     loadModel(scene, assetUrl(`vehicles/fairheaven-police${lowQuality ? '.lod' : ''}.glb`)),
@@ -306,6 +306,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   thinInstanceModel(treesTall!, scene, parkTilesTall);
   thinInstanceModel(fountain!, scene, fountains);
 
+  const LIB_LAMP_YAW = 0;
   const props: Record<'bench' | 'hydrant' | 'bush' | 'trash' | 'dumpster' | 'box' | 'barrier', Matrix[]> = { bench: [], hydrant: [], bush: [], trash: [], dumpster: [], box: [], barrier: [] };
   // Library props are scaled to a real-world height and grounded/centred from their bounds.
   // Low quality (software WebGL) skips them: they are 5-13k triangles each and would repeat on every block.
@@ -314,6 +315,8 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     const b = modelBounds(c), sc = height / Math.max(0.01, b.max[1] - b.min[1]);
     arr.push(Matrix.Translation(-(b.min[0] + b.max[0]) / 2, -b.min[1], -(b.min[2] + b.max[2]) / 2).multiply(Matrix.Scaling(sc, sc, sc)).multiply(Matrix.RotationY(yaw)).multiply(Matrix.Translation(x, 0.2, z)));
   };
+  const libLamp = lowQuality ? null : await loadModel(scene, assetUrl('props/street-lamp-01.glb'));
+  const libLampMats: Matrix[] = [];
   const lampMats: Matrix[] = [], lampGlow: Matrix[] = [], poolMats: Matrix[] = [];
   const edge = BLOCK / 2 - 0.9;
   for (let i = 0; i < BLOCKS; i++) {
@@ -324,8 +327,14 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       for (const s of [1, -1]) {
         const lx = cx + s * edge, lz = cz + s * edge;
         const yaw = Math.atan2(-s, -s) + Math.PI * 0.5; // arm points away from the block centre (checked visually)
-        lampMats.push(Matrix.RotationY(yaw).multiply(Matrix.Scaling(6.5, 6.5, 6.5)).multiply(Matrix.Translation(lx, 0.2, lz)));
-        lampGlow.push(Matrix.Translation(lx + s * 1.2, 6.15, lz + s * 1.2));
+        if (libLamp) {
+          const b = modelBounds(libLamp), k = 7.2 / Math.max(0.01, b.max[1] - b.min[1]);
+          libLampMats.push(Matrix.Translation(-(b.min[0] + b.max[0]) / 2, -b.min[1], -(b.min[2] + b.max[2]) / 2).multiply(Matrix.Scaling(k, k, k)).multiply(Matrix.RotationY(yaw + LIB_LAMP_YAW)).multiply(Matrix.Translation(lx, 0.2, lz)));
+          lampGlow.push(Matrix.Translation(lx, 6.75, lz));
+        } else {
+          lampMats.push(Matrix.RotationY(yaw).multiply(Matrix.Scaling(6.5, 6.5, 6.5)).multiply(Matrix.Translation(lx, 0.2, lz)));
+          lampGlow.push(Matrix.Translation(lx + s * 1.2, 6.15, lz + s * 1.2));
+        }
         poolMats.push(Matrix.Translation(lx + s * 2.2, 0.23, lz + s * 2.2));
       }
       const pick = (arr: Matrix[], x: number, z: number, yaw: number, sc: number) =>
@@ -352,7 +361,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   thinInstanceModel(bush!, scene, props.bush);
   thinInstanceModel(libTrash!, scene, props.trash);
   thinInstanceModel(dumpster!, scene, props.dumpster);
-  thinInstanceModel(lamp!, scene, lampMats);
+  if (libLamp) thinInstanceModel(libLamp, scene, libLampMats); else thinInstanceModel(lamp!, scene, lampMats);
   const lampHeadMat = emissiveMaterial(scene, 'lamphead', '#ffe9a8');
   const lampHead = MeshBuilder.CreateSphere('lamphead', { diameter: 0.7, segments: 6 }, scene);
   lampHead.material = lampHeadMat;
@@ -658,6 +667,13 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     return a;
   });
 
+  // ---------------- police officers on foot ----------------
+  const officerActors: Actor[] = Array.from({ length: lowQuality ? 3 : 6 }, (_, i) => {
+    const a = people.spawn(OFFICER_SKINS[i % 2]!, `officer${i}`);
+    a.play('idle'); a.root.setEnabled(false);
+    return a;
+  });
+
   // ---------------- player ----------------
   const player = people.spawn(PLAYER_SKIN, 'player');
   const playerRoot = player.root;
@@ -841,6 +857,8 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
         else { audio.noise(0.14, 0.55, 2600); audio.blip(190, 0.11, { type: 'square', slideTo: 55, gain: 0.22 }); }
       } else if (ev.t === 'click') audio.blip(900, 0.04, { type: 'square', gain: 0.1 });
       else if (ev.t === 'reload') { audio.blip(300, 0.06, { type: 'square', gain: 0.1 }); audio.blip(450, 0.08, { type: 'square', delay: 0.9, gain: 0.1 }); toast('Reloading…', true); }
+      else if (ev.t === 'copShot') { lawView.shot(ev.ox, ev.oz, ev.hx, ev.hz); audio.noise(0.12, 0.4, 2400); }
+      else if (ev.t === 'officerDown') { toast('Officer down! +$60', true); audio.blip(200, 0.25, { type: 'sawtooth', slideTo: 90, gain: 0.12 }); }
       else if (ev.t === 'copDown') { toast('Cruiser disabled! +$120', true); audio.noise(0.5, 0.45, 500); }
       else if (ev.t === 'pedDown') audio.blip(200, 0.25, { type: 'sawtooth', slideTo: 90, gain: 0.12 });
       else if (ev.t === 'busted') { toast('BUSTED! You paid the fine and walked free', false); audio.blip(220, 0.5, { type: 'sawtooth', slideTo: 90, gain: 0.2 }); }
@@ -949,6 +967,19 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     playerRoot.position.set(state.player.x, 0.2, state.player.z);
     playerRoot.rotation.y = state.player.heading + PED_YAW;
     playAnim(Math.hypot(c.throttle, c.steer) > 0.1 && !driving ? (c.run ? 'run' : 'walk') : 'idle');
+
+    // Officers on foot: run, stand and shoot, or lie where they fell.
+    officerActors.forEach((a, i) => {
+      const o = w.law.officers[i];
+      a.root.setEnabled(!!o);
+      if (!o) return;
+      if (o.hp <= 0) { a.root.position.set(o.x, 0.32, o.z); a.root.rotation.set(-Math.PI / 2, o.heading, 0); a.anims[a.current]?.pause(); return; }
+      a.root.rotation.x = 0;
+      if (a.current && a.anims[a.current]?.isPlaying === false) a.anims[a.current]?.restart();
+      a.root.position.set(o.x, 0.2, o.z);
+      a.root.rotation.y = o.heading;
+      a.play(o.moving ? 'run' : 'idle');
+    });
 
     // Pedestrians: the first N walk with real animation; far ones are hidden and paused.
     for (let i = 0; i < peds.length; i++) {
@@ -1162,7 +1193,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
         spots: state.world.missions.spots.map((s) => ({ x: s.x, z: s.z, kind: s.kind })),
         rain: state.world.rain, muted: audio.muted(), shop: { x: state.world.shop.x, z: state.world.shop.z },
         paintedCars: Object.keys(save.paint).length, upgrades: state.upgrades, garage: { x: state.world.garage.x, z: state.world.garage.z },
-        law: { heat: state.world.law.heat, stars: starsNow(state.world.law), health: state.world.law.health, armor: state.world.law.armor, weapon: state.world.law.weapon, owned: { ...state.world.law.owned }, ammo: state.world.law.ammo, reserve: state.world.law.reserve, cops: state.world.law.cops.map((q) => ({ x: q.x, z: q.z, hp: q.hp })), kills: state.world.law.kills, busted: state.world.law.busted, wasted: state.world.law.wasted },
+        law: { heat: state.world.law.heat, stars: starsNow(state.world.law), health: state.world.law.health, armor: state.world.law.armor, weapon: state.world.law.weapon, owned: { ...state.world.law.owned }, ammo: state.world.law.ammo, reserve: state.world.law.reserve, cops: state.world.law.cops.map((q) => ({ x: q.x, z: q.z, hp: q.hp })), officers: state.world.law.officers.map((q) => ({ x: q.x, z: q.z, hp: q.hp })), kills: state.world.law.kills, busted: state.world.law.busted, wasted: state.world.law.wasted },
         peds3: state.world.peds.slice(0, 12).map((q) => ({ id: q.id, x: q.x, z: q.z })),
         signal: { x: signalFor('x', state.time), z: signalFor('z', state.time) }, orbit: orbitYaw, pitch: orbitLift, soundOn: engineV !== null,
       };

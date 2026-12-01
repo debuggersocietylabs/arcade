@@ -6,7 +6,11 @@
 A realistic, GTA-style open-world game that keeps growing in complexity and map size. Original names and no real
 brands; no child characters. Realistic assets come from the shared library (CLAUDE.md "Assets"). See BACKLOG.md.
 
-## Current state (v7, 2026-12-01): armour, supplies, library street furniture
+## Current state (v8, 2026-12-01 PM): officers on foot, library street lamps
+- **Officers on foot** (`officers.ts` pure; `Law.officers`): from 2 stars up to 2/3/4/6 officers (police-male/female library skins) spawn 38-68 m away, run at you (5.4 m/s, slide along walls), stop at 15 m with line of sight and shoot (45% hit on foot, 30% in a car; 7 dmg, softened in cars; `copShot` events draw tracers). Shooting them: 60 HP, +$60, +1 heat; they lie 10 s then vanish. One within 2.6 m of a still player counts toward BUSTED. They leave when heat is gone and they are >40 m away. Hook: `getState().law.officers`. Animations only idle/run (no aim pose).
+- **Street lamps**: library `props/street-lamp-01` (7.2 m, lantern on top, glow sphere at the head) replaces the old CC0 lamp in high quality; low quality keeps `assets/props/streetlight.glb`.
+
+## Previous state (v7, 2026-12-01): armour, supplies, library street furniture
 - **Armour + supplies**: `law.armor` (0-100) soaks 70% of each hit (`applyArmor`); first-aid kits (+60 HP) and body-armour pickups (+60) lie around the city and quay (`State.supplies`, respawn 120 s, on foot, kits ignored at full health). HUD shows Armour when >0. Hooks: `command('hp:N')`, `getState().supplies`, `law.armor`.
 - Hydrants, benches, bins, utility boxes and concrete barriers are library models (`libPlace` in game.ts scales by bounds); old KayKit bench/hydrant/trash removed.
 
@@ -67,7 +71,7 @@ The work queue is **[BACKLOG.md](BACKLOG.md)** (realism overhaul first, then map
 - If the world grows, chunk/stream it rather than raising BLOCKS a lot (perf in software-WebGL CI is poor).
 
 ## Known issues
-- Weapons are carried at the side (hand pose is the idle animation); barrel direction is not aligned and there is no aiming/shooting animation. Police are cars only (no officers on foot). Drive-bys are not possible yet.
+- Weapons are carried at the side (hand pose is the idle animation); barrel direction is not aligned and there is no aiming/shooting animation. Officers have no aim/shoot animation. Drive-bys are not possible yet.
 - Minimap does not draw the harbor (base map covers the street grid only). Piers are decorative (the world clamps at the quay edge). Traffic/pedestrians do not enter the harbor.
 - Police chase uses grid routing only: they can lose you on the quay and bunch up behind containers.
 - Paint multiplies the CC0 texture so colours are approximate (windows tint too). Cash coins respawn on reload (spawn coin = +$70 each load).

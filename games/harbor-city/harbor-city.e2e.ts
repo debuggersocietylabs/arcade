@@ -197,5 +197,11 @@ test('harbor-city: weapons can be picked up, switched and fired', async ({ page 
   const armor = (await g()).supplies.find((k) => k.kind === 'armor')!;
   await cmd(page, `tp:${armor.x},${armor.z}`);
   await expect.poll(async () => (await g()).law.armor, { timeout: 10_000 }).toBeGreaterThan(50);
+
+  // Officers on foot join a 3-star chase (same page, to keep e2e time short).
+  type O = { law: { officers: { x: number; z: number; hp: number }[] } };
+  await cmd(page, 'hp:100');
+  await cmd(page, 'heat:5');
+  await expect.poll(async () => ((await page.evaluate(() => window.__arcade!.game!.getState!())) as unknown as O).law.officers.length, { timeout: 40_000 }).toBeGreaterThan(0);
   expect(await page.evaluate(() => window.__arcade!.errors)).toEqual([]);
 });
