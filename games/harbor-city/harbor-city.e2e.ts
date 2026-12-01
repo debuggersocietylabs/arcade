@@ -186,15 +186,10 @@ test('harbor-city: weapons can be picked up, switched and fired', async ({ page 
   await expect.poll(async () => (await law()).weapon).toBe('pistol');
   await page.keyboard.press('KeyQ');
   await expect.poll(async () => (await law()).weapon).toBe('shotgun');
-  expect(await page.evaluate(() => window.__arcade!.errors)).toEqual([]);
-});
 
-test('harbor-city: first aid and body armour pickups', async ({ page }) => {
-  await page.goto('/games/harbor-city/?seed=1');
-  await page.waitForFunction(() => window.__arcade?.ready === true);
+  // First aid and body armour pickups (same page, to keep e2e time short).
   type S = { supplies: { kind: string; x: number; z: number; taken: boolean }[]; law: { health: number; armor: number } };
   const g = () => page.evaluate(() => window.__arcade!.game!.getState!() as unknown as S);
-  await cmd(page, 'hide-intro');
   const kit = (await g()).supplies.find((k) => k.kind === 'health')!;
   await cmd(page, 'hp:30');
   await cmd(page, `tp:${kit.x},${kit.z}`);
