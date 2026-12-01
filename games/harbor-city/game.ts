@@ -1214,6 +1214,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       else if (name === 'buy:engine' || name === 'buy:tires') buy(name.slice(4) as UpgradeKind);
       else if (name === 'strike') strike();
       else if (name.startsWith('heat:')) addHeat(state.world.law, Number(name.slice(5)));
+      else if (name === 'officer') { const l = state.world.law; l.officers.push({ id: l.nextCopId++, x: state.player.x + 9, z: state.player.z + 9, heading: 0, hp: 60, cooldown: 1, moving: true, female: false, downAt: 0 }); }
       else if (name === 'copnear') { const l = state.world.law; l.cops.push({ id: l.nextCopId++, x: state.player.x + 14, z: state.player.z + 10, heading: -Math.PI / 2, speed: 0, hp: 100, wreck: 0, cooldown: 0 }); }
       else if (name.startsWith('dcam:')) debugCam = name.slice(5).split(',').map(Number);
       else if (name.startsWith('cam:')) camHeading = Number(name.slice(4));

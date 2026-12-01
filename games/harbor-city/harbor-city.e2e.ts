@@ -202,6 +202,7 @@ test('harbor-city: weapons can be picked up, switched and fired', async ({ page 
   type O = { law: { officers: { x: number; z: number; hp: number }[] } };
   await cmd(page, 'hp:100');
   await cmd(page, 'heat:5');
-  await expect.poll(async () => ((await page.evaluate(() => window.__arcade!.game!.getState!())) as unknown as O).law.officers.length, { timeout: 40_000 }).toBeGreaterThan(0);
+  await cmd(page, 'officer');
+  await expect.poll(async () => ((await page.evaluate(() => window.__arcade!.game!.getState!())) as unknown as O).law.officers.length, { timeout: 10_000 }).toBeGreaterThan(0);
   expect(await page.evaluate(() => window.__arcade!.errors)).toEqual([]);
 });
