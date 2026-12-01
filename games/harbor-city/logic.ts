@@ -14,6 +14,7 @@ import { accelMult, noUpgrades, speedMult, turnMult, wetGrip, type Upgrades } fr
 
 // ---- city layout ----
 export { BLOCKS, BLOCK, ROAD, PITCH, HALF, WORLD_LIMIT, HARBOR_DEPTH, Z_MIN } from './layout';
+import { planDowntown, type Tower } from './downtown';
 import { BLOCKS, PITCH, HALF, WORLD_LIMIT, Z_MIN } from './layout';
 
 /** X (or Z) coordinate of road centre line j, j = 0..BLOCKS. */
@@ -61,6 +62,8 @@ export type Mode = 'foot' | 'driving';
 
 export interface State {
   rng: Rng;
+  /** Downtown landmark towers (library models in high quality, plain facades in low). Their footprints are also in `buildings` (prop). */
+  towers: Tower[];
   time: number;
   mode: Mode;
   player: Mover;
@@ -97,7 +100,7 @@ const CAR_COLORS = ['#e63946', '#f4a261', '#2a9d8f', '#457b9d', '#f1c40f', '#9b5
 export function createState(seed = 1): State {
   const rng = new Rng(seed);
   const s: State = {
-    rng, time: 0, mode: 'foot', player: { x: 0, z: 0, heading: 0 }, vehicleId: null,
+    rng, towers: [], time: 0, mode: 'foot', player: { x: 0, z: 0, heading: 0 }, vehicleId: null,
     vehicles: [], buildings: [], parks: [], pickups: [], weaponPickups: [], supplies: [], cash: 0, upgrades: noUpgrades(), crashes: 0, nextId: 1,
     world: undefined as unknown as WorldExtras,
   };
@@ -120,6 +123,15 @@ export function createState(seed = 1): State {
         }
       }
     }
+  }
+
+  // Downtown: the centre blocks get real towers instead of the generic lots (generated after the loop, so the RNG stream is unchanged).
+  s.towers = planDowntown();
+  for (const t of s.towers) {
+    const inBlock = (o: { x: number; z: number }) => Math.abs(o.x - t.x) < 20 && Math.abs(o.z - t.z) < 20;
+    s.buildings = s.buildings.filter((b) => !inBlock(b));
+    s.parks = s.parks.filter((p) => !inBlock(p));
+    s.buildings.push({ x: t.x, z: t.z, w: t.w, d: t.d, h: t.h, tint: 0, prop: true });
   }
 
   // Parked cars along the right-hand side of road segments; the first is right next to the spawn.

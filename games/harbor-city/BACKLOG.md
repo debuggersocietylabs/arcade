@@ -19,16 +19,16 @@ This file is the work queue for every Harbor City session. Read it first, tick w
 - [x] Human animations: idle, walk, run, talk, phone, wave (use `retarget` from `@shared/library`) (idle/walk/run wired; talk/phone/wave not yet used in-game)
 - [ ] Realistic sky and lighting from the library HDRIs (day, sunset, overcast, night) — 2026-11-30 late: procedural gradient sky dome (zenith/horizon/sun glow, time-of-day + overcast) shipped; still: HDRI image-based lighting/reflections, stars, clouds
 - [ ] Realistic road, sidewalk, brick, plaster and roof surfaces (PBR: colour, normal, roughness) — road, paving, grass now library colour+normal (StandardMaterial); buildings still procedural facade
-- [ ] Realistic building facades (library facade textures and models) instead of flat window boxes
+- [ ] Realistic building facades (library facade textures and models) instead of flat window boxes (2026-12-01: downtown centre uses real library towers; outer lots still procedural. Next: brownstone-set / midcity-set / modular facades for outer blocks, `buildings/brownstone-set` low-rise nodes are 20-30 m footprints)
 - [ ] Realistic street furniture: lamps, hydrants, barriers, benches, bins, utility boxes, power poles, fences (2026-12-01: hydrants, benches, bins, utility boxes, road barriers now library models; still: street lamps shipped 2026-12-01 PM (library lantern post, high quality only); still: power poles, fences, signs)
 - [x] Realistic vehicles from `vehicles/` (sedan, police, taxi, ambulance, vans, pickups, sports) once they are in the catalog
-- [ ] Realistic buildings from `buildings/` (downtown, brownstone, industrial, rural, midcity sets) once they are in the catalog
+- [ ] Realistic buildings from `buildings/` (downtown towers done 2026-12-01; brownstone, industrial, rural, midcity sets still to carve with a tools/towers.mjs-style script) (downtown, brownstone, industrial, rural, midcity sets) once they are in the catalog
 - [x] Remove the old low-poly assets in `games/harbor-city/assets/` once nothing uses them (characters, vehicles, road/paving/grass textures removed; buildings, props, trees remain)
 - [ ] Streaming and performance: load by district, instancing, LOD, quality settings; stay playable on a laptop
 
 ## Map expansion (ongoing, never finished)
 - [ ] Make the world data-driven (districts defined as data), not one fixed 8x8 grid
-- [ ] Downtown with tall towers
+- [x] Downtown with tall towers (2026-12-01 22:10: 16 library towers in the centre 4x4 blocks; still: more variety/streets-level detail, plaza, rooftop helipads, enterable lobbies)
 - [ ] Residential brownstone district
 - [ ] Industrial district and rail yard
 - [ ] Harbor and docks with water, piers and bridges (quay, water, warehouses, containers, cranes, piers shipped 2026-11-30 PM; still: boats, walkable piers, bridge, harbor traffic/peds/missions, minimap)
@@ -120,3 +120,4 @@ This file is the work queue for every Harbor City session. Read it first, tick w
 - [ ] Recorded ambience and vehicle sounds (CC0) in the asset library
 - [ ] Save slots and a pause menu with settings
 - [ ] Armour/health not saved; hospital as a health shop; armour-piercing enemies; supplies on the minimap
+- [ ] Show towers/landmarks on the minimap; helicopter or rooftop missions on the 102 m tower; carve more building kits (brownstone, midcity, industrial) into small library files

@@ -211,8 +211,30 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
 
   // ---------------- buildings (one merged mesh with lit windows) ----------------
   const facade = createFacade(scene, seed);
-  const city = buildCityMesh(scene, state.buildings.filter((b) => !b.prop), BUILDING_TINTS);
+  // Downtown towers: library models in high quality; low quality (software GL) keeps cheap procedural facades.
+  const towerSlabs = lowQuality ? state.towers.map((t) => ({ x: t.x, z: t.z, w: t.w, d: t.d, h: t.h, tint: 2 })) : [];
+  const city = buildCityMesh(scene, [...state.buildings.filter((b) => !b.prop), ...towerSlabs], BUILDING_TINTS);
   city.material = facade.material;
+  const towerMats: PBRMaterial[] = [];
+  if (!lowQuality) {
+    hud.showOverlay({ title: 'HARBOR CITY', lines: ['Raising the downtown towers…'] });
+    const pack = await loadModel(scene, assetUrl('buildings/downtown-towers.glb'));
+    pack.addAllToScene();
+    const roots = new Map(pack.transformNodes.filter((n) => n.name.startsWith('tower-')).map((n) => [n.name.slice(6), n]));
+    for (const r of roots.values()) r.setEnabled(false);
+    state.towers.forEach((t, n) => {
+      const src = roots.get(t.model);
+      if (!src) return;
+      const copy = src.clone(`tower${n}`, null)!;
+      copy.setEnabled(true);
+      copy.getChildMeshes().forEach((m) => m.setEnabled(true));
+      copy.position.set(t.x, 0, t.z);
+      copy.rotationQuaternion = null;
+      copy.rotation.set(0, t.yaw, 0);
+      copy.scaling.setAll(t.scale);
+    });
+    for (const m of pack.materials) { const pm = m as PBRMaterial; if (pm.albedoTexture) { pm.emissiveTexture = pm.albedoTexture; towerMats.push(pm); } }
+  }
   const tallest = state.buildings.filter((b) => !b.prop && b.z > -HALF).sort((a, b) => b.h - a.h).slice(0, 7);
   thinInstanceModel(tower!, scene, tallest.map((b) => Matrix.Scaling(7, 7, 7).multiply(Matrix.Translation(b.x, b.h, b.z))));
 
@@ -890,6 +912,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     sunDisc.position.copyFrom(sunDirV).scaleInPlace(-500);
     sunMat.emissiveColor.set(1, 0.95 - L.night * 0.2, 0.7 + L.night * 0.3).scaleInPlace(L.night > 0.8 ? 0.0 : 1);
     facade.setNight(L.night);
+    for (const m of towerMats) m.emissiveColor.setAll(0.05 + L.night * 0.4); // lit windows at night
     lampHeadMat.emissiveColor.set(1, 0.9, 0.65).scaleInPlace(0.25 + L.night * 0.75);
     poolMat.alpha = Math.max(0, L.night - 0.3) * 0.13;
     const rain = w.rain;
@@ -1183,6 +1206,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       const dv = controlledVehicle(state);
       return {
         supplies: state.supplies.map((k) => ({ kind: k.kind, x: k.x, z: k.z, taken: k.taken })),
+        towers: state.towers.map((t) => ({ model: t.model, x: t.x, z: t.z, h: Math.round(t.h) })),
         mode: state.mode, cash: state.cash, crashes: state.crashes, x: focus(state).x, z: focus(state).z,
         heading: focus(state).heading, speed: dv?.speed ?? 0, canEnter: nearestEnterable(state) !== undefined,
         vehicle: dv?.kind ?? null, hour: state.world.hour, quality: lowQuality ? 'low' : 'high',
