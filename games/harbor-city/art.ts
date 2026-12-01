@@ -99,6 +99,7 @@ export function buildCityMesh(scene: Scene, buildings: Building[], tints: string
  */
 export function thinInstanceModel(container: AssetContainer, scene: Scene, placements: Matrix[]): Mesh[] {
   const out: Mesh[] = [];
+  if (placements.length === 0) return out; // nothing to draw: do not leave a stray copy at the origin
   for (const m of container.meshes) {
     if (!(m instanceof Mesh) || m.getTotalVertices() === 0) continue;
     m.computeWorldMatrix(true);

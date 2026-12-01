@@ -308,7 +308,9 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
 
   const props: Record<'bench' | 'hydrant' | 'bush' | 'trash' | 'dumpster' | 'box' | 'barrier', Matrix[]> = { bench: [], hydrant: [], bush: [], trash: [], dumpster: [], box: [], barrier: [] };
   // Library props are scaled to a real-world height and grounded/centred from their bounds.
+  // Low quality (software WebGL) skips them: they are 5-13k triangles each and would repeat on every block.
   const libPlace = (arr: Matrix[], c: AssetContainer, height: number, x: number, z: number, yaw: number) => {
+    if (lowQuality) return;
     const b = modelBounds(c), sc = height / Math.max(0.01, b.max[1] - b.min[1]);
     arr.push(Matrix.Translation(-(b.min[0] + b.max[0]) / 2, -b.min[1], -(b.min[2] + b.max[2]) / 2).multiply(Matrix.Scaling(sc, sc, sc)).multiply(Matrix.RotationY(yaw)).multiply(Matrix.Translation(x, 0.2, z)));
   };
