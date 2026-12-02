@@ -1,4 +1,5 @@
 // Realistic people (view layer): library characters + retargeted Rocketbox animations.
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { AssetContainer } from '@babylonjs/core/assetContainer';
 import type { AnimationGroup } from '@babylonjs/core/Animations/animationGroup';
@@ -18,6 +19,7 @@ export interface Actor {
   female: boolean;
   /** Switch animation (looping); no-op when already playing. */
   play(name: string, speed?: number): void;
+  fall(seconds: number): void;
 }
 
 export interface PeopleLibrary {
@@ -43,14 +45,39 @@ export async function loadPeople(scene: Scene, skins: string[], lod = false): Pr
       const actor: Actor = {
         root, anims, current: '', female,
         play(n, speed = 1) {
+          root.rotation.x = 0;
           if (actor.current === n) { anims[n]?.speedRatio !== speed && (anims[n]!.speedRatio = speed); return; }
           if (actor.current) anims[actor.current]?.stop();
           actor.current = n;
           const g = anims[n];
           if (g) { g.speedRatio = speed; g.start(true); }
         },
+        fall(seconds) {
+          for (const group of Object.values(anims)) group.pause();
+          actor.current = 'fallen';
+          const t = Math.min(1, Math.max(0, seconds / 0.7));
+          root.rotation.x = -Math.PI / 2 * (t * t * (3 - 2 * t));
+          root.position.y = 0.2 + 0.7 * Math.sin(t * Math.PI) - 0.04 * t;
+        },
       };
       return actor;
     },
   };
+}
+
+/** Attach a metre-scaled prop to the animated right hand, compensating for the rig's units. */
+export function equipHand(actor: Actor, model: AssetContainer): void {
+  const hand = actor.root.getChildTransformNodes(false).find(node => /(?:R[_ ]Hand|RightHand)$/i.test(node.name));
+  if (!hand) return;
+  const grip = new TransformNode('weapon grip', actor.root.getScene());
+  for (const node of model.instantiateModelsToScene(name => name, false).rootNodes) node.parent = grip;
+  grip.parent = hand;
+  const scale = new Vector3();
+  const observer = actor.root.getScene().onBeforeRenderObservable.add(() => {
+    hand.computeWorldMatrix(true).decompose(scale);
+    if (scale.x > 0.0001) {
+      grip.scaling.setAll(1 / Math.abs(scale.x));
+      actor.root.getScene().onBeforeRenderObservable.remove(observer);
+    }
+  });
 }

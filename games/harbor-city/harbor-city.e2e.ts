@@ -210,3 +210,39 @@ test('harbor-city: weapons can be picked up, switched and fired', async ({ page 
   expect((await state(page)).mode).toBe('driving');
   expect(await page.evaluate(() => window.__arcade!.errors)).toEqual([]);
 });
+
+test('harbor-city: desktop pickup and Space firing, visible motorcycle rider and death restart', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('/games/harbor-city/?seed=1');
+  await page.waitForFunction(()=>window.__arcade?.ready);
+  await cmd(page,'hide-intro');
+  type Desktop = {
+    weaponPickups:{weapon:string;x:number;z:number;taken:boolean}[];
+    vehicles:{kind:string;x:number;z:number}[];
+    law:{ammo:number;weapon:string;owned:Record<string,boolean>};
+    deathScreen:boolean;
+    rider:{visible:boolean;animation:string};
+  };
+  const desktop = () => page.evaluate(()=>window.__arcade!.game!.getState!() as Desktop);
+  const pickup=(await desktop()).weaponPickups.find(p=>p.weapon==='smg')!;
+  await cmd(page,`tp:${pickup.x},${pickup.z}`);
+  await expect.poll(async()=>(await desktop()).law.owned.smg).toBe(true);
+  await page.keyboard.press('Digit2');
+  await expect.poll(async()=>(await desktop()).law.weapon).toBe('smg');
+  const ammo=(await desktop()).law.ammo;
+  await page.keyboard.down('Space');
+  await expect.poll(async()=>(await desktop()).law.ammo,{timeout:15000}).toBeLessThan(ammo);
+  await page.keyboard.up('Space');
+  const bike=(await desktop()).vehicles.find(v=>v.kind==='bike')!;
+  await cmd(page,`tp:${bike.x+1.4},${bike.z}`);
+  await page.keyboard.press('KeyE');
+  await expect.poll(async()=>(await desktop()).rider.animation).toBe('sit');
+  expect((await desktop()).rider.visible).toBe(true);
+  await page.keyboard.press('KeyE');
+  await cmd(page,'hp:0');
+  await expect.poll(async()=>(await desktop()).deathScreen).toBe(true);
+  await expect(page.getByRole('heading',{name:'Wasted',exact:true})).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect.poll(async()=>(await desktop()).deathScreen).toBe(false);
+  expect(await page.evaluate(()=>window.__arcade!.errors)).toEqual([]);
+});

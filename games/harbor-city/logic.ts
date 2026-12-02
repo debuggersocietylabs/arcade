@@ -49,7 +49,7 @@ export const VEHICLE_SPECS: Record<VehicleKind, VehicleSpec> = {
   wagon: { maxSpeed: 29, accel: 14, turn: 1.8, radius: 1.9, label: 'Wagon' },
   taxi: { maxSpeed: 31, accel: 16, turn: 1.9, radius: 1.8, label: 'Taxi' },
   truck: { maxSpeed: 24, accel: 10, turn: 1.4, radius: 2.4, label: 'Truck' },
-  bike: { maxSpeed: 38, accel: 24, turn: 2.8, radius: 1.0, label: 'Scooter' },
+  bike: { maxSpeed: 38, accel: 24, turn: 2.8, radius: 1.0, label: 'Motorcycle' },
 };
 export const VEHICLE_KINDS = Object.keys(VEHICLE_SPECS) as VehicleKind[];
 export interface Vehicle { id: number; x: number; z: number; heading: number; speed: number; color: string; occupied: boolean; kind: VehicleKind }

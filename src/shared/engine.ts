@@ -1,6 +1,7 @@
 // Babylon is imported by deep path for small bundles. Some features need a side-effect import to
 // register themselves; if you see "X needs to be imported before as it contains a side-effect",
 // add `import '@babylonjs/core/<path to X>'` here so every game gets it.
+import '@babylonjs/core/Culling/ray';
 import '@babylonjs/core/Meshes/instancedMesh';
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import '@babylonjs/core/Materials/standardMaterial';

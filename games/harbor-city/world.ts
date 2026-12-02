@@ -55,7 +55,7 @@ export function stepWorld(s: State, dt: number): void {
   const obstacles = s.vehicles.map((v) => ({ x: v.x, z: v.z, r: VEHICLE_SPECS[v.kind].radius }));
   if (s.mode === 'foot') obstacles.push({ x: s.player.x, z: s.player.z, r: 0.8 });
   stepTraffic(w.traffic, w.rng, dt, obstacles, s.time);
-  stepPeds(w.peds, dt, w.rng, s.vehicles.filter((v) => Math.abs(v.speed) > 3).map((v) => ({ x: v.x, z: v.z, r: 5 })));
+  stepPeds(w.peds.filter(p => w.law.dead[p.id] === undefined), dt, w.rng, s.vehicles.filter((v) => Math.abs(v.speed) > 3).map((v) => ({ x: v.x, z: v.z, r: 5 })));
   shoveByTraffic(s, f);
   stepLaw(s, dt);
   s.cash += stepMissions(w.missions, w.rng, dt, f, s.crashes, s.time);

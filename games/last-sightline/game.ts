@@ -2,7 +2,9 @@ import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Camera } from '@babylonjs/core/Cameras/camera';
 import { Vector3, Matrix } from '@babylonjs/core/Maths/math.vector';
 import { Viewport } from '@babylonjs/core/Maths/math.viewport';
-import { createScene } from '@shared/engine';
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import { createAudio } from '@shared/audio';
+import { createScene, emissiveMaterial } from '@shared/engine';
 import { addCreditsLink, assetUrl } from '@shared/library';
 import { loadModel } from '@shared/models';
 import { getHighScore, submitHighScore } from '@shared/storage';
@@ -10,7 +12,7 @@ import type { GameFactory } from '@shared/types';
 import { advance, begin, buy, fire, missions, pickTarget, readProfile, reward, weapons } from './logic';
 import type { Mode, Run, Target, Weapon } from './logic';
 import { createCity, cameraSpot, streetFocus } from './city';
-import { loadPeople } from '../harbor-city/people';
+import { equipHand, loadPeople } from '../harbor-city/people';
 import { along, escapeRoutes, escapeSpeed, sidewalkRoutes } from './street';
 import './style.css';
 
@@ -25,8 +27,10 @@ const clamp = (n: number) => Math.min(1, Math.max(0, n));
 
 export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
   const root = canvas.parentElement!;
+  const audio = createAudio();
   const credits = addCreditsLink(root);
-  const low = new URLSearchParams(location.search).get('quality') !== 'high';
+  const quality = new URLSearchParams(location.search).get('quality');
+  const low = quality === 'low' || (quality !== 'high' && /swiftshader|llvmpipe|software/i.test(String(engine.getGlInfo().renderer)));
   if (low) engine.setHardwareScalingLevel(Math.max(1.5, engine.getHardwareScalingLevel()));
   const scene = createScene(engine, '#9fd0ff');
   const camera = new FreeCamera('rooftop', cameraSpot.clone(), scene);
@@ -57,7 +61,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
       <div class="ow-missions" aria-label="Missions"></div>
       <span class="ow-wallet" hidden></span>
       <div hidden class="ow-shop" aria-label="Armory"></div>
-      <p class="ow-keys">Mouse or arrows aim. Click or Space fires. Tap a target on touch.</p>
+      <p class="ow-keys">Mouse or arrows aim · Hold mouse to scope · Space fires · Z toggles scope</p>
     </div>
     <div class="ow-actions" hidden><span class="ow-feedback" role="status"></span><button type="button" class="ow-zoom" aria-pressed="false">Zoom (Z)</button><button type="button" class="ow-end">End run</button></div>
   `;
@@ -87,13 +91,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     const person = people.spawn(skin, `pedestrian-${index}`);
     const actor = person.root;
     person.play(kind === 'hostile' ? 'run' : 'walk', kind === 'hostile' ? 0.95 : 0.8);
-    if (kind === 'hostile') {
-      const hand = actor.getDescendants().find(node => /RightHand$/.test(node.name));
-      if (hand) {
-        const gun = pistol.instantiateModelsToScene(name => name);
-        for (const node of gun.rootNodes) { node.parent = hand; }
-      }
-    }
+    if (kind === 'hostile') equipHand(person, pistol);
     const shadow = city.shadow(`pedestrian-shadow-${index}`);
     const marker = document.createElement('button');
     marker.type = 'button';
@@ -102,11 +100,36 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     marker.setAttribute('aria-label', kind === 'hostile' ? 'Hostile target' : 'Civilian target');
     marker.textContent = markerText[kind];
     markers.append(marker);
-    return { actor, person, shadow, marker, kind, x: 0, y: 0, top: 0, bottom: 0, cooldown: 0, respawns: 0, active: false };
+    return { actor, person, shadow, marker, kind, downAt: -1, x: 0, y: 0, top: 0, bottom: 0, cooldown: 0, respawns: 0, active: false };
   });
 
   let run: Run | undefined;
-  let zoomed = false;
+  let zoomed = false, zoomHeld = false;
+  let shotLife = 0, shotCount = 0;
+  const laserMaterial = emissiveMaterial(scene, 'laser red', '#ff594d');
+  const tracerMaterial = emissiveMaterial(scene, 'bullet light', '#fff0b0');
+  const laserDot = MeshBuilder.CreateSphere('aim laser', { diameter: 0.075, segments: 6 }, scene);
+  laserDot.material = laserMaterial;
+  laserDot.isPickable = false;
+  const tracer = MeshBuilder.CreateBox('bullet tracer', { width: 0.025, height: 0.025, depth: 1 }, scene);
+  tracer.material = tracerMaterial;
+  tracer.isPickable = false;
+  tracer.setEnabled(false);
+  const impact = MeshBuilder.CreateSphere('impact', { diameter: 0.22, segments: 5 }, scene);
+  impact.material = tracerMaterial;
+  impact.isPickable = false;
+  impact.setEnabled(false);
+  function aimPoint() {
+    const ray = scene.createPickingRay(aim.x * engine.getRenderWidth() * engine.getHardwareScalingLevel(), aim.y * engine.getRenderHeight() * engine.getHardwareScalingLevel(), Matrix.Identity(), camera);
+    const picked = scene.pickWithRay(ray, mesh => mesh.isPickable && mesh !== laserDot && mesh !== tracer && mesh !== impact);
+    return picked?.pickedPoint ?? ray.origin.add(ray.direction.scale(45));
+  }
+  function applyZoom() {
+    const enabled = zoomed || zoomHeld;
+    camera.fov = enabled ? 0.48 : 1.18;
+    zoomButton.setAttribute('aria-pressed', String(enabled));
+    ui.classList.toggle('ow-scoped', enabled);
+  }
   let statusClock = 0;
   let aim = { x: 0.5, y: 0.5 };
   let idle = 0;
@@ -146,8 +169,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
 
   function zoom() {
     zoomed = !zoomed;
-    camera.fov = zoomed ? 0.48 : 1.18;
-    zoomButton.setAttribute('aria-pressed', String(zoomed));
+    applyZoom();
   }
 
   function start(mode: Mode) {
@@ -156,12 +178,12 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     aim = { x: 0.5, y: 0.5 };
     movementTime = 0;
     for (const actor of actors) {
-      actor.cooldown = 0;
+      actor.cooldown = 0; actor.downAt = -1; actor.person.play(actor.kind === 'hostile' ? 'run' : 'walk', actor.kind === 'hostile' ? 0.95 : 0.8);
       actor.respawns = 0;
     }
-    if (zoomed) zoom();
+    zoomed = false; zoomHeld = false; applyZoom();
     statusClock = 1;
-    feedback.textContent = 'Identify before firing.';
+    feedback.textContent = 'Hold mouse to scope · Space fires · Z toggles scope';
     panel.hidden = true;
     actions.hidden = cross.hidden = false;
     canvas.focus();
@@ -202,8 +224,20 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     if (hit) {
       hit.active = false;
       hit.cooldown = Infinity;
-      hit.person.play('idle');
+      hit.downAt = idle;
     }
+    const destination = hit ? hit.actor.position.add(new Vector3(0, 1, 0)) : aimPoint();
+    const origin = camera.position.add(new Vector3(0.16, -0.18, 0.45));
+    tracer.position.copyFrom(origin.add(destination).scale(0.5));
+    tracer.scaling.z = Vector3.Distance(origin, destination);
+    tracer.lookAt(destination);
+    tracer.setEnabled(true);
+    impact.position.copyFrom(destination);
+    impact.setEnabled(true);
+    shotLife = 0.18;
+    shotCount++;
+    ui.classList.add('ow-fired');
+    audio.unlock(); audio.noise(0.15, 0.4, 2000); audio.blip(95, 0.12, { slideTo: 35, gain: 0.18 });
     feedback.textContent = outcome === 'hostile' ? 'Hostile stopped · +40' : outcome === 'civilian' ? 'Civilian hit · −50' : 'Miss · −5';
     statusClock = 1;
     if (run.phase !== 'active') finish();
@@ -226,8 +260,11 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
   canvas.addEventListener('pointerdown', (e) => {
     if (!e.isPrimary || e.button !== 0) return;
     pointer(e);
-    shot(e.pointerType === 'touch');
+    if (e.pointerType === 'touch') shot(true);
+    else { zoomHeld = true; applyZoom(); canvas.focus(); }
   }, events);
+  window.addEventListener('pointerup', () => { zoomHeld = false; applyZoom(); }, events);
+  window.addEventListener('pointercancel', () => { zoomHeld = false; applyZoom(); }, events);
   window.addEventListener('keydown', (e) => {
     if (run?.phase !== 'active' || (e.target instanceof HTMLElement && e.target.closest('button, a'))) return;
     if (moveKeys.includes(e.code)) { e.preventDefault(); keys.add(e.code); }
@@ -237,12 +274,21 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     }
   }, events);
   window.addEventListener('keyup', (e) => keys.delete(e.code), events);
-  window.addEventListener('blur', () => keys.clear(), events);
+  window.addEventListener('blur', () => { keys.clear(); zoomHeld = false; applyZoom(); }, events);
 
   engine.runRenderLoop(() => {
     const elapsed = document.hidden ? 0 : Math.min(1, engine.getDeltaTime() / 1000);
     const dt = Math.min(0.1, elapsed);
     idle += dt;
+    shotLife = Math.max(0, shotLife - dt);
+    if (shotLife === 0) { tracer.setEnabled(false); impact.setEnabled(false); ui.classList.remove('ow-fired'); }
+    laserDot.setEnabled(run?.phase === 'active');
+    if (run?.phase === 'active') {
+      laserDot.position.copyFrom(aimPoint());
+      const distance = Vector3.Distance(camera.position, laserDot.position);
+      laserDot.setEnabled(distance > 3);
+      laserDot.scaling.setAll(Math.min(1, distance / 15));
+    }
     if (run?.phase === 'active') {
       movementTime += dt;
       const cooldown = run.cooldown;
@@ -251,7 +297,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
       if (run.phase !== 'active') finish();
     }
     const active = run?.phase === 'active';
-    const time = active ? movementTime : idle % 12;
+    const time = run ? movementTime : idle % 12;
     city.moveTraffic(time);
     aim.x = clamp(aim.x + (Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'))) * dt * 0.42);
     aim.y = clamp(aim.y + (Number(keys.has('ArrowDown')) - Number(keys.has('ArrowUp'))) * dt * 0.42);
@@ -264,7 +310,13 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
         a.cooldown -= elapsed;
         if (a.cooldown <= 0) a.respawns++;
       }
-      a.actor.setEnabled(a.cooldown <= 0);
+      a.actor.setEnabled(true);
+      if (a.downAt >= 0) {
+        a.person.fall(idle - a.downAt);
+        a.marker.hidden = true;
+        a.active = false;
+        continue;
+      }
       const path = a.kind === 'hostile' ? escapeRoutes[i]! : sidewalkRoutes[(i - 2) % sidewalkRoutes.length]!;
       const distance = a.kind === 'hostile' ? time * escapeSpeed : ((i - 2) * 6.7 + time * (0.85 + (i % 4) * 0.1));
       const position = along(path, distance);
@@ -304,12 +356,13 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
       engine.stopRenderLoop();
       ui.remove();
       credits.remove();
+      audio.dispose();
       scene.dispose();
       hud.dispose();
     },
     getState() {
-      return { phase: run?.phase ?? 'menu', run: run && { ...run }, credits: profile.credits, equipped: profile.equipped,
-        actors: actors.filter(a => a.active).map(({ kind, x, y, actor, person }) => ({ kind, x, y, world: { x: actor.position.x, z: actor.position.z }, animation: person.current })) };
+      return { zoomed: zoomed || zoomHeld, shotCount, shotVisible: shotLife > 0, fallen: actors.filter(a => a.downAt >= 0).map(a => ({kind:a.kind, x:a.actor.position.x,z:a.actor.position.z, tilt:a.actor.rotation.x})), phase: run?.phase ?? 'menu', run: run && { ...run }, credits: profile.credits, equipped: profile.equipped,
+        actors: actors.filter(a => a.active).map(({ kind, x, y, actor, person }) => ({ kind, x, y, world: { x: actor.position.x, z: actor.position.z }, animation: person.current, pose: person.root.getChildTransformNodes(false).find(n => n.name === 'Bip01_R_Calf')?.rotationQuaternion?.asArray() })) };
     },
   };
 };

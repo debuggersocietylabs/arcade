@@ -11,8 +11,9 @@ const fresh = () => {
 };
 
 describe('officers on foot', () => {
-  it('only appear from 2 stars and scale with the wanted level', () => {
-    expect(officerTarget(1)).toBe(0);
+  it('appear from the first star and scale with the wanted level', () => {
+    expect(officerTarget(0)).toBe(0);
+    expect(officerTarget(1)).toBeGreaterThan(0);
     expect(officerTarget(2)).toBeGreaterThan(0);
     expect(officerTarget(5)).toBeGreaterThan(officerTarget(2));
   });

@@ -1,4 +1,4 @@
-// Police officers on foot (pure): spawn near a wanted player at 2+ stars, run at them, stop at range and shoot.
+// Police officers on foot (pure): spawn near a wanted player at 1+ stars, run at them, stop at range and shoot.
 import type { Rng } from '@shared/rng';
 import { resolveBuildings, type Building } from './logic';
 
@@ -10,7 +10,7 @@ export const OFFICER_DAMAGE = 7;
 export const OFFICER_RADIUS = 0.5;
 export const OFFICER_LINGER = 10; // seconds a fallen officer stays
 
-export const officerTarget = (stars: number) => [0, 0, 2, 3, 4, 6][Math.min(5, stars)]!;
+export const officerTarget = (stars: number) => [0, 1, 2, 3, 4, 6][Math.min(5, stars)]!;
 
 export interface OfficerCtx {
   buildings: Building[];
@@ -29,7 +29,7 @@ const blocked = (b: Building[], x: number, z: number) => resolveBuildings(b, { x
 
 export function spawnOfficer(list: Officer[], nextId: number, c: OfficerCtx): boolean {
   for (let i = 0; i < 16; i++) {
-    const a = c.rng.next() * Math.PI * 2, d = 38 + c.rng.next() * 30;
+    const a = c.rng.next() * Math.PI * 2, d = 22 + c.rng.next() * 15;
     const x = c.tx + Math.sin(a) * d, z = c.tz + Math.cos(a) * d;
     if (Math.abs(x) > c.limit.x || z < c.limit.zMin || z > c.limit.zMax || blocked(c.buildings, x, z)) continue;
     if (list.some((o) => o.hp > 0 && Math.hypot(o.x - x, o.z - z) < 6)) continue;
@@ -45,7 +45,7 @@ export function stepOfficers(list: Officer[], dt: number, c: OfficerCtx): void {
     const o = list[i]!;
     if (o.hp <= 0) { if (c.time - o.downAt > OFFICER_LINGER) list.splice(i, 1); continue; }
     const dx = c.tx - o.x, dz = c.tz - o.z, d = Math.hypot(dx, dz);
-    if (c.stars < 2 && d > 40) { list.splice(i, 1); continue; }
+    if (c.stars < 1 && d > 40) { list.splice(i, 1); continue; }
     o.heading = Math.atan2(dx, dz);
     const sees = d < OFFICER_RANGE + 6 && c.clear(o.x, o.z, c.tx, c.tz);
     o.moving = !(sees && d < OFFICER_RANGE) && d > 1.6;

@@ -344,7 +344,7 @@ export function stepLaw(s: State, dt: number): void {
   // Police spawn up to the wanted level; they are cleaned up when the heat is gone.
   const want = copTarget(st);
   const alive = l.cops.filter((c) => c.hp > 0).length;
-  if (alive < want && rng.next() < dt * 1.2) spawnCop(s, rng, st >= 4 ? 80 : 110);
+  if (alive < want && rng.next() < dt * 1.2) spawnCop(s, rng, st >= 4 ? 55 : 65);
   // Wrecks are towed away; with no heat left the remaining cruisers give up once they are out of sight.
   l.cops = l.cops.filter((c) => (c.hp > 0 || c.wreck > 0) && (st > 0 || c.hp <= 0 || Math.hypot(c.x - f.x, c.z - f.z) < 60));
 
@@ -395,7 +395,7 @@ export function stepLaw(s: State, dt: number): void {
   // Heat cools down when no cop has had eyes on you for a while.
   l.hiddenT = nearest > 70 ? l.hiddenT + dt : 0;
   if (l.heat > 0 && l.hiddenT > 4) addHeat(l, -0.4 * dt);
-  else if (l.heat > 0 && l.cops.length === 0) addHeat(l, -0.15 * dt);
+  else if (l.heat > 0 && l.cops.length === 0 && l.officers.length === 0) addHeat(l, -0.15 * dt);
 
   // Arrest: a cruiser right beside you while you are on foot or stopped.
   const still = !drv || Math.abs(drv.speed) < 3;
