@@ -73,8 +73,11 @@ test('free roam: patrols, shops, persistent ownership, mixed driving, combat and
   await command(page,'heat:3');
   await expect.poll(async()=>(await state(page)).patrol.cars.length).toBe(0);
   await expect.poll(async()=>(await state(page)).law.stars).toBeGreaterThan(0);
+  const beforeDeathFrame=await page.evaluate(()=>window.__arcade!.frames);
   await command(page,'hp:0');
-  await expect.poll(async()=>(await state(page)).deathScreen).toBe(true);
+  // Simulation changes are applied on the next rendered frame, which can be slow under software WebGL.
+  await page.waitForFunction(frame=>window.__arcade!.frames>frame,beforeDeathFrame);
+  await expect.poll(async()=>(await state(page)).deathScreen,{timeout:15000}).toBe(true);
   await page.keyboard.press('Enter');
   await expect.poll(async()=>(await state(page)).deathScreen).toBe(false);
   await page.reload();
