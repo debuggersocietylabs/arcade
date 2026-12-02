@@ -1,0 +1,11 @@
+{
+  "slug": "signal-overwatch",
+  "title": "Signal Overwatch",
+  "description": "A rooftop sniper game with timed missions and endless free play. Identify marked hostiles, protect civilians, and spend earned credits on equipment.",
+  "type": "3d",
+  "status": "playable",
+  "controls": "Mouse or arrow keys aim · click or Space fires · Z toggles zoom · tap a target on touch",
+  "emoji": "◎",
+  "color": "#efb66d",
+  "added": "2026-12-02"
+}

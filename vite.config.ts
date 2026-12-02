@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { existsSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { assetServer } from './scripts/asset-server';
+import { arcadePages } from './scripts/arcade-pages';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 
@@ -24,7 +25,7 @@ function discoverGameEntries(): Record<string, string> {
 export default defineConfig({
   // Relative base: works on https://<org>.github.io/<repo>/ and on a custom domain.
   base: './',
-  plugins: [assetServer(root)],
+  plugins: [assetServer(root), arcadePages(root)],
   resolve: { alias: { '@shared': resolve(root, 'src/shared') } },
   build: {
     target: 'es2022',

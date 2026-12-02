@@ -23,7 +23,9 @@ const walk = (dir: string): string[] =>
     : [];
 
 const repoFiles = ['games', 'src', 'public', 'templates'].flatMap(walk);
-const assets = repoFiles.filter((f) => ALLOWED.includes(extname(f).toLowerCase()));
+const imagesAndModels = repoFiles.filter((f) => ALLOWED.includes(extname(f).toLowerCase()));
+const screenshots = imagesAndModels.filter((f) => /^public\/screenshots\/[a-z0-9-]+\.webp$/.test(f));
+const assets = imagesAndModels.filter((f) => !screenshots.includes(f));
 
 describe('asset policy', () => {
   it('has no disallowed binary file types', () => {
@@ -32,6 +34,17 @@ describe('asset policy', () => {
 
   it('keeps every asset inside games/<slug>/assets/', () => {
     expect(assets.filter((f) => !/^games\/[^/]+\/assets\//.test(f))).toEqual([]);
+  });
+
+  it('keeps first-party site screenshots small and tied to a real game', () => {
+    for (const screenshot of screenshots) {
+      const slug = screenshot.slice('public/screenshots/'.length, -'.webp'.length);
+      expect(existsSync(`games/${slug}/game.json`), screenshot).toBe(true);
+      expect(statSync(screenshot).size, screenshot).toBeLessThanOrEqual(250 * 1024);
+    }
+    if (screenshots.length > 0) {
+      expect(readFileSync('public/screenshots/README.md', 'utf8')).toContain('/arcade-assets/CREDITS.md');
+    }
   });
 
   const games = [...new Set(assets.map((f) => f.split('/')[1]!))];

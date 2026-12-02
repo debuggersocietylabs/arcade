@@ -1,0 +1,51 @@
+.overwatch { position: absolute; inset: 0; pointer-events: none; color: #f5efe3; }
+.ow-card {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: min(620px, calc(100% - 28px)); max-height: calc(100dvh - 86px);
+  overflow: auto; padding: clamp(16px, 3.5vw, 33px); pointer-events: auto;
+  background: #101922f5; border: 1px solid #81919a70; border-radius: 16px;
+  box-shadow: 0 16px 60px #04060abd;
+}
+.ow-card h1 { margin: .1em 0 .35em; font-size: clamp(2rem, 6vw, 3.4rem); line-height: 1; letter-spacing: -.049em; }
+.ow-card h2 { display: flex; justify-content: space-between; align-items: baseline; font-size: 1rem; margin: 18px 0 8px; }
+.ow-card p { margin: 0 0 .7rem; }
+.ow-kicker { color: #efb66d; font-size: .69rem; letter-spacing: .18em; font-weight: 800; }
+.ow-keys, .ow-result, .ow-wallet { color: #c4d2db; font-size: .81rem; }
+.ow-missions, .ow-shop { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ow-shop { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ow-shop + .ow-keys { margin: 14px 0 0; }
+.overwatch button {
+  pointer-events: auto; min-height: 43px; border: 1px solid #788e9c; color: inherit;
+  background: #243543; border-radius: 7px; padding: 8px 9px; text-align: left; font: inherit; font-weight: 650; cursor: pointer;
+}
+.overwatch button:not(:disabled):hover { background: #394f60; }
+.overwatch button:focus-visible { outline: 2px solid #efb66d; outline-offset: 2px; }
+.overwatch button:disabled { opacity: .62; cursor: default; }
+.overwatch button small { display: block; margin-top: 4px; color: #d4dce0; font-weight: 400; line-height: 1.25; }
+.ow-markers { position: absolute; inset: 0; overflow: hidden; }
+.ow-marker { position: absolute; transform: translate(-50%, -110%); font-size: clamp(13px, 3vw, 21px); line-height: 1; text-shadow: 0 0 4px #000, 0 1px 3px #000; }
+.ow-hostile { color: #ffac83; }
+.ow-civilian { color: #a5f0ff; }
+.ow-reticle { position: absolute; width: 22px; height: 22px; border: 1px solid #ffe6bb; border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 2px 1px #000a; }
+.ow-reticle::after { content: ''; position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #ffe6bb; inset: 0; margin: auto; }
+.ow-actions { position: absolute; left: 12px; bottom: 12px; display: flex; align-items: center; gap: 7px; }
+.ow-actions[hidden] { display: none; }
+.ow-feedback { padding: 5px 8px; background: #111b22df; border-radius: 5px; font-size: .82rem; }
+body:has(.overwatch) .hud-stats { gap: 4px; }
+body:has(.overwatch) .hud-stats span { padding: 4px 8px; font-size: 16px; background: #101922e6; }
+@media (max-width: 560px) {
+  body:has(.overwatch) .hud-stats { inset: 44px 8px auto; justify-content: center; }
+  .ow-shop { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ow-actions { bottom: 26px; }
+}
+
+.overwatch .ow-marker {
+  pointer-events: none; min-height: 0; min-width: 0; padding: 0; text-align: center;
+  border: 0; background: transparent; border-radius: 50%;
+}
+.overwatch .ow-marker.ow-hostile { color: #ffac83; }
+.overwatch .ow-marker.ow-civilian { color: #a5f0ff; }
+@media (pointer: coarse) {
+  .overwatch .ow-marker { pointer-events: auto; width: 42px; height: 42px; transform: translate(-50%, -74%); touch-action: manipulation; }
+  .overwatch .ow-marker:not(:disabled):hover { background: #131c2440; }
+}
