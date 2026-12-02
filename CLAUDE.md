@@ -70,5 +70,7 @@ If Playwright's browser is missing: `npx playwright install --with-deps chromium
 `harbor-city-daily` (assess + improve the flagship open-world game) · `daily-new-game` (invent, build and publish a new game in one session) · `ideate-game` (invent a trend-aware idea + spec) · `new-game` · `continue-game` · `fix-bugs` · `session-wrapup` · `game-dev-guide` (Babylon/2D/3D patterns and gotchas).
 
 ## Flagship and idea pipeline
-- `games/harbor-city` is the flagship: a realistic GTA-style open-world game, developed three times a day to grow in complexity, features and map size. Its work queue is **`games/harbor-city/BACKLOG.md`**.
-- One new game is published each day (always 3D, using library assets): `daily-new-game` runs `ideate-game` (spec in `progress/ideas/`) and then `new-game` in the same session.
+- Harbor City and Last Sightline are the two scheduled games. Each has one daily fixing/optimization session and one daily additions session; no recurring new-game session is requested.
+- Their authoritative queues are `games/harbor-city/BACKLOG.md` and `games/last-sightline/BACKLOG.md`. Read the relevant queue first, prioritize feasible user-requested work matching the session type, record blockers and leave incomplete items unchecked. Tick only after testing and live deployment.
+- Fixing sessions add no features. Adding sessions follow their game backlog's realism/content requirements. Last Sightline's single rooftop scene quality takes priority over extra levels, weapons and progression.
+- User ideas added to these files are eligible for future scheduled work; priority and dependencies determine when they are selected.

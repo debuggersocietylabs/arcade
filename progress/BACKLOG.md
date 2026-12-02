@@ -66,3 +66,10 @@ Tags: `[idea]` new game idea · `[game:<slug>]` work on an existing game · `[bu
 - [x] [game:harbor-city] [game:last-sightline] Add licensed authored action clips, persistent skeletal collapse, matched locomotion, muzzle bloom and impact debris.
 - [x] [game:last-sightline] Cursor-directed scope entry, mouse panning, fixed crosshairs and current-camera shot detection.
 - [ ] [game:harbor-city] [game:last-sightline] Blend animation transitions and refine finger grips/two-handed weapons; dedicated motorcycle handlebar and lean pose.
+
+## Flagship scheduled queues — 2026-12-02
+
+Only Harbor City and Last Sightline have game-development schedules; do not use legacy new-game ideas as authorization for recurring new games.
+
+- [ ] [game:harbor-city] Work from [the game backlog](../games/harbor-city/BACKLOG.md): animated loading, third-person aiming, run verification, vehicle smoke/explosions and gameplay/animation regressions.
+- [ ] [game:last-sightline] Work from [the game backlog](../games/last-sightline/BACKLOG.md): scoped input lag, animated loading, animation/firing quality and extended gameplay tests, then gated rooftop additions.

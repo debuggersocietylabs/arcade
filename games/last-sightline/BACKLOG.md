@@ -1,0 +1,43 @@
+# Last Sightline backlog
+
+This is the authoritative work queue for both Last Sightline scheduled runs. Read this file and `NOTES.md` before choosing work, then play the current deployed game. Prioritize the quality of the single Harbor City rooftop pursuit: moving adult civilians, one or two armed suspects, and a deadline before escape. Do not expand levels, weapons or progression until the scene is visually acceptable.
+
+## Queue rules
+
+- Fixing/optimization sessions add no features. Adding sessions select a substantial gameplay addition and visible realism improvement; track world/content growth at least every other adding session after the prototype quality gate is met.
+- Choose the highest-priority feasible unchecked item matching the session type. User requests take priority. Split large work into verifiable milestones and record dependencies/blockers; preserve unfinished items.
+- Mark complete only after actual gameplay works, focused unit and browser tests pass, the full required suite passes, and the change is merged and verified on the live site. Never weaken tests to obtain a pass. Preserve saves and credits.
+- New ideas requested by the user are added here for future scheduled runs. Selection depends on priority, session type and dependencies; inclusion does not promise a particular run or completion date.
+- Desktop/laptop browser controls and performance take priority; preserve working touch support where practical. Native/Unity ports are hypothetical, outside this queue.
+
+## Priority user requests — 2026-12-02
+
+- [ ] **[fix] Scoped mouse response.** Investigate the reported scope lag: compare mouse movement, camera direction and rendering, including zoom-dependent sensitivity, input batching, inertia and firing recoil. Keep cursor-directed scope entry and centred scope crosshairs, make scoped panning immediate and predictable, and test real pointer movement and firing against the current camera projection. Record the measured cause rather than assuming one.
+- [ ] **[fix] Animated loading feedback.** Show visible movement throughout asset loading and scene preparation. Use a percentage only for genuinely measurable progress; otherwise use an animated indeterminate indicator. Test delayed assets, successful completion and failure cleanup.
+- [ ] **[fix] Animation and shot quality.** Improve running/locomotion, authored falling, weapon grips and transitions using compatible imported animation files. Verify suspects visibly run and fallen civilians/suspects remain at their impact location. Refine brief muzzle flash, recoil and impact effects; avoid the previous long bullet line. Use the scope's own crosshairs, with no cursor dot; retain no laser unless a convincing beam is feasible.
+- [ ] **[fix] Longer mixed-input gameplay tests.** Exercise scope hold/toggle/release, repeated pointer changes, moving civilian/suspect discrimination, cover, hits/misses, suspect escape, falls and restart across deterministic seeds. Assert correct shots, stable bodies, finite state and no runtime errors; inspect screenshots/traces for visual regressions.
+
+## Scene realism and next additions
+
+- [ ] **[fix] Crowd separation** at busy path crossings without sliding, overlap or implausible motion.
+- [ ] **[fix] Dedicated aiming/two-handed weapon grips**, correct finger placement, weapon orientation and animation blending.
+- [ ] **[add] Authored hostage scenario**, gated on suitable paired adult animations and coherent civilian/suspect behavior. No placeholder standing-and-sliding actors.
+- [ ] **[fix] Profile desktop and software-rendered low-quality performance**, load time, memory and draw calls; use instancing and LOD without loading the whole library.
+- [ ] **[fix, lower priority] Physical-phone performance/touch validation** after desktop quality work; no mobile redesign is currently requested.
+
+## Later roadmap — gated on rooftop quality
+
+- [ ] **[add] Distinct missions and environments**, with clear adult hostile/civilian identification.
+- [ ] **[add] Free Play**, rewarding accurate shots and penalizing civilian harm.
+- [ ] **[add] Points/credits, purchasable weapons and upgrades**, preserving compatible existing progress. Keep the current armory hidden until the rooftop prototype is acceptable.
+
+## Shared assets available
+
+The proactive library expansion is committed in `debuggersocietylabs/arcade-assets` at `1f5a66b01a4f631f9428620b35256a8160901817`: 541 added entries, 738 total, including adult skins, realistic props/nature, LODs, materials, skies and 21 animation-pack files. Read `ASSET_GUIDE.md`, catalog and credits. Verify live asset URLs before depending on them; choose only needed assets, match the adult rig and retarget raw KayKit motions before use. Paired hostage clips remain a gap. Asset availability does not mean the game already uses every pack.
+
+## Previously shipped — retain regression coverage
+
+- [x] Suspect weapons attached to the rig and running leg motion checked in browser tests.
+- [x] Persistent authored skeletal collapse; bodies stop route movement.
+- [x] Replace line tracers/laser dot with brief muzzle bloom and impact debris.
+- [x] Cursor-directed scope entry, centred crosshairs, mouse panning and current-camera hit detection. The remaining reported lag is tracked above.

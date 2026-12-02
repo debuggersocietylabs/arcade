@@ -96,3 +96,7 @@ The work queue is **[BACKLOG.md](BACKLOG.md)** (realism overhaul first, then map
 New crimes reset the search timer, peaceful time no longer counts as hidden pursuit time, and cooling starts only after 18 unseen seconds. Added exact-threshold regressions and a browser test that verifies dispatch after a single heat increase. Authored CC0 Quaternius death, jogging, sprint, pistol and driving clips now use the existing adult Rocketbox rigs. Walk/run movement is 2/5.5 m/s, with animation rates matched to travel speed. Muzzle bloom and impact debris replace long luminous tracers.
 
 Remaining: dedicated motorcycle lean/handlebar and finger-grip poses, two-handed weapon clips, animation blending, and better police navigation around the harbor. Driving uses an authored car-driving pose as an interim bike pose.
+
+## 2026-12-02 · Deferred user requests
+
+See [BACKLOG.md](BACKLOG.md) for the authoritative scheduled-session queue. The user requested that the remaining loading, aiming, animation and gameplay changes be queued rather than implemented in this session. Existing behavior is unchanged; only previously verified work is checked off.

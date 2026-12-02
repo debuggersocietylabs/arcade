@@ -7,11 +7,26 @@ This file is the work queue for every Harbor City session. Read it first, tick w
 
 ## How to use it
 - Work from **Priority now** until it is empty, then pick from the feature list, lowest-coverage areas first.
-- Every session ships: **(1)** at least one feature from this list, **(2)** a visible step towards realism, and
-  **(3)** progress on the map or world content at least every other session (see *Map expansion*).
-- Tick `[x]` only when it works in the game and is tested. Partly done stays `[ ]`; note what is missing.
+- Fixing/optimization sessions add no features: reproduce and fix defects, rough edges and performance problems.
+- Adding sessions ship at least one substantial gameplay feature and a visible step towards realism, with map/world growth at least every other adding session (see *Map expansion*).
+- Tick `[x]` only when it works in the game, is tested and is deployed on the live site. Partly done stays `[ ]`; note what is missing.
 - Big items: split into sub-items here before starting.
 - You may reorder and add items. Do not delete unticked items.
+
+## User-requested queue — 2026-12-02
+
+These requests are queued for scheduled sessions, not implemented by this backlog update. Prioritize desktop/laptop mouse, trackpad and keyboard. Play first; choose the highest-priority feasible unchecked item matching the session type. Preserve requests until verified; split large items into milestones and record dependencies/blockers. New user ideas belong here and are eligible for future runs, without promising a particular run or completion date.
+
+- [ ] **[fix] Animated loading feedback.** Replace static loading text with visible motion through model loading and scene preparation. Show a percentage only when backed by measurable progress; use an indeterminate indicator otherwise. Test slow asset responses and completion/error cleanup.
+- [ ] **[add] Third-person aiming.** Hold the primary mouse/trackpad button to aim with basic third-person crosshairs; Space fires toward the crosshairs. Keep camera response immediate, respect cover, align weapon/pose, and preserve Space as the driving handbrake. Add rule tests and real mouse/keyboard browser coverage.
+- [ ] **[fix] Verify walking and running.** Shift-to-run already exists: verify actual speed difference, movement/animation synchronization, clear control instructions and release/blur behavior using real keyboard gameplay. Fix any failures; do not mark complete merely because a run flag exists.
+- [ ] **[add] Vehicle damage, smoke and explosions.** Repeated shots damage civilian, owned and police vehicles; smoke appears before destruction, followed by a visible explosion and an immobile wreck. Prevent repeated explosions and entering destroyed vehicles. Unit-test damage thresholds/state transitions and browser-test shooting a vehicle through smoke to destruction; preserve old saves and low-quality performance.
+- [ ] **[fix] Animation and firing quality.** Visually review running, falling, muzzle/impact effects and weapon handling; improve blends, grips and motorcycle riding using compatible authored clips. Do not restore long bullet lines or artificial laser dots. Test moving/fallen actors and actual firing behavior.
+- [ ] **[fix] Open-ended gameplay regressions.** Extend deterministic mixed-input sessions across walking/running, aiming/shooting, collisions, stores, patrols, sustained wanted pursuits, vehicle destruction, death/restart and save/reload. Assert finite state, collision clearance, stable fallen bodies, ownership and absence of runtime errors. Retain the immediate-wanted-clear regression.
+
+### Shared assets already delivered
+
+The asset expansion is committed in `debuggersocietylabs/arcade-assets` at `1f5a66b01a4f631f9428620b35256a8160901817`: 541 additional catalog entries (738 total), including adult skins, scenery/props and LODs, materials, skies and animation packs. Consult that repository's `ASSET_GUIDE.md`, catalog and credits; verify live URLs before using a newly published file. Integrating assets into gameplay remains separate work: load only what the scene needs, use matching adult rigs, retarget raw KayKit motions, and retain source credits. Dedicated motorcycle and paired hostage clips remain asset gaps.
 
 ## Priority now: realism overhaul
 - [x] Replace the robot player and pedestrians with realistic humans (`characters/*.glb` + `animations/*.glb` from the asset library) (2026-11-30: police officer + Rocketbox animations idle/walk/run)

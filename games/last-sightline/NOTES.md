@@ -24,3 +24,7 @@ Reuse Harbor City's tower pack, people library and retargeted walk/run animation
 ## 2026-12-02 · Scope and action animation pass
 
 Z or holding the primary mouse button scopes onto the direction under the cursor, then mouse deltas pan the view with centred crosshairs. The laser has been removed. Brief lens recoil, muzzle bloom, impact debris and audio provide firing feedback without a continuous bullet line. Running uses an imported jogging clip matched to escape speed; death is sampled to its final pose and bodies stay at their impact locations. Browser regressions cover scope direction preservation, mouse panning, scope position, firing effects, bone motion and final pelvis height.
+
+## 2026-12-02 · Deferred user requests
+
+See [BACKLOG.md](BACKLOG.md) for the authoritative scheduled-session queue. The user requested that the remaining loading, aiming, animation and gameplay changes be queued rather than implemented in this session. Existing behavior is unchanged; only previously verified work is checked off.
