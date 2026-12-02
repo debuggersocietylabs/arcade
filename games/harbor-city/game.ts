@@ -29,6 +29,7 @@ import {
 import { clockText, lightingAt } from './daynight';
 import { JOB_INFO } from './missions';
 import { SIDEWALK_R } from './traffic';
+import { hijack } from './hijack';
 import { buildCityMesh, createFacade, modelBounds, thinInstanceModel } from './art';
 import { createUi } from './ui';
 import { createSkyDome } from './skydome';
@@ -788,7 +789,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   };
   const doInteract = () => {
     dismissIntro();
-    interact(state);
+    if (!interact(state)) hijack(state);
   };
   const buy = (k: UpgradeKind) => {
     const drv = controlledVehicle(state);
@@ -980,7 +981,11 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     if (bolt) { boltLife -= dt; if (boltLife <= 0) { bolt.dispose(); bolt = null; } }
 
     // Vehicles (parked / driven).
-    for (const v of state.vehicles) placeCar(carViews.get(v.id)!, v.x, v.z, v.heading, v.speed, dt);
+    for (const v of state.vehicles) {
+      let view = carViews.get(v.id);
+      if (!view) { view = makeCar(`car${v.id}`, v.kind); carViews.set(v.id, view); } // hijacked traffic car
+      placeCar(view, v.x, v.z, v.heading, v.speed, dt);
+    }
     w.traffic.forEach((t, i) => placeCar(trafficViews[i]!, t.x, t.z, t.heading, t.speed, dt));
     const driving = controlledVehicle(state);
     const f = focus(state);
@@ -1210,7 +1215,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
         mode: state.mode, cash: state.cash, crashes: state.crashes, x: focus(state).x, z: focus(state).z,
         heading: focus(state).heading, speed: dv?.speed ?? 0, canEnter: nearestEnterable(state) !== undefined,
         vehicle: dv?.kind ?? null, hour: state.world.hour, quality: lowQuality ? 'low' : 'high',
-        traffic: state.world.traffic.length, peds: state.world.peds.length,
+        traffic: state.world.traffic.length, hijacks: state.world.hijacks ?? 0, peds: state.world.peds.length,
         vehicles: state.vehicles.map((v) => ({ id: v.id, kind: v.kind, x: v.x, z: v.z })),
         mission: a ? { kind: a.kind, label: JOB_INFO[a.kind].label, timeLeft: a.timeLeft, index: a.index, stops: a.waypoints.length, target: a.waypoints[a.index] } : null,
         deliveries: state.world.missions.deliveries, failures: state.world.missions.failures,
@@ -1237,6 +1242,12 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       else if (name.startsWith('cash:')) state.cash = Number(name.slice(5));
       else if (name === 'buy:engine' || name === 'buy:tires') buy(name.slice(4) as UpgradeKind);
       else if (name === 'strike') strike();
+      else if (name === 'jack') { // test hook: stand beside traffic car 0 (stopped) and hijack it
+        const c0 = state.world.traffic[0]!;
+        c0.speed = 0; state.mode = 'foot'; state.vehicleId = null;
+        state.player.x = c0.x + 1.5; state.player.z = c0.z;
+        doInteract();
+      }
       else if (name.startsWith('heat:')) addHeat(state.world.law, Number(name.slice(5)));
       else if (name === 'officer') { const l = state.world.law; l.officers.push({ id: l.nextCopId++, x: state.player.x + 9, z: state.player.z + 9, heading: 0, hp: 60, cooldown: 1, moving: true, female: false, downAt: 0 }); }
       else if (name === 'copnear') { const l = state.world.law; l.cops.push({ id: l.nextCopId++, x: state.player.x + 14, z: state.player.z + 10, heading: -Math.PI / 2, speed: 0, hp: 100, wreck: 0, cooldown: 0 }); }

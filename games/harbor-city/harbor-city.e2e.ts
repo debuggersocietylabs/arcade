@@ -204,5 +204,9 @@ test('harbor-city: weapons can be picked up, switched and fired', async ({ page 
   await cmd(page, 'heat:5');
   await cmd(page, 'officer');
   await expect.poll(async () => ((await page.evaluate(() => window.__arcade!.game!.getState!())) as unknown as O).law.officers.length, { timeout: 10_000 }).toBeGreaterThan(0);
+  // Hijack an AI driver's car (same page).
+  await cmd(page, 'jack');
+  await expect.poll(async () => ((await page.evaluate(() => window.__arcade!.game!.getState!())) as unknown as { mode: string; hijacks: number }).hijacks, { timeout: 10_000 }).toBe(1);
+  expect((await state(page)).mode).toBe('driving');
   expect(await page.evaluate(() => window.__arcade!.errors)).toEqual([]);
 });

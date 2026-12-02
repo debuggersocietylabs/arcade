@@ -55,7 +55,7 @@ This file is the work queue for every Harbor City session. Read it first, tick w
 
 ### Vehicles
 - [x] Driving vehicles
-- [ ] Hijacking vehicles (take occupied traffic cars; the driver reacts)
+- [x] Hijacking vehicles (2026-12-02: E on foot next to a slow AI car takes it, +1.1 heat, traffic slot respawns; still: visible driver ejected/fleeing, victims fighting back, faster boarding animation)
 - [x] Vehicle variety: cars
 - [ ] Vehicle variety: motorcycles (only a scooter so far)
 - [ ] Vehicle variety: boats

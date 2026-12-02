@@ -24,6 +24,8 @@ export interface WorldExtras {
   shop: Shop;
   garage: Garage;
   law: Law;
+  /** Cars taken from AI drivers this session. */
+  hijacks?: number;
 }
 
 export function createExtras(seed: number, _s: State): WorldExtras {

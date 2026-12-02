@@ -6,7 +6,10 @@
 A realistic, GTA-style open-world game that keeps growing in complexity and map size. Original names and no real
 brands; no child characters. Realistic assets come from the shared library (CLAUDE.md "Assets"). See BACKLOG.md.
 
-## Current state (v9, 2026-12-01 22:10): downtown skyline from library towers
+## Current state (v10, 2026-12-02): carjacking
+- **Hijacking** (`hijack.ts`, pure): on foot, **E** (or tap/ENTER) beside a parked car enters it as before; otherwise beside a moving AI car (<=3.4 m, <=13 m/s) steals it: a new player `Vehicle` of the same kind keeps its speed/heading, +1.1 heat, toast, and the traffic slot respawns elsewhere (`world.hijacks`). Views are created lazily in `game.ts` for vehicles added at runtime. Hooks: `command('jack')`, `getState().hijacks`. No visible driver yet.
+
+## Previous state (v9, 2026-12-01 22:10): downtown skyline from library towers
 - **Downtown** (`downtown.ts`, pure): the centre 4x4 blocks hold 16 landmark towers (`State.towers`, plan table `PLAN`), tallest (102 m glass office) in the middle, scaled to fit 36 m. They replace the generic lots/parks of those blocks *after* the RNG loop (street layout per seed unchanged); each adds a `prop` collider. Hook: `getState().towers`.
 - **Rendering**: high quality loads library `buildings/downtown-towers.glb` (9 towers carved from the CC-BY downtown set by `arcade-assets/tools/towers.mjs`, 3.7 MB; origin = footprint centre on ground), clones the named `tower-*` roots, PBR windows get a night emissive. Low quality (software GL) draws the same footprints as procedural facade slabs so the skyline and collisions match.
 
