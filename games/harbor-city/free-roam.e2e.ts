@@ -78,6 +78,7 @@ test('free roam: patrols, shops, persistent ownership, mixed driving, combat and
   // Simulation changes are applied on the next rendered frame, which can be slow under software WebGL.
   await page.waitForFunction(frame=>window.__arcade!.frames>frame,beforeDeathFrame);
   await expect.poll(async()=>(await state(page)).deathScreen,{timeout:15000}).toBe(true);
+  await expect(page.locator('.hud-stats span').filter({hasText:'HP'})).toHaveText('HP0');
   await page.keyboard.press('Enter');
   await expect.poll(async()=>(await state(page)).deathScreen).toBe(false);
   await page.reload();

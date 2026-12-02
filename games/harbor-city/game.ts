@@ -1207,7 +1207,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       Cash: `$${state.cash}`, Best: `$${best}`, Time: clockText(w.hour),
       ...(rain > 0.15 ? { Sky: rain > 0.6 ? '🌧 Rain' : '🌦 Showers' } : {}),
       ...(wst > 0 ? { Wanted: '★'.repeat(wst) + '☆'.repeat(5 - wst) } : {}),
-      HP: `${Math.max(0, Math.ceil(w.law.health))}`,
+      HP: deathScreen ? '0' : `${Math.max(0, Math.ceil(w.law.health))}`,
       ...(w.law.armor > 0 ? { Armour: `${Math.ceil(w.law.armor)}` } : {}),
       ...(driving ? {} : { [WEAPONS[w.law.weapon].name]: WEAPONS[w.law.weapon].melee ? 'melee' : w.law.reload > 0 ? 'reload…' : `${w.law.ammo}/${w.law.reserve}` }),
       ...(driving ? { Speed: `${Math.round(Math.abs(driving.speed) * 3.6)} km/h` } : {}),
