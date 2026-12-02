@@ -1,4 +1,4 @@
-# Signal Overwatch
+# Last Sightline
 
 A fictional rooftop arcade game. Identify adult hostiles by their marker amid civilian activity, take clean shots, and earn credits for gear. Ship multiple timed objective rounds and a free-play loop.
 

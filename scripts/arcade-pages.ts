@@ -6,15 +6,15 @@ import type { GameManifest } from '../src/shared/types';
 const origin = new URL(process.env.ARCADE_SITE_URL ?? 'https://debuggersocietylabs.github.io/arcade/');
 if (!origin.pathname.endsWith('/')) origin.pathname += '/';
 
-const featured = ['harbor-city', 'signal-overwatch'];
+const featured = ['harbor-city', 'last-sightline'];
 const howTo: Record<string, [string, string]> = {
   'harbor-city': [
     'Walk to a nearby vehicle and press E to get in. Find jobs marked around the city, then follow the destination marker to get paid. Use your earnings for garage upgrades.',
     'On foot, hold Shift to run. While driving, hold Space to brake before getting out. The touch overlay replaces the movement keys and vehicle controls.',
   ],
-  'signal-overwatch': [
-    'Choose one of three timed missions or start Free Play. Fire at the adult hostiles marked with a diamond and leave civilians marked with a circle unharmed. Three civilian hits end the run.',
-    'Move the reticle with your mouse or the arrow keys. Click or press Space to fire. On touch, tap your target or its marker. Toggle zoom with Z or the on-screen button. Spend your credits on equipment between runs.',
+  'last-sightline': [
+    'Start the rooftop pursuit. Two armed suspects are fleeing through a crowded Harbor City plaza. Stop them before they escape, and protect the moving civilians around them.',
+    'Move the reticle with your mouse or arrow keys. Click or press Space to fire. Use Z or Zoom for a closer look. On touch, tap a suspect or the diamond above them.',
   ],
   'detour-duty': [
     'Place cones in lanes approaching sinkholes to divert cars. Move the cones when a new hole opens, and always leave a clear route for ambulances.',
@@ -55,7 +55,7 @@ const escape = (value: string) => value.replace(/[&<>"']/g, (char) =>
 const url = (path = '') => new URL(path, origin).href;
 const guide = (slug: string) => `guide/${slug}/`;
 const title = 'Arcade | Free Browser Games';
-const description = 'Play free browser games with no download. Explore Harbor City, play sniper missions in Signal Overwatch, or try a quick puzzle, driving game, or arcade challenge.';
+const description = 'Play free browser games with no download. Explore Harbor City, track fleeing suspects in Last Sightline, or try a quick puzzle, driving game, or arcade challenge.';
 
 function metadata(pageTitle: string, summary: string, path = '', image?: string): string {
   const values: [string, string][] = [
@@ -77,7 +77,7 @@ const footer = `<footer><span>Arcade</span><a href="https://github.com/debuggers
   <a href="https://debuggersocietylabs.github.io/arcade-assets/CREDITS.md">Asset credits</a></footer>`;
 
 function imageFor(game: GameManifest, path: string): string {
-  return `<img src="${path}" width="1200" height="675" alt="${game.slug === 'harbor-city' ? 'A street in Harbor City with traffic and downtown towers' : 'The Signal Overwatch freight yard with hostile and civilian markers'}">`;
+  return `<img src="${path}" width="1200" height="675" alt="${game.slug === 'harbor-city' ? 'A street in Harbor City with traffic and downtown towers' : 'A rooftop view over the Last Sightline city plaza with pedestrians and traffic'}">`;
 }
 
 function homepage(games: GameManifest[], images: Record<string, string>): string {

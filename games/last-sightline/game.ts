@@ -1,27 +1,23 @@
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Camera } from '@babylonjs/core/Cameras/camera';
-import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
-import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { Vector3, Matrix } from '@babylonjs/core/Maths/math.vector';
-import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Viewport } from '@babylonjs/core/Maths/math.viewport';
-import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
-import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
-import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { createScene } from '@shared/engine';
-import { addCreditsLink, assetUrl, retarget } from '@shared/library';
+import { addCreditsLink, assetUrl } from '@shared/library';
 import { loadModel } from '@shared/models';
 import { getHighScore, submitHighScore } from '@shared/storage';
 import type { GameFactory } from '@shared/types';
 import { advance, begin, buy, fire, missions, pickTarget, readProfile, reward, weapons } from './logic';
 import type { Mode, Run, Target, Weapon } from './logic';
+import { createCity, cameraSpot, streetFocus } from './city';
+import { loadPeople } from '../harbor-city/people';
+import { along, escapeRoutes, escapeSpeed, sidewalkRoutes } from './street';
 import './style.css';
 
-const slug = 'signal-overwatch';
-const saveKey = 'arcade:signal-overwatch:profile';
+const slug = 'last-sightline';
+const saveKey = 'arcade:last-sightline:profile';
 const markerText = { hostile: '◆', civilian: '○' };
-const layout: Target[] = ['hostile', 'civilian', 'hostile', 'civilian', 'hostile', 'civilian'];
+const layout: Target[] = ['hostile', 'hostile', ...Array<Target>(22).fill('civilian')];
 const viewport = new Viewport(0, 0, 1, 1);
 const identity = Matrix.Identity();
 const moveKeys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
@@ -32,61 +28,21 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
   const credits = addCreditsLink(root);
   const low = new URLSearchParams(location.search).get('quality') !== 'high';
   if (low) engine.setHardwareScalingLevel(Math.max(1.5, engine.getHardwareScalingLevel()));
-  const scene = createScene(engine, '#525b71');
-  const camera = new FreeCamera('overwatch', new Vector3(0, 7, -20), scene);
+  const scene = createScene(engine, '#9fd0ff');
+  const camera = new FreeCamera('rooftop', cameraSpot.clone(), scene);
   camera.fovMode = Camera.FOVMODE_HORIZONTAL_FIXED;
-  camera.fov = 0.97;
-  camera.minZ = 0.5;
-  camera.setTarget(new Vector3(0, 2, 3));
-  const sun = new DirectionalLight('sun', new Vector3(-0.6, -0.8, 0.4), scene);
-  sun.intensity = 2;
-  sun.diffuse = Color3.FromHexString('#ffc88c');
-  const ambient = new HemisphericLight('sky', Vector3.Up(), scene);
-  ambient.intensity = 1.5;
-
-  const pavement = MeshBuilder.CreateGround('freight yard', { width: 60, height: 60 }, scene);
-  const asphalt = new PBRMaterial('weathered asphalt', scene);
-  const roadTexture = new Texture(assetUrl('textures/road-asphalt-worn/color.jpg'), scene);
-  roadTexture.uScale = roadTexture.vScale = 10;
-  asphalt.albedoTexture = roadTexture;
-  asphalt.metallic = 0;
-  asphalt.roughness = 0.92;
-  pavement.material = asphalt;
-
-  const [warehouse, hostile, civilian, walkMale, walkFemale, barrier] = await Promise.all([
-    loadModel(scene, assetUrl('buildings/modular-factory-facade.glb')),
-    loadModel(scene, assetUrl(`characters/military-male-01${low ? '.lod' : ''}.glb`)),
-    loadModel(scene, assetUrl(`characters/business-female-01${low ? '.lod' : ''}.glb`)),
-    loadModel(scene, assetUrl('animations/male.glb')),
-    loadModel(scene, assetUrl('animations/female.glb')),
-    loadModel(scene, assetUrl('props/concrete-road-barrier.glb')),
+  camera.fov = 1.18;
+  camera.minZ = 0.15;
+  camera.maxZ = 700;
+  camera.setTarget(streetFocus);
+  hud.showOverlay({ title: 'HARBOR ROOFTOP', lines: ['Loading the city and crowd…'] });
+  const skins = ['male-adult-01', 'male-adult-05', 'business-male-01', 'construction-male-01', 'female-adult-01', 'business-female-01'];
+  const [city, people, pistol] = await Promise.all([
+    createCity(scene, low),
+    loadPeople(scene, skins, low),
+    loadModel(scene, assetUrl('weapons/service-pistol.glb')),
   ]);
-  const backdrop = new TransformNode('warehouse backdrop', scene);
-  for (const node of warehouse.instantiateModelsToScene().rootNodes) node.parent = backdrop;
-  backdrop.scaling.setAll(0.55);
-  backdrop.position.set(0, 0, 13);
-  const walls = new PBRMaterial('warehouse brick', scene);
-  walls.albedoColor = Color3.FromHexString('#634940');
-  walls.albedoTexture = new Texture(assetUrl('textures/brick-dark/color.jpg'), scene);
-  walls.metallic = 0;
-  walls.roughness = 0.89;
-  const shell = MeshBuilder.CreateBox('warehouse shell', { width: 29, height: 16, depth: 6 }, scene);
-  shell.position.set(0, 8, 17);
-  shell.material = walls;
-  for (const x of [-11.5, 0, 11.5]) {
-    const curb = new TransformNode('yard barrier', scene);
-    for (const node of barrier.instantiateModelsToScene().rootNodes) node.parent = curb;
-    curb.position.set(x, 0, 7);
-  }
-  const stripeMaterial = new PBRMaterial('worn yard paint', scene);
-  stripeMaterial.albedoColor = Color3.FromHexString('#c59e4e');
-  stripeMaterial.metallic = 0;
-  stripeMaterial.roughness = 1;
-  for (const z of [-8, 6]) {
-    const stripe = MeshBuilder.CreateGround('yard lane marking', { width: 29, height: 0.13 }, scene);
-    stripe.position.set(0, 0.015, z);
-    stripe.material = stripeMaterial;
-  }
+  hud.showOverlay(null);
 
   const ui = document.createElement('section');
   ui.className = 'overwatch';
@@ -94,13 +50,13 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     <div class="ow-markers"></div>
     <div class="ow-reticle" aria-hidden="true" hidden></div>
     <div class="ow-card">
-      <p class="ow-kicker">FREIGHT YARD OPERATIONS</p>
-      <h1>Signal Overwatch</h1>
-      <p>Fire only at <b class="ow-hostile">◆ hostiles</b>. Protect <b class="ow-civilian">○ civilians</b>.</p>
+      <p class="ow-kicker">HARBOR CITY · ROOFTOP</p>
+      <h1>Last Sightline</h1>
+      <p>Two armed suspects are fleeing through the plaza. Stop both before they reach the alleys. Keep the crowd safe.</p>
       <p class="ow-result" role="status"></p>
       <div class="ow-missions" aria-label="Missions"></div>
-      <h2>Armory <span class="ow-wallet"></span></h2>
-      <div class="ow-shop" aria-label="Armory"></div>
+      <span class="ow-wallet" hidden></span>
+      <div hidden class="ow-shop" aria-label="Armory"></div>
       <p class="ow-keys">Mouse or arrows aim. Click or Space fires. Tap a target on touch.</p>
     </div>
     <div class="ow-actions" hidden><span class="ow-feedback" role="status"></span><button type="button" class="ow-zoom" aria-pressed="false">Zoom (Z)</button><button type="button" class="ow-end">End run</button></div>
@@ -127,13 +83,18 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
   }
 
   const actors = layout.map((kind, index) => {
-    const actor = new TransformNode(`actor-${index}`, scene);
-    const model = (kind === 'hostile' ? hostile : civilian).instantiateModelsToScene(name => name, false);
-    const source = kind === 'hostile' ? walkMale : walkFemale;
-    const walks = retarget(source.animationGroups.filter(group => group.name === 'walk'), model);
-    walks.walk?.start(true, 0.72);
-    for (const node of model.rootNodes) node.parent = actor;
-    actor.rotation.y = Math.PI;
+    const skin = kind === 'hostile' ? (index === 0 ? 'male-adult-05' : 'business-male-01') : skins[(index - 2) % skins.length]!;
+    const person = people.spawn(skin, `pedestrian-${index}`);
+    const actor = person.root;
+    person.play(kind === 'hostile' ? 'run' : 'walk', kind === 'hostile' ? 0.95 : 0.8);
+    if (kind === 'hostile') {
+      const hand = actor.getDescendants().find(node => /RightHand$/.test(node.name));
+      if (hand) {
+        const gun = pistol.instantiateModelsToScene(name => name);
+        for (const node of gun.rootNodes) { node.parent = hand; }
+      }
+    }
+    const shadow = city.shadow(`pedestrian-shadow-${index}`);
     const marker = document.createElement('button');
     marker.type = 'button';
     marker.tabIndex = -1;
@@ -141,7 +102,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     marker.setAttribute('aria-label', kind === 'hostile' ? 'Hostile target' : 'Civilian target');
     marker.textContent = markerText[kind];
     markers.append(marker);
-    return { actor, marker, kind, x: 0, y: 0, top: 0, bottom: 0, cooldown: 0, respawns: 0, active: false };
+    return { actor, person, shadow, marker, kind, x: 0, y: 0, top: 0, bottom: 0, cooldown: 0, respawns: 0, active: false };
   });
 
   let run: Run | undefined;
@@ -185,16 +146,13 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
 
   function zoom() {
     zoomed = !zoomed;
-    camera.fov = zoomed ? (profile.optic ? 0.65 : 0.75) : 0.97;
+    camera.fov = zoomed ? 0.48 : 1.18;
     zoomButton.setAttribute('aria-pressed', String(zoomed));
   }
 
   function start(mode: Mode) {
     run = begin(mode, profile.equipped);
-    const light = mode === 'blackout' ? 0.27 : mode === 'freight' ? 0.58 : 1;
-    sun.intensity = 2 * light;
-    ambient.intensity = 1.5 * light;
-    scene.clearColor.set(0.32 * light, 0.36 * light, 0.45 * light, 1);
+    city.lighting(16.4);
     aim = { x: 0.5, y: 0.5 };
     movementTime = 0;
     for (const actor of actors) {
@@ -223,7 +181,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     missionList.querySelector('button')?.focus();
   }
 
-  for (const [id, mode] of Object.entries(missions)) button(mode.title, () => start(id as Mode), missionList, mode.description);
+  button('Start pursuit', () => start('shift'), missionList, 'Two fleeing suspects · protect civilians');
   armory();
   result.textContent = `Best score ${getHighScore(slug)}`;
   zoomButton.addEventListener('click', () => {
@@ -243,7 +201,8 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     if (outcome === 'cooldown') return;
     if (hit) {
       hit.active = false;
-      hit.cooldown = 1.4;
+      hit.cooldown = Infinity;
+      hit.person.play('idle');
     }
     feedback.textContent = outcome === 'hostile' ? 'Hostile stopped · +40' : outcome === 'civilian' ? 'Civilian hit · −50' : 'Miss · −5';
     statusClock = 1;
@@ -286,12 +245,12 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     idle += dt;
     if (run?.phase === 'active') {
       movementTime += dt;
-      advance(run, elapsed);
+      advance(run, dt);
       if (run.phase !== 'active') finish();
     }
     const active = run?.phase === 'active';
-    const time = active ? movementTime : idle;
-    const speed = active ? missions[run!.mode].speed + (run!.mode === 'free' ? Math.min(0.9, time / 130) : 0) : 0.55;
+    const time = active ? movementTime : idle % 12;
+    city.moveTraffic(time);
     aim.x = clamp(aim.x + (Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'))) * dt * 0.42);
     aim.y = clamp(aim.y + (Number(keys.has('ArrowDown')) - Number(keys.has('ArrowUp'))) * dt * 0.42);
     cross.style.left = `${aim.x * 100}%`;
@@ -304,12 +263,17 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
         if (a.cooldown <= 0) a.respawns++;
       }
       a.actor.setEnabled(a.cooldown <= 0);
-      const column = i % 3;
-      const lane = Math.floor(i / 3);
-      const phase = i * 3.17 + a.respawns * 1.46;
-      const traversal = time * speed * 1.1 + phase;
-      a.actor.position.set((column - 1) * 5.2 + 2 * Math.sin(traversal), 0, -4 + lane * 6.5 + 0.6 * Math.sin(time * speed + phase));
-      a.actor.rotation.y = Math.atan2(2.2 * Math.cos(traversal), 0.6 * Math.cos(time * speed + phase));
+      const path = a.kind === 'hostile' ? escapeRoutes[i]! : sidewalkRoutes[(i - 2) % sidewalkRoutes.length]!;
+      const distance = a.kind === 'hostile' ? time * escapeSpeed : ((i - 2) * 6.7 + time * (0.85 + (i % 4) * 0.1));
+      const position = along(path, distance);
+      if (active && a.kind === 'hostile' && a.cooldown === 0 && position.escaped) {
+        run!.phase = 'failed';
+        finish();
+      }
+      a.actor.position.set(position.x, 0.12, position.z);
+      a.actor.rotation.y = position.yaw;
+      a.shadow.position.set(position.x, 0.14, position.z);
+      a.shadow.setEnabled(a.cooldown <= 0);
       const project = (y: number) => Vector3.Project(a.actor.position.add(new Vector3(0, y, 0)), identity, transform, viewport);
       const head = project(1.85);
       const feet = project(0);
@@ -318,7 +282,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
       a.top = head.y;
       a.bottom = feet.y;
       a.active = a.cooldown <= 0 && a.x > 0.01 && a.x < 0.99 && a.y > 0 && a.y < 1;
-      a.marker.hidden = !active || !a.active;
+      a.marker.hidden = !active || !a.active || a.kind === 'civilian';
       a.marker.style.left = `${head.x * 100}%`;
       a.marker.style.top = `${head.y * 100}%`;
     }
@@ -343,7 +307,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     },
     getState() {
       return { phase: run?.phase ?? 'menu', run: run && { ...run }, credits: profile.credits, equipped: profile.equipped,
-        actors: actors.filter(a => a.active).map(({ kind, x, y }) => ({ kind, x, y })) };
+        actors: actors.filter(a => a.active).map(({ kind, x, y, actor, person }) => ({ kind, x, y, world: { x: actor.position.x, z: actor.position.z }, animation: person.current })) };
     },
   };
 };

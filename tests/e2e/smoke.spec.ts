@@ -23,12 +23,12 @@ test('the featured game guides and sitemap work without JavaScript', async ({ br
     const featured = page.locator('#featured a.card');
     await expect(featured).toHaveCount(2);
     await expect(featured.first()).toContainText('Harbor City');
-    await expect(featured.last()).toContainText('Signal Overwatch');
+    await expect(featured.last()).toContainText('Last Sightline');
     await featured.last().click();
-    await expect(page.getByRole('heading', { name: 'Signal Overwatch' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Last Sightline' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Controls' })).toBeVisible();
-    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/guide\/signal-overwatch\/$/);
-    await expect(page.getByRole('link', { name: 'Play Signal Overwatch' })).toHaveAttribute('href', '../../games/signal-overwatch/');
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/guide\/last-sightline\/$/);
+    await expect(page.getByRole('link', { name: 'Play Last Sightline' })).toHaveAttribute('href', '../../games/last-sightline/');
     const sitemap = await request.get('/sitemap.xml');
     expect(sitemap.ok()).toBe(true);
     const xml = await sitemap.text();

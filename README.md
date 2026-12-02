@@ -17,7 +17,7 @@ See [CLAUDE.md](CLAUDE.md) for conventions, [SETUP.md](SETUP.md) for GitHub Page
 | --- | --- | --- |
 | Neon Runner | 3D | Synthwave lane runner |
 | Harbor City | 3D | Open-world city sandbox (work in progress, improved daily) |
-| Signal Overwatch | 3D | Rooftop sniper missions, civilian protection, Free Play and equipment upgrades |
+| Last Sightline | 3D | Rooftop pursuit through a crowded Harbor City plaza |
 | Echo Bat | 2D | Sonar-pinged cave flight: light the walls with echoes, fly blind |
 | Hue Hush | 2D | Gecko camouflage: match the drifting carpet colour or dodge sweeping lantern beams |
 | Pulse Pup | 2D | Gravity-pulse sheepdog: pull and push fluffy puffs into the pen, dodge ponds |

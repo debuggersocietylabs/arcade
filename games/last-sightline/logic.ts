@@ -1,5 +1,5 @@
 export const missions = {
-  shift: { title: 'Shift Change', description: 'Stop 5 hostiles before the shift ends.', goal: 5, seconds: 40, speed: 0.75, reward: 60 },
+  shift: { title: 'Shift Change', description: 'Stop 5 hostiles before the shift ends.', goal: 2, seconds: 40, speed: 0.75, reward: 60 },
   freight: { title: 'Night Freight', description: 'Stop 8 faster hostiles in a crowded yard.', goal: 8, seconds: 48, speed: 1.15, reward: 100 },
   blackout: { title: 'Blackout', description: 'Stop 10 hostiles on a tighter clock.', goal: 10, seconds: 38, speed: 1.5, reward: 150 },
   free: { title: 'Free Play', description: 'No timer. Keep going until you hit three civilians, or end the run yourself.', goal: Infinity, seconds: Infinity, speed: 1, reward: 0 },

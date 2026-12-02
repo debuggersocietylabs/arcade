@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { advance, begin, buy, fire, missions, pickTarget, readProfile, reward, weapons } from './logic';
 
-describe('Signal Overwatch rules', () => {
+describe('Last Sightline rules', () => {
   it('scores correct shots, enforces cooldown and fails on the third civilian', () => {
     const run = begin('free', 'scout');
     expect(fire(run, 'hostile')).toBe('hostile');
@@ -22,7 +22,7 @@ describe('Signal Overwatch rules', () => {
       advance(run, weapons.relay.cooldown);
     }
     expect(run.phase).toBe('cleared');
-    expect(reward(run)).toBe(110);
+    expect(reward(run)).toBe(80);
     const failed = begin('blackout', 'scout');
     fire(failed, 'hostile');
     advance(failed, missions.blackout.seconds);
@@ -65,4 +65,16 @@ describe('Signal Overwatch rules', () => {
     });
     expect(readProfile('corrupt').credits).toBe(0);
   });
+});
+
+import { along, escapeRoutes, escapeSpeed, route } from './street';
+
+it('moves along city routes without crossing blocks and reaches the escape point', () => {
+  const path = route([[0, 0], [10, 0], [10, 10]], false);
+  expect(along(path, 15)).toMatchObject({x:10,z:5,escaped:false});
+  expect(along(path, 25)).toMatchObject({x:10,z:10,escaped:true});
+  for (const escape of escapeRoutes) {
+    expect(along(escape, escape.distance).escaped).toBe(true);
+    expect(escape.distance / escapeSpeed).toBeGreaterThan(15);
+  }
 });
