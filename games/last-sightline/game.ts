@@ -245,7 +245,9 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     idle += dt;
     if (run?.phase === 'active') {
       movementTime += dt;
+      const cooldown = run.cooldown;
       advance(run, dt);
+      run.cooldown = Math.max(0, cooldown - elapsed);
       if (run.phase !== 'active') finish();
     }
     const active = run?.phase === 'active';
