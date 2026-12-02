@@ -1,3 +1,4 @@
+import { bodyOf, bodyContact, circleBodyContact } from './collision';
 import type { Rng } from '@shared/rng';
 import { BLOCKS, HALF, PITCH, WORLD_LIMIT, Z_MIN } from './layout';
 import { resolveBuildings, roadLine, type State } from './logic';
@@ -161,8 +162,8 @@ function castRay(s: State, ox: number, oz: number, dx: number, dz: number, range
   let bestT = range, kind: 'miss' | 'wall' | 'ped' | 'cop' = 'miss';
   let ped: (typeof s.world.peds)[number] | null = null, cop: Cop | null = null, off: Officer | null = null;
   for (const b of s.buildings) { const t = rayBox(ox, oz, dx, dz, b); if (t !== null && t < bestT) { bestT = t; kind = 'wall'; } }
-  for (const c of l.cops) { const t = c.hp > 0 ? rayCircle(ox, oz, dx, dz, c.x, c.z, 1.7) : null; if (t !== null && t < bestT) { bestT = t; kind = 'cop'; cop = c; } }
-  for (const o of l.officers) { const t = o.hp > 0 ? rayCircle(ox, oz, dx, dz, o.x, o.z, OFFICER_RADIUS + 0.2) : null; if (t !== null && t < bestT) { bestT = t; kind = 'cop'; cop = null; off = o; } }
+  for (const c of [...l.cops,...s.world.patrol.cars]) { const t = c.hp > 0 ? rayCircle(ox, oz, dx, dz, c.x, c.z, 1.7) : null; if (t !== null && t < bestT) { bestT = t; kind = 'cop'; cop = c; } }
+  for (const o of [...l.officers,...s.world.patrol.officers]) { const t = o.hp > 0 ? rayCircle(ox, oz, dx, dz, o.x, o.z, OFFICER_RADIUS + 0.2) : null; if (t !== null && t < bestT) { bestT = t; kind = 'cop'; cop = null; off = o; } }
   for (const q of s.world.peds) { const t = isAlive(l, q.id) ? rayCircle(ox, oz, dx, dz, q.x, q.z, 0.55) : null; if (t !== null && t < bestT) { bestT = t; kind = 'ped'; ped = q; cop = null; off = null; } }
   return { bestT, kind, ped, cop, off };
 }
@@ -331,7 +332,7 @@ export function stepLaw(s: State, dt: number): void {
   // Run-overs: fast vehicles kill pedestrians they hit.
   if (drv && Math.abs(drv.speed) > 5) {
     for (const q of s.world.peds) {
-      if (l.dead[q.id] === undefined && Math.hypot(q.x - drv.x, q.z - drv.z) < 2.0) { killPed(s, q.id, q.x, q.z); addHeat(l, 0.9); }
+      if (l.dead[q.id] === undefined && circleBodyContact(q, 0.3, bodyOf(drv))) { killPed(s, q.id, q.x, q.z); addHeat(l, 0.9); }
     }
   }
   // Pedestrians killed long ago respawn on their loops.
@@ -344,7 +345,7 @@ export function stepLaw(s: State, dt: number): void {
   // Police spawn up to the wanted level; they are cleaned up when the heat is gone.
   const want = copTarget(st);
   const alive = l.cops.filter((c) => c.hp > 0).length;
-  if (alive < want && rng.next() < dt * 1.2) spawnCop(s, rng, st >= 4 ? 80 : 110);
+  if (alive < want && rng.next() < dt * 1.2) spawnCop(s, rng, st >= 4 ? 55 : 65);
   // Wrecks are towed away; with no heat left the remaining cruisers give up once they are out of sight.
   l.cops = l.cops.filter((c) => (c.hp > 0 || c.wreck > 0) && (st > 0 || c.hp <= 0 || Math.hypot(c.x - f.x, c.z - f.z) < 60));
 
@@ -370,9 +371,11 @@ export function stepLaw(s: State, dt: number): void {
     }
     nearest = Math.min(nearest, dToP);
     // Contact with the player's car (ramming) or running down the player on foot.
-    if (drv && dToP < COP_RADIUS + 1.7 && dToP > 1e-6) {
-      const nx = (drv.x - c.x) / dToP, nz = (drv.z - c.z) / dToP, push = COP_RADIUS + 1.7 - dToP;
-      drv.x += nx * push * 0.5; drv.z += nz * push * 0.5; c.x -= nx * push * 0.5; c.z -= nz * push * 0.5;
+    const contact = drv ? bodyContact(bodyOf(drv),{...c,halfWidth:0.915,halfLength:2.5}) : undefined;
+    if (drv && contact) {
+      const push=contact.depth;
+      drv.x+=contact.x*push*0.5;drv.z+=contact.z*push*0.5;
+      c.x-=contact.x*push*0.5;c.z-=contact.z*push*0.5;
       const impact = Math.abs(c.speed - drv.speed * 0.5);
       if (impact > 5) { hurt(s, 5); drv.speed *= 0.82; c.speed *= 0.7; damageCop(s, c, impact * 0.4); s.crashes++; }
     } else if (!drv && dToP < 2.2 && c.speed > 4) { hurt(s, 22); c.speed *= 0.5; }
@@ -395,7 +398,7 @@ export function stepLaw(s: State, dt: number): void {
   // Heat cools down when no cop has had eyes on you for a while.
   l.hiddenT = nearest > 70 ? l.hiddenT + dt : 0;
   if (l.heat > 0 && l.hiddenT > 4) addHeat(l, -0.4 * dt);
-  else if (l.heat > 0 && l.cops.length === 0) addHeat(l, -0.15 * dt);
+  else if (l.heat > 0 && l.cops.length === 0 && l.officers.length === 0) addHeat(l, -0.15 * dt);
 
   // Arrest: a cruiser right beside you while you are on foot or stopped.
   const still = !drv || Math.abs(drv.speed) < 3;

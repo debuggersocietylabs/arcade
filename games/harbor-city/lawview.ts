@@ -109,13 +109,13 @@ export function createLawView(scene: Scene, state: State, policeModel: AssetCont
       redMat.emissiveColor = new Color3(1, 0.1, 0.1).scale(phase ? 1 : 0.15);
       blueMat.emissiveColor = new Color3(0.15, 0.3, 1).scale(phase ? 0.15 : 1);
       cars.forEach((c, i) => {
-        const cop = law.cops[i];
+        const cop = [...law.cops,...state.world.patrol.cars][i];
         c.holder.setEnabled(!!cop);
         if (!cop) return;
         c.holder.position.set(cop.x, 0, cop.z);
         c.holder.rotation.y = cop.heading;
         c.holder.rotation.z = cop.hp <= 0 ? 0.12 : 0;
-        for (const l of c.lights) l.setEnabled(cop.hp > 0);
+        for (const l of c.lights) l.setEnabled(cop.hp > 0 && law.heat >= 0.6);
       });
     },
   };

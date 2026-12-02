@@ -22,6 +22,7 @@ export function createInput(target: HTMLElement, onCommand: (cmd: InputCommand) 
   const held = new Set<InputCommand>();
 
   const onKeyDown = (e: KeyboardEvent) => {
+    if (e.target instanceof HTMLElement && e.target.closest('button,input,textarea,select,[contenteditable=true]')) return;
     const cmd = KEY_MAP[e.code];
     if (!cmd) return;
     e.preventDefault();

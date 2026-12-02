@@ -121,3 +121,22 @@ This file is the work queue for every Harbor City session. Read it first, tick w
 - [ ] Save slots and a pause menu with settings
 - [ ] Armour/health not saved; hospital as a health shop; armour-piercing enemies; supplies on the minimap
 - [ ] Show towers/landmarks on the minimap; helicopter or rooftop missions on the 102 m tower; carve more building kits (brownstone, midcity, industrial) into small library files
+
+## Desktop combat fixes — 2026-12-02
+
+- [x] Space fires while on foot and remains the handbrake in a vehicle.
+- [x] Freeze pedestrian route movement on death and animate the fall.
+- [x] Armed officers respond from one wanted star at a visible pursuit distance.
+- [x] Show a motorcycle rider and align the motorcycle model to its travel axis.
+- [x] Show a death screen and restart at the hospital with Enter or Space.
+- [ ] Replace the procedural fall and generic seated rider pose with dedicated rig-compatible animations.
+
+
+## Stores, patrols and collisions — 2026-12-02
+
+- [x] Rotated metre-scale vehicle footprints for cars, buildings, traffic and pedestrian contact.
+- [x] Harbor Arms sells guns and ammunition. Harbor Motors delivers purchased vehicles.
+- [x] Preserve gun inventory, ammunition and vehicle ownership across reloads.
+- [x] Normal police cars and walking patrols respond to crime.
+- [x] Add a longer browser session and multi-seed mixed-input simulations.
+- [ ] Add authored store interiors and more vehicle dealer stock.

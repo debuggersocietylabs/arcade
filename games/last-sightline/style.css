@@ -50,3 +50,10 @@ body:has(.overwatch) .hud-stats span { padding: 4px 8px; font-size: 16px; backgr
   .overwatch .ow-marker:not(:disabled):hover { background: #131c2440; }
 }
 .overwatch [hidden] { display: none !important; }
+
+.ow-reticle { border-color: #ff675c; box-shadow: 0 0 6px #ff443366; }
+.ow-reticle::after { background: #ff675c; }
+.overwatch::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(circle at center, transparent 36%, #03080dc9 76%); transition: opacity .12s; }
+.overwatch.ow-scoped::after { opacity: 1; }
+.overwatch.ow-fired { box-shadow: inset 0 0 70px #ffd99a8a; }
+.ow-card, .ow-actions { z-index: 2; }

@@ -1,3 +1,4 @@
+import { bodyOf, bodyContact, circleBodyContact } from './collision';
 import { Rng } from '@shared/rng';
 import { MAX_ARMOR, MAX_HEALTH, addArmor, giveWeapon, heal, type WeaponId } from './law';
 import type { WorldExtras } from './world';
@@ -49,7 +50,7 @@ export const VEHICLE_SPECS: Record<VehicleKind, VehicleSpec> = {
   wagon: { maxSpeed: 29, accel: 14, turn: 1.8, radius: 1.9, label: 'Wagon' },
   taxi: { maxSpeed: 31, accel: 16, turn: 1.9, radius: 1.8, label: 'Taxi' },
   truck: { maxSpeed: 24, accel: 10, turn: 1.4, radius: 2.4, label: 'Truck' },
-  bike: { maxSpeed: 38, accel: 24, turn: 2.8, radius: 1.0, label: 'Scooter' },
+  bike: { maxSpeed: 38, accel: 24, turn: 2.8, radius: 1.0, label: 'Motorcycle' },
 };
 export const VEHICLE_KINDS = Object.keys(VEHICLE_SPECS) as VehicleKind[];
 export interface Vehicle { id: number; x: number; z: number; heading: number; speed: number; color: string; occupied: boolean; kind: VehicleKind }
@@ -69,6 +70,7 @@ export interface State {
   player: Mover;
   vehicleId: number | null;
   vehicles: Vehicle[];
+  ownedVehicles: VehicleKind[];
   buildings: Building[];
   /** Block centres that are parks (no buildings). */
   parks: { x: number; z: number }[];
@@ -101,7 +103,7 @@ export function createState(seed = 1): State {
   const rng = new Rng(seed);
   const s: State = {
     rng, towers: [], time: 0, mode: 'foot', player: { x: 0, z: 0, heading: 0 }, vehicleId: null,
-    vehicles: [], buildings: [], parks: [], pickups: [], weaponPickups: [], supplies: [], cash: 0, upgrades: noUpgrades(), crashes: 0, nextId: 1,
+    vehicles: [], ownedVehicles: [], buildings: [], parks: [], pickups: [], weaponPickups: [], supplies: [], cash: 0, upgrades: noUpgrades(), crashes: 0, nextId: 1,
     world: undefined as unknown as WorldExtras,
   };
 
@@ -286,18 +288,22 @@ function stepVehicle(s: State, v: Vehicle, dt: number, c: Controls): void {
   v.x += Math.sin(v.heading) * v.speed * dt;
   v.z += Math.cos(v.heading) * v.speed * dt;
 
-  if (resolveBuildings(s.buildings, v, spec.radius)) {
+  let hitBuilding = false;
+  for (const building of s.buildings) {
+    const contact = bodyContact(bodyOf(v), { ...building, heading: 0, halfWidth: building.w / 2, halfLength: building.d / 2 });
+    if (contact) { v.x += contact.x * contact.depth; v.z += contact.z * contact.depth; hitBuilding = true; }
+  }
+  if (hitBuilding) {
     if (Math.abs(v.speed) > 6 && v.occupied) s.crashes++;
     v.speed *= -0.25;
   }
   for (const o of s.vehicles) {
     if (o === v) continue;
-    const dx = v.x - o.x, dz = v.z - o.z;
-    const dist = Math.hypot(dx, dz), min = spec.radius + VEHICLE_SPECS[o.kind].radius;
-    if (dist < min && dist > 1e-6) {
-      const push = (min - dist) / 2;
-      v.x += (dx / dist) * push; v.z += (dz / dist) * push;
-      o.x -= (dx / dist) * push; o.z -= (dz / dist) * push;
+    const contact = bodyContact(bodyOf(v), bodyOf(o));
+    if (contact) {
+      const push = contact.depth / 2;
+      v.x += contact.x * push; v.z += contact.z * push;
+      o.x -= contact.x * push; o.z -= contact.z * push;
       v.speed *= 0.6;
     }
   }
@@ -330,8 +336,8 @@ export function step(s: State, dt: number, c: Controls = NO_CONTROLS): void {
     }
     resolveBuildings(s.buildings, p, PLAYER_RADIUS);
     for (const v of s.vehicles) {
-      const dx = p.x - v.x, dz = p.z - v.z, dist = Math.hypot(dx, dz), min = VEHICLE_SPECS[v.kind].radius + PLAYER_RADIUS - 0.4;
-      if (dist < min && dist > 1e-6) { p.x = v.x + (dx / dist) * min; p.z = v.z + (dz / dist) * min; }
+      const contact = circleBodyContact(p, PLAYER_RADIUS, bodyOf(v));
+      if (contact) { p.x += contact.x * contact.depth; p.z += contact.z * contact.depth; }
     }
     clampWorld(p);
   } else {

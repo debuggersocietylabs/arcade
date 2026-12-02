@@ -12,6 +12,7 @@ const emptyWorld = (seed = 1) => {
   const s = createState(seed);
   s.buildings = [];
   s.pickups = [];
+  s.world.patrol.cars = []; s.world.patrol.officers = []; s.world.patrol.refill = 9999;
   return s;
 };
 const enterCar = (s: State) => {

@@ -1,3 +1,5 @@
+import { createStoresView } from './stores-view';
+import { purchase, deliverVehicle, STORES, type OfferId } from './stores';
 import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Axis } from '@babylonjs/core/Maths/math.axis';
@@ -18,7 +20,7 @@ import { createInput } from '@shared/input';
 import { createAudio, type Voice } from '@shared/audio';
 import { loadModel } from '@shared/models';
 import { addCreditsLink, assetUrl } from '@shared/library';
-import { FEMALE_SKINS, MALE_SKINS, OFFICER_SKINS, PLAYER_SKIN, loadPeople, type Actor } from './people';
+import { FEMALE_SKINS, MALE_SKINS, OFFICER_SKINS, PLAYER_SKIN, equipHand, loadPeople, type Actor } from './people';
 import { Rng } from '@shared/rng';
 import { getHighScore, submitHighScore } from '@shared/storage';
 import type { GameContext, GameFactory, GameInstance } from '@shared/types';
@@ -36,7 +38,7 @@ import { createSkyDome } from './skydome';
 import { Z_MIN } from './layout';
 import { CONTAINER_COLORS, harborLayout, QUAY_START, WATER_DEPTH } from './harbor';
 import { createLawView } from './lawview';
-import { addHeat, cycleWeapon, fire, startReload, switchWeapon, WEAPONS, WEAPON_ORDER, stars as starsNow } from './law';
+import { addHeat, cycleWeapon, fire, startReload, switchWeapon, giveWeapon, WEAPONS, WEAPON_ORDER, stars as starsNow } from './law';
 import { loadSave, writeSave } from './save';
 import { PAINT_COST, SHOP_RADIUS, tryPaint } from './shop';
 import { GARAGE_RADIUS, buyUpgrade, inGarage, type UpgradeKind, UPGRADE_INFO } from './garage';
@@ -66,7 +68,7 @@ const CAR_MODEL: Record<VehicleKind, { url: string; scale: number; lift: number;
   wagon: { url: assetUrl('vehicles/fairheaven-wagon.glb'), scale: 1, lift: 0, yaw: -Math.PI / 2 },
   taxi: { url: assetUrl('vehicles/fairheaven-taxi.glb'), scale: 1, lift: 0, yaw: -Math.PI / 2 },
   truck: { url: assetUrl('vehicles/lct-van.glb'), scale: 1, lift: 0, yaw: -Math.PI / 2 },
-  bike: { url: assetUrl('vehicles/classic-motorcycle.glb'), scale: 1, lift: 0, yaw: -Math.PI / 2 },
+  bike: { url: assetUrl('vehicles/classic-motorcycle.glb'), scale: 1, lift: 0, yaw: 0 },
 };
 
 interface CarView { holder: TransformNode; wheels: TransformNode[]; blob: Mesh; body: AbstractMesh[]; painted: boolean }
@@ -105,6 +107,15 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   // Persisted progress: cash, jobs done and car paint survive reloads.
   const save = loadSave();
   state.cash = save.cash;
+  for (const weapon of save.ownedWeapons) giveWeapon(state.world.law,weapon);
+  if(save.arsenal) {
+    const law=state.world.law;
+    for(const id of WEAPON_ORDER) if(law.owned[id] && save.arsenal[id]) law.stash[id]={...save.arsenal[id]!};
+    if(save.equipped && law.owned[save.equipped]) law.weapon=save.equipped;
+    const slot=save.arsenal[law.weapon];
+    if(slot) {law.ammo=slot.ammo;law.reserve=slot.reserve;}
+  }
+  for (const kind of save.ownedVehicles) if(deliverVehicle(state,kind)) state.ownedVehicles.push(kind);
   state.world.missions.deliveries = save.deliveries;
   state.world.missions.earned = save.earned;
   state.upgrades = { ...save.upgrades };
@@ -655,28 +666,36 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   canvas.parentElement!.append(muteBtn);
   const credits = addCreditsLink(canvas.parentElement!);
   const onKeyDown = (e: KeyboardEvent) => {
+    if (e.target instanceof HTMLElement && e.target.closest('button, input')) return;
     startAudio();
     if (e.code === 'KeyH') hornHeld = true;
     else if ((e.code === 'Digit1' || e.code === 'Digit2') && !e.repeat && state.mode === 'driving') buy(e.code === 'Digit1' ? 'engine' : 'tires');
     else if (/^Digit[1-4]$/.test(e.code) && !e.repeat) switchWeapon(state.world.law, WEAPON_ORDER[Number(e.code.slice(5)) - 1]!);
     else if (e.code === 'KeyQ' && !e.repeat) cycleWeapon(state.world.law, 1);
-    else if (e.code === 'KeyX' || e.code === 'KeyF') fireHeld = true;
+    else if (e.code === 'KeyX') fireHeld = true;
+    else if (e.code === 'Space') spaceHeld = true;
     else if (e.code === 'KeyR' && !e.repeat) startReload(state.world.law);
     else if (e.code === 'KeyM' && !e.repeat) { audio.setMuted(!audio.muted()); refreshMute(); }
   };
-  const onKeyUp = (e: KeyboardEvent) => { if (e.code === 'KeyH') hornHeld = false; else if (e.code === 'KeyX' || e.code === 'KeyF') fireHeld = false; };
+  const onKeyUp = (e: KeyboardEvent) => { if (e.code === 'KeyH') hornHeld = false; else if (e.code === 'KeyX') fireHeld = false; else if (e.code === 'Space') spaceHeld = false; };
   const flushSave = () => {
-    const key = `${state.cash}|${state.world.missions.deliveries}|${state.world.missions.earned}|${JSON.stringify(save.paint)}|${state.upgrades.engine}${state.upgrades.tires}`;
+    const key = state.world.law.weapon+'|'+state.world.law.ammo+'|'+state.world.law.reserve+'|'+JSON.stringify(state.world.law.owned)+'|'+state.ownedVehicles.join(',')+'|'+`${state.cash}|${state.world.missions.deliveries}|${state.world.missions.earned}|${JSON.stringify(save.paint)}|${state.upgrades.engine}${state.upgrades.tires}`;
     if (key === lastSavedKey) return;
     lastSavedKey = key;
     save.cash = state.cash; save.deliveries = state.world.missions.deliveries; save.earned = state.world.missions.earned;
     save.upgrades = { ...state.upgrades };
+    save.arsenal = Object.fromEntries(WEAPON_ORDER.filter(id=>state.world.law.owned[id]).map(id=>[id,id===state.world.law.weapon?{ammo:state.world.law.ammo,reserve:state.world.law.reserve}:{...state.world.law.stash[id]}]));
+    save.equipped=state.world.law.weapon;
+    save.ownedWeapons = WEAPON_ORDER.filter(id => state.world.law.owned[id]);
+    save.ownedVehicles = [...state.ownedVehicles];
     writeSave(save);
   };
   window.addEventListener('pagehide', flushSave);
   const onPointer = () => startAudio();
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
+  const onCombatBlur = () => { fireHeld = false; spaceHeld = false; };
+  window.addEventListener('blur', onCombatBlur);
   window.addEventListener('pointerdown', onPointer);
   const ENGINE_BASE: Record<VehicleKind, number> = { sedan: 52, hatch: 62, wagon: 46, taxi: 50, truck: 34, bike: 88 };
   let wasInShop = false, lastCrashes = 0, lastToastAt = -1, lastPickups = 0, saveAt = 0, lastSavedKey = '';
@@ -691,9 +710,9 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   });
 
   // ---------------- police officers on foot ----------------
-  const officerActors: Actor[] = Array.from({ length: lowQuality ? 3 : 6 }, (_, i) => {
+  const officerActors: Actor[] = Array.from({ length: lowQuality ? 5 : 8 }, (_, i) => {
     const a = people.spawn(OFFICER_SKINS[i % 2]!, `officer${i}`);
-    a.play('idle'); a.root.setEnabled(false);
+    a.play('idle'); equipHand(a, pistolModel!); a.root.setEnabled(false);
     return a;
   });
 
@@ -710,7 +729,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   playerBlob.position.y = 0.04;
 
   const lawView = createLawView(scene, state, policeModel!, { pistol: pistolModel!, smg: smgModel!, shotgun: shotgunModel!, bat: batModel! }, player, (m) => glow?.addExcludedMesh(m));
-  let fireHeld = false, sirenT = 0, lastStars = 0;
+  let fireHeld = false, spaceHeld = false, sirenT = 0, lastStars = 0;
   const toast = (text: string, ok = true) => { state.world.missions.toast = { text, ok, at: state.time }; };
 
   // ---------------- pickups, beacons ----------------
@@ -808,10 +827,18 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   const ui = createUi(canvas.parentElement!, state, doInteract, params.get('touch') === '1', buy, () => cycleWeapon(state.world.law, 1));
   const input = createInput(canvas, (cmd) => {
     if (cmd === 'interact') doInteract();
+    else if (cmd === 'action' && deathScreen) { deathScreen = false; spaceHeld = false; fireHeld = false; hud.showOverlay(null); }
     else if (cmd === 'tap' && !ui.touchEnabled) doInteract(); // with the touch overlay, ENTER is a button
     else dismissIntro();
   });
+  const storesView = createStoresView(scene,canvas.parentElement!,state,garageModel!, (id:OfferId) => {
+    const result=purchase(state,id);
+    state.world.missions.toast={text:result.message,ok:result.ok,at:state.time};
+    if (result.ok) flushSave();
+  });
   let touchFireWas = false;
+  let deathScreen = false, deathElapsed = 0;
+  let deathPosition = { ...state.player };
   const readControls = (): Controls => {
     const t = ui.touchControls();
     const c: Controls = {
@@ -866,11 +893,14 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   engine.runRenderLoop(() => {
     const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
     frame++;
+    storesView.update();
     const c = readControls();
     if (introVisible && (c.throttle !== 0 || c.steer !== 0)) dismissIntro();
-    step(state, dt, c);
+    const beforeStep = { ...state.player };
+    if (!deathScreen) step(state, dt, c);
+    else deathElapsed += dt;
     const w = state.world;
-    if (fireHeld) { dismissIntro(); fire(state, state.player.heading); }
+    if (!deathScreen && (fireHeld || (state.mode === 'foot' && spaceHeld))) { dismissIntro(); fire(state, state.player.heading); }
     for (const ev of w.law.events) {
       if (ev.t === 'shot') {
         lawView.shot(ev.ox, ev.oz, ev.hx, ev.hz);
@@ -885,7 +915,10 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       else if (ev.t === 'copDown') { toast('Cruiser disabled! +$120', true); audio.noise(0.5, 0.45, 500); }
       else if (ev.t === 'pedDown') audio.blip(200, 0.25, { type: 'sawtooth', slideTo: 90, gain: 0.12 });
       else if (ev.t === 'busted') { toast('BUSTED! You paid the fine and walked free', false); audio.blip(220, 0.5, { type: 'sawtooth', slideTo: 90, gain: 0.2 }); }
-      else if (ev.t === 'wasted') { toast('WASTED! Hospital bills paid', false); audio.blip(160, 0.8, { type: 'sawtooth', slideTo: 50, gain: 0.22 }); }
+      else if (ev.t === 'wasted') {
+        deathScreen = true; deathElapsed = 0; deathPosition = beforeStep;
+        hud.showOverlay({ title: 'Wasted', lines: ['Press Enter or Space to restart at the hospital.'] });
+        toast('WASTED! Hospital bills paid', false); audio.blip(160, 0.8, { type: 'sawtooth', slideTo: 50, gain: 0.22 }); }
       else if (ev.t === 'stars') { if (ev.stars > lastStars) { toast(`Wanted level ${ev.stars}!`, false); audio.blip(880, 0.12, { type: 'square', gain: 0.12 }); audio.blip(660, 0.18, { type: 'square', delay: 0.12, gain: 0.12 }); } else if (ev.stars === 0) toast('Wanted level cleared', true); lastStars = ev.stars; }
       else if (ev.t === 'pickup') { toast(`${WEAPONS[ev.weapon].name} picked up`, true); audio.blip(520, 0.08, { type: 'square', gain: 0.12 }); audio.blip(780, 0.1, { type: 'square', delay: 0.08, gain: 0.12 }); }
       else if (ev.t === 'switch') audio.blip(420, 0.05, { type: 'square', gain: 0.08 });
@@ -991,17 +1024,29 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     const f = focus(state);
 
     // Player (hidden while driving).
-    playerRoot.setEnabled(!driving);
+    playerRoot.setEnabled(!driving || driving.kind === 'bike');
     playerRoot.position.set(state.player.x, 0.2, state.player.z);
     playerRoot.rotation.y = state.player.heading + PED_YAW;
-    playAnim(Math.hypot(c.throttle, c.steer) > 0.1 && !driving ? (c.run ? 'run' : 'walk') : 'idle');
+    playerRoot.rotation.z = 0;
+    if (driving?.kind === 'bike') {
+      playerRoot.position.set(driving.x, 0.35, driving.z - Math.cos(driving.heading) * 0.15);
+      playerRoot.rotation.y = driving.heading;
+      playerRoot.rotation.z = -c.steer * Math.min(0.17, Math.abs(driving.speed) * 0.012);
+      playAnim('sit');
+    } else if (deathScreen) {
+      playerRoot.position.set(deathPosition.x, 0.2, deathPosition.z);
+      playerRoot.rotation.y = deathPosition.heading;
+      player.fall(deathElapsed);
+    }
+    else playAnim(Math.hypot(c.throttle, c.steer) > 0.1 && !driving ? (c.run ? 'run' : 'walk') : 'idle');
 
     // Officers on foot: run, stand and shoot, or lie where they fell.
+    const visibleOfficers = [...w.law.officers,...w.patrol.officers];
     officerActors.forEach((a, i) => {
-      const o = w.law.officers[i];
+      const o = visibleOfficers[i];
       a.root.setEnabled(!!o);
       if (!o) return;
-      if (o.hp <= 0) { a.root.position.set(o.x, 0.32, o.z); a.root.rotation.set(-Math.PI / 2, o.heading, 0); a.anims[a.current]?.pause(); return; }
+      if (o.hp <= 0) { a.root.position.set(o.x, 0.32, o.z); a.root.rotation.y = o.heading; a.fall(state.time - o.downAt); return; }
       a.root.rotation.x = 0;
       if (a.current && a.anims[a.current]?.isPlaying === false) a.anims[a.current]?.restart();
       a.root.position.set(o.x, 0.2, o.z);
@@ -1020,8 +1065,8 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       if (lying) {
         // Fallen: laid flat where they were hit, animation frozen.
         a.root.position.set(p.x, 0.32, p.z);
-        a.root.rotation.set(-Math.PI / 2, p.heading + PED_YAW, 0);
-        a.anims[a.current]?.pause();
+        a.root.rotation.y = p.heading + PED_YAW;
+        a.fall(state.time - diedAt!);
         corpseFlag.add(i);
         continue;
       }
@@ -1165,7 +1210,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       Cash: `$${state.cash}`, Best: `$${best}`, Time: clockText(w.hour),
       ...(rain > 0.15 ? { Sky: rain > 0.6 ? '🌧 Rain' : '🌦 Showers' } : {}),
       ...(wst > 0 ? { Wanted: '★'.repeat(wst) + '☆'.repeat(5 - wst) } : {}),
-      HP: `${Math.max(0, Math.ceil(w.law.health))}`,
+      HP: deathScreen ? '0' : `${Math.max(0, Math.ceil(w.law.health))}`,
       ...(w.law.armor > 0 ? { Armour: `${Math.ceil(w.law.armor)}` } : {}),
       ...(driving ? {} : { [WEAPONS[w.law.weapon].name]: WEAPONS[w.law.weapon].melee ? 'melee' : w.law.reload > 0 ? 'reload…' : `${w.law.ammo}/${w.law.reserve}` }),
       ...(driving ? { Speed: `${Math.round(Math.abs(driving.speed) * 3.6)} km/h` } : {}),
@@ -1184,7 +1229,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     title: 'HARBOR CITY',
     lines: ui.touchEnabled
       ? ['Left stick: walk & drive · ENTER: get in/out of a car', 'Drive to a yellow marker to take a delivery job', 'Touch the stick to start']
-      : ['WASD / arrows: move & drive · Shift: run', 'E: enter / exit car · Space: handbrake · X/F: fire · Q or 1-4: weapon · R: reload', 'Drive to a yellow marker to take a job · X: fire · R: reload · Press any key'],
+      : ['WASD / arrows: move & drive · Shift: run', 'E: enter / exit car · Space: fire on foot / handbrake driving · X: fire · Q or 1-4: weapon · R: reload', 'Drive to a yellow marker to take a job · X: fire · R: reload · Press any key'],
   });
 
   return {
@@ -1192,6 +1237,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       engine.stopRenderLoop();
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onCombatBlur);
       window.removeEventListener('pointerdown', onPointer);
       canvas.removeEventListener('pointerdown', onDown);
       window.removeEventListener('pointermove', onMove);
@@ -1203,6 +1249,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       audio.dispose();
       input.dispose();
       ui.dispose();
+      storesView.dispose();
       scene.dispose();
       hud.dispose();
     },
@@ -1210,6 +1257,9 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       const a = state.world.missions.active;
       const dv = controlledVehicle(state);
       return {
+        patrol: {cars:state.world.patrol.cars.map(c=>({x:c.x,z:c.z})),officers:state.world.patrol.officers.map(o=>({x:o.x,z:o.z}))},
+        stores: STORES, ownedVehicles:[...state.ownedVehicles],
+        weaponPickups: state.weaponPickups.map(p => ({weapon:p.weapon,x:p.x,z:p.z,taken:p.taken})),
         supplies: state.supplies.map((k) => ({ kind: k.kind, x: k.x, z: k.z, taken: k.taken })),
         towers: state.towers.map((t) => ({ model: t.model, x: t.x, z: t.z, h: Math.round(t.h) })),
         mode: state.mode, cash: state.cash, crashes: state.crashes, x: focus(state).x, z: focus(state).z,
@@ -1222,7 +1272,9 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
         spots: state.world.missions.spots.map((s) => ({ x: s.x, z: s.z, kind: s.kind })),
         rain: state.world.rain, muted: audio.muted(), shop: { x: state.world.shop.x, z: state.world.shop.z },
         paintedCars: Object.keys(save.paint).length, upgrades: state.upgrades, garage: { x: state.world.garage.x, z: state.world.garage.z },
-        law: { heat: state.world.law.heat, stars: starsNow(state.world.law), health: state.world.law.health, armor: state.world.law.armor, weapon: state.world.law.weapon, owned: { ...state.world.law.owned }, ammo: state.world.law.ammo, reserve: state.world.law.reserve, cops: state.world.law.cops.map((q) => ({ x: q.x, z: q.z, hp: q.hp })), officers: state.world.law.officers.map((q) => ({ x: q.x, z: q.z, hp: q.hp })), kills: state.world.law.kills, busted: state.world.law.busted, wasted: state.world.law.wasted },
+        deathScreen, law: { heat: state.world.law.heat, stars: starsNow(state.world.law), health: state.world.law.health, armor: state.world.law.armor, weapon: state.world.law.weapon, owned: { ...state.world.law.owned }, ammo: state.world.law.ammo, reserve: state.world.law.reserve, cops: state.world.law.cops.map((q) => ({ x: q.x, z: q.z, hp: q.hp })), officers: state.world.law.officers.map((q) => ({ x: q.x, z: q.z, hp: q.hp })), kills: state.world.law.kills, busted: state.world.law.busted, wasted: state.world.law.wasted },
+        rider: { visible: playerRoot.isEnabled(), animation: player.current, x: playerRoot.position.x, z: playerRoot.position.z },
+        fallenPeds: state.world.peds.slice(0, peds.length).flatMap((q, i) => state.world.law.dead[q.id] === undefined ? [] : [{id:q.id,x:q.x,z:q.z,tilt:peds[i]!.root.rotation.x}]),
         peds3: state.world.peds.slice(0, 12).map((q) => ({ id: q.id, x: q.x, z: q.z })),
         signal: { x: signalFor('x', state.time), z: signalFor('z', state.time) }, orbit: orbitYaw, pitch: orbitLift, soundOn: engineV !== null,
       };

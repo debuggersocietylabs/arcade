@@ -1,3 +1,5 @@
+import { createPatrols, stepPatrols, type Patrols } from './patrols';
+import { bodyOf, bodyContact, circleBodyContact } from './collision';
 import { Rng } from '@shared/rng';
 import { START_HOUR, DAY_SECONDS } from './daynight';
 import { createMissions, stepMissions, type MissionState } from './missions';
@@ -24,6 +26,7 @@ export interface WorldExtras {
   shop: Shop;
   garage: Garage;
   law: Law;
+  patrol: Patrols;
   /** Cars taken from AI drivers this session. */
   hijacks?: number;
 }
@@ -42,6 +45,7 @@ export function createExtras(seed: number, _s: State): WorldExtras {
     shop: createShop(),
     garage: createGarage(),
     law: createLaw(),
+    patrol: createPatrols(),
   };
 }
 
@@ -55,7 +59,8 @@ export function stepWorld(s: State, dt: number): void {
   const obstacles = s.vehicles.map((v) => ({ x: v.x, z: v.z, r: VEHICLE_SPECS[v.kind].radius }));
   if (s.mode === 'foot') obstacles.push({ x: s.player.x, z: s.player.z, r: 0.8 });
   stepTraffic(w.traffic, w.rng, dt, obstacles, s.time);
-  stepPeds(w.peds, dt, w.rng, s.vehicles.filter((v) => Math.abs(v.speed) > 3).map((v) => ({ x: v.x, z: v.z, r: 5 })));
+  stepPeds(w.peds.filter(p => w.law.dead[p.id] === undefined), dt, w.rng, s.vehicles.filter((v) => Math.abs(v.speed) > 3).map((v) => ({ x: v.x, z: v.z, r: 5 })));
+  stepPatrols(s,dt);
   shoveByTraffic(s, f);
   stepLaw(s, dt);
   s.cash += stepMissions(w.missions, w.rng, dt, f, s.crashes, s.time);
@@ -64,22 +69,21 @@ export function stepWorld(s: State, dt: number): void {
 /** Player vehicle vs traffic: bump apart; heavy hits count as crashes. */
 function shoveByTraffic(s: State, f: { x: number; z: number }): void {
   const v = s.mode === 'driving' ? s.vehicles.find((o) => o.id === s.vehicleId) : undefined;
-  for (const t of s.world.traffic) {
-    const r = v ? VEHICLE_SPECS[v.kind].radius : 0.5;
-    const dx = f.x - t.x, dz = f.z - t.z, d = Math.hypot(dx, dz), min = r + 1.6;
-    if (d >= min || d < 1e-6) continue;
-    const push = min - d;
-    t.x -= (dx / d) * push * 0.5;
-    t.z -= (dz / d) * push * 0.5;
+  for (const t of [...s.world.traffic,...s.world.patrol.cars]) {
+    const trafficBody = bodyOf(t);
+    const contact = v ? bodyContact(bodyOf(v), trafficBody) : circleBodyContact(f, 0.35, trafficBody);
+    if (!contact) continue;
+    const push = contact.depth;
+    t.x -= contact.x * push * 0.5; t.z -= contact.z * push * 0.5;
     t.speed = Math.max(0, t.speed - 6);
     if (v) {
-      v.x += (dx / d) * push * 0.5;
-      v.z += (dz / d) * push * 0.5;
+      v.x += contact.x * push * 0.5;
+      v.z += contact.z * push * 0.5;
       if (Math.abs(v.speed) > 8) s.crashes++;
       v.speed *= 0.55;
     } else {
-      s.player.x += (dx / d) * push;
-      s.player.z += (dz / d) * push;
+      s.player.x += contact.x * push;
+      s.player.z += contact.z * push;
     }
     clampWorld(v ?? s.player);
   }
