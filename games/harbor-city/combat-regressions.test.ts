@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { createState, step } from './logic';
-import { killPed } from './law';
+import { addHeat, killPed } from './law';
 
 it('keeps a fallen pedestrian at the impact point while other pedestrians keep walking', () => {
   const s = createState(1);
@@ -20,8 +20,8 @@ it('spawns an armed response at one star that pursues and shoots the player', ()
   s.world.peds = [];
   s.world.traffic = [];
   let shot = false, officerSeen = false, closest = Infinity, hurt = false;
+  addHeat(s.world.law, 1.2);
   for (let i = 0; i < 600; i++) {
-    s.world.law.heat = 1.2;
     s.world.law.cops = [];
     step(s, 0.05);
     officerSeen ||= s.world.law.officers.length > 0;

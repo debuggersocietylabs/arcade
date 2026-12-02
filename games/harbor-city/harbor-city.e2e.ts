@@ -221,7 +221,7 @@ test('harbor-city: desktop pickup and Space firing, visible motorcycle rider and
     vehicles:{kind:string;x:number;z:number}[];
     law:{ammo:number;weapon:string;owned:Record<string,boolean>};
     deathScreen:boolean;
-    rider:{visible:boolean;animation:string};
+    rider:{visible:boolean;animation:string;hipHeight:number};
   };
   const desktop = () => page.evaluate(()=>window.__arcade!.game!.getState!() as Desktop);
   const pickup=(await desktop()).weaponPickups.find(p=>p.weapon==='smg')!;
@@ -236,12 +236,13 @@ test('harbor-city: desktop pickup and Space firing, visible motorcycle rider and
   const bike=(await desktop()).vehicles.find(v=>v.kind==='bike')!;
   await cmd(page,`tp:${bike.x+1.4},${bike.z}`);
   await page.keyboard.press('KeyE');
-  await expect.poll(async()=>(await desktop()).rider.animation).toBe('sit');
+  await expect.poll(async()=>(await desktop()).rider.animation).toBe('drive');
   expect((await desktop()).rider.visible).toBe(true);
   await page.keyboard.press('KeyE');
   await cmd(page,'hp:0');
   await expect.poll(async()=>(await desktop()).deathScreen).toBe(true);
   await expect(page.getByRole('heading',{name:'Wasted',exact:true})).toBeVisible();
+  await expect.poll(async()=>(await desktop()).rider.hipHeight,{timeout:20000}).toBeLessThan(0.6);
   await page.keyboard.press('Enter');
   await expect.poll(async()=>(await desktop()).deathScreen).toBe(false);
   expect(await page.evaluate(()=>window.__arcade!.errors)).toEqual([]);

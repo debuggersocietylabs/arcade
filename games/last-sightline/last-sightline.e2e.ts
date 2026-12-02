@@ -43,7 +43,7 @@ test('desktop hold zoom, Z toggle, Space shot feedback and persistent falling bo
   await page.goto('/games/last-sightline/');
   await page.getByRole('button',{name:/Start pursuit/}).click();
   const current = () => page.evaluate(()=>window.__arcade!.game!.getState!() as {
-    zoomed:boolean; shotCount:number; fallen:{x:number;z:number;tilt:number}[];
+    zoomed:boolean; shotCount:number; fallen:{x:number;z:number;hipHeight:number}[];
     actors:{kind:string;x:number;y:number;pose:number[]|undefined}[];
   });
   await expect.poll(async()=>(await current()).actors.filter(a=>a.kind==='hostile').length).toBe(2);
@@ -64,11 +64,40 @@ test('desktop hold zoom, Z toggle, Space shot feedback and persistent falling bo
   const target = (await current()).actors.find(a=>a.kind==='hostile')!;
   const viewport = page.viewportSize()!;
   await page.mouse.move(target.x*viewport.width,target.y*viewport.height);
+  await page.mouse.down();
   await page.keyboard.press('Space');
+  await page.mouse.up();
   await expect.poll(async()=>(await current()).fallen.length).toBe(1);
   expect((await current()).shotCount).toBe(1);
   const body = (await current()).fallen[0]!;
-  await expect.poll(async()=>(await current()).fallen[0]!.tilt,{timeout:15000}).toBeLessThan(-1.5);
+  await expect.poll(async()=>(await current()).fallen[0]!.hipHeight,{timeout:15000}).toBeLessThan(0.5);
   expect((await current()).fallen[0]!.x).toBe(body.x);
   expect((await current()).fallen[0]!.z).toBe(body.z);
+});
+
+test('scope centres the off-centre cursor direction, follows mouse motion and keeps crosshairs fixed', async ({page}) => {
+  test.setTimeout(120_000);
+  await page.goto('/games/last-sightline/');
+  await page.getByRole('button',{name:/Start pursuit/}).click();
+  const snapshot=()=>page.evaluate(()=>window.__arcade!.game!.getState!() as {sightDirection:number[];zoomed:boolean;aim:{x:number;y:number};camera:{yaw:number;pitch:number};shotCount:number;effects:{count:number;debris:number}});
+  await page.mouse.move(850,380);
+  const before=await snapshot();
+  await page.keyboard.press('KeyZ');
+  const scoped=await snapshot();
+  expect(scoped.zoomed).toBe(true);
+  expect(scoped.aim).toEqual({x:0.5,y:0.5});
+  expect(scoped.camera.yaw).toBeGreaterThan(before.camera.yaw);
+  for (let i=0;i<3;i++) expect(scoped.sightDirection[i]).toBeCloseTo(before.sightDirection[i]!,4);
+  await expect(page.locator('.ow-scope')).toBeVisible();
+  const bounds=await page.locator('.ow-scope').boundingBox();
+  await page.mouse.move(900,400);
+  expect((await snapshot()).camera.yaw).toBeGreaterThan(scoped.camera.yaw);
+  expect((await snapshot()).aim).toEqual({x:0.5,y:0.5});
+  expect(await page.locator('.ow-scope').boundingBox()).toEqual(bounds);
+  await page.keyboard.press('Space');
+  expect((await snapshot()).effects.count).toBe(1);
+  expect((await snapshot()).effects.debris).toBeGreaterThan(0);
+  expect((await snapshot()).shotCount).toBe(1);
+  await expect.poll(async()=>(await snapshot()).effects.debris,{timeout:20000}).toBe(0);
+  expect(await page.evaluate(()=>window.__arcade!.errors)).toEqual([]);
 });

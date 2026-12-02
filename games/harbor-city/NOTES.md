@@ -79,7 +79,7 @@ The work queue is **[BACKLOG.md](BACKLOG.md)** (realism overhaul first, then map
 
 ## Known issues
 - Towers: facade orientation is a guess (quarter-turns in `PLAN`); street-level entrances are not modelled/enterable; tower collision is a plain box; no night window-lighting variety (uniform emissive). Low quality shows generic slabs, not the library models.
-- Weapons are carried at the side (hand pose is the idle animation); barrel direction is not aligned and there is no aiming/shooting animation. Officers have no aim/shoot animation. Drive-bys are not possible yet.
+- Pistol aiming/firing/reload and officer firing use retargeted Quaternius clips. Finger grips, two-handed SMG/shotgun poses, and barrel alignment still need refinement. Drive-bys are not possible yet.
 - Minimap does not draw the harbor (base map covers the street grid only). Piers are decorative (the world clamps at the quay edge). Traffic/pedestrians do not enter the harbor.
 - Police chase uses grid routing only: they can lose you on the quay and bunch up behind containers.
 - Paint multiplies the CC0 texture so colours are approximate (windows tint too). Cash coins respawn on reload (spawn coin = +$70 each load).
@@ -90,3 +90,9 @@ The work queue is **[BACKLOG.md](BACKLOG.md)** (realism overhaul first, then map
 - Wheel spin disabled on library cars. Truck and motorcycle model scale/orientation unverified visually.
 - Stick overlaps the minimap when `?touch=1` is forced on a wide desktop window (phones are fine).
 - Status is `playable` (missions, touch, ambient life, sound all exist).
+
+## 2026-12-02 · Wanted persistence and animation quality
+
+New crimes reset the search timer, peaceful time no longer counts as hidden pursuit time, and cooling starts only after 18 unseen seconds. Added exact-threshold regressions and a browser test that verifies dispatch after a single heat increase. Authored CC0 Quaternius death, jogging, sprint, pistol and driving clips now use the existing adult Rocketbox rigs. Walk/run movement is 2/5.5 m/s, with animation rates matched to travel speed. Muzzle bloom and impact debris replace long luminous tracers.
+
+Remaining: dedicated motorcycle lean/handlebar and finger-grip poses, two-handed weapon clips, animation blending, and better police navigation around the harbor. Driving uses an authored car-driving pose as an interim bike pose.

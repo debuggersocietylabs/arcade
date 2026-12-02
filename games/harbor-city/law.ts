@@ -39,6 +39,8 @@ export const AUTO_AIM = 0.38; // radians either side of the facing direction
 export const COP_HP = 100;
 export const COP_RADIUS = 2.0;
 export const BUST_TIME = 2.4;
+/** Dispatch/search grace after each crime, before an unseen suspect can lose heat. */
+export const SEARCH_GRACE = 18;
 export const PISTOL_DAMAGE = 24;
 
 export const starsOf = (heat: number) => STAR_THRESHOLDS.filter((t) => heat >= t).length;
@@ -91,7 +93,10 @@ export function createLaw(): Law {
 }
 
 export const stars = (l: Law) => starsOf(l.heat);
-export const addHeat = (l: Law, amount: number) => { l.heat = Math.min(14, Math.max(0, l.heat + amount)); };
+export const addHeat = (l: Law, amount: number) => {
+  l.heat = Math.min(14, Math.max(0, l.heat + amount));
+  if (amount > 0) l.hiddenT = 0;
+};
 
 const idx = (c: number) => Math.max(0, Math.min(BLOCKS, Math.round((c + HALF) / PITCH)));
 const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -311,7 +316,7 @@ function respawn(s: State, penalty: number): void {
   s.vehicleId = null; s.mode = 'foot';
   s.player.x = 0; s.player.z = -6; s.player.heading = 0;
   s.cash -= Math.min(s.cash, penalty);
-  l.cops = []; l.officers = []; l.heat = 0; l.health = MAX_HEALTH; l.armor = 0; l.reload = 0; l.bustT = 0; l.lastStars = 0;
+  l.cops = []; l.officers = []; l.heat = 0; l.health = MAX_HEALTH; l.armor = 0; l.reload = 0; l.bustT = 0; l.hiddenT = 0; l.lastStars = 0;
 }
 
 export function stepLaw(s: State, dt: number): void {
@@ -395,10 +400,9 @@ export function stepLaw(s: State, dt: number): void {
   let officerClose = false;
   for (const o of l.officers) if (o.hp > 0) { const d = Math.hypot(o.x - f.x, o.z - f.z); nearest = Math.min(nearest, d); if (d < 2.6) officerClose = true; }
 
-  // Heat cools down when no cop has had eyes on you for a while.
-  l.hiddenT = nearest > 70 ? l.hiddenT + dt : 0;
-  if (l.heat > 0 && l.hiddenT > 4) addHeat(l, -0.4 * dt);
-  else if (l.heat > 0 && l.cops.length === 0 && l.officers.length === 0) addHeat(l, -0.15 * dt);
+  // Heat cools after an uninterrupted search grace outside the response range.
+  l.hiddenT = l.heat > 0 && nearest > 70 ? l.hiddenT + dt : 0;
+  if (l.heat > 0 && l.hiddenT > SEARCH_GRACE) addHeat(l, -0.4 * dt);
 
   // Arrest: a cruiser right beside you while you are on foot or stopped.
   const still = !drv || Math.abs(drv.speed) < 3;

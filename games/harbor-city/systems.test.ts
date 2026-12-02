@@ -50,14 +50,15 @@ describe('camera-relative walking', () => {
     s.vehicles = []; // Isolate camera-relative movement from the parked spawn car's bumper.
     s.player = { x: 0, z: 0, heading: 0 };
     for (let i = 0; i < 40; i++) step(s, 0.02, { ...NO_CONTROLS, steer: 1, camHeading: 0 });
-    expect(s.player.x).toBeGreaterThan(2);
-    expect(Math.abs(s.player.z)).toBeLessThan(2.5);
+    expect(s.player.x).toBeGreaterThan(1.4); // 0.8 s at the revised 2 m/s walk speed, allowing the initial turn.
+    expect(Math.abs(s.player.z)).toBeLessThan(0.4);
     // With the camera looking along +X, "forward" is +X.
     const s2 = createState(1);
     s2.vehicles = [];
     s2.player = { x: 0, z: 0, heading: 0 };
     for (let i = 0; i < 60; i++) step(s2, 0.02, { ...NO_CONTROLS, throttle: 1, camHeading: Math.PI / 2 });
-    expect(s2.player.x).toBeGreaterThan(3);
+    expect(s2.player.x).toBeGreaterThan(2.2);
+    expect(Math.abs(s2.player.z)).toBeLessThan(0.4);
   });
   it('tank controls still work without camHeading', () => {
     const s = createState(1);

@@ -8,7 +8,7 @@ Mouse or arrows aim, hold mouse/trackpad to scope, Z toggles scope, and Space fi
 
 ## Assets and animation
 
-Reuse Harbor City's tower pack, people library and retargeted walk/run animations, street props, vehicles, sky and surface textures. Shared asset credits are linked in the game. The current asset library was sufficient for this pass.
+Reuse Harbor City's tower pack, people library and retargeted walk/run animations, street props, vehicles, sky and surface textures. Shared asset credits are linked in the game. Quaternius UAL1 Standard action clips were added to the shared library, retargeted offline onto both Rocketbox rigs.
 
 ## Known issues and next work
 
@@ -17,4 +17,10 @@ Reuse Harbor City's tower pack, people library and retargeted walk/run animation
 - [ ] Refine dedicated aiming and weapon-grip poses.
 - [ ] Add an authored hostage scenario after an appropriate paired animation is available.
 - [ ] Profile performance and touch input on a physical phone.
-- [x] Add tracer, impact flash, shot audio and procedural falling motion.
+- [x] Replace line tracers and laser dot with muzzle bloom/impact debris; use an authored skeleton collapse.
+- [x] Centre the scope on the pointer direction on entry; mouse movement pans the scoped camera beneath fixed crosshairs.
+- [ ] Blend between locomotion and action clips, refine finger grips and weapon orientation.
+
+## 2026-12-02 · Scope and action animation pass
+
+Z or holding the primary mouse button scopes onto the direction under the cursor, then mouse deltas pan the view with centred crosshairs. The laser has been removed. Brief lens recoil, muzzle bloom, impact debris and audio provide firing feedback without a continuous bullet line. Running uses an imported jogging clip matched to escape speed; death is sampled to its final pose and bodies stay at their impact locations. Browser regressions cover scope direction preservation, mouse panning, scope position, firing effects, bone motion and final pelvis height.

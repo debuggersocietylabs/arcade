@@ -20,6 +20,7 @@ export interface Actor {
   /** Switch animation (looping); no-op when already playing. */
   play(name: string, speed?: number): void;
   fall(seconds: number): void;
+  action(name: string): void;
 }
 
 export interface PeopleLibrary {
@@ -28,9 +29,11 @@ export interface PeopleLibrary {
 
 /** Load the character files and the shared animation sets once; spawn() then stamps out animated people. */
 export async function loadPeople(scene: Scene, skins: string[], lod = false): Promise<PeopleLibrary> {
-  const [maleAnim, femaleAnim] = await Promise.all([
+  const [maleAnim, femaleAnim, maleActions, femaleActions] = await Promise.all([
     loadModel(scene, assetUrl('animations/male.glb')),
     loadModel(scene, assetUrl('animations/female.glb')),
+    loadModel(scene, assetUrl('animations/male-actions.glb')),
+    loadModel(scene, assetUrl('animations/female-actions.glb')),
   ]);
   const containers = new Map<string, AssetContainer>();
   await Promise.all(skins.map(async (s) => { containers.set(s, await loadModel(scene, assetUrl(`characters/${s}${lod ? '.lod' : ''}.glb`))); }));
@@ -42,27 +45,55 @@ export async function loadPeople(scene: Scene, skins: string[], lod = false): Pr
       const root = new TransformNode(name, scene);
       (entries.rootNodes[0] as TransformNode).parent = root;
       const anims = retarget((female ? femaleAnim : maleAnim).animationGroups, entries);
-      const actor: Actor = {
-        root, anims, current: '', female,
-        play(n, speed = 1) {
-          root.rotation.x = 0;
-          if (actor.current === n) { anims[n]?.speedRatio !== speed && (anims[n]!.speedRatio = speed); return; }
-          if (actor.current) anims[actor.current]?.stop();
-          actor.current = n;
-          const g = anims[n];
-          if (g) { g.speedRatio = speed; g.start(true); }
-        },
-        fall(seconds) {
-          for (const group of Object.values(anims)) group.pause();
-          actor.current = 'fallen';
-          const t = Math.min(1, Math.max(0, seconds / 0.7));
-          root.rotation.x = -Math.PI / 2 * (t * t * (3 - 2 * t));
-          root.position.y = 0.2 + 0.7 * Math.sin(t * Math.PI) - 0.04 * t;
-        },
-      };
+      Object.assign(anims, retarget((female ? femaleActions : maleActions).animationGroups, entries));
+      anims.run = anims.jog!;
+      const actor = createActor(root, anims, female);
       return actor;
     },
   };
+}
+
+/** Manage loops, finite actions and deterministic death sampling for one instantiated rig. */
+export function createActor(root: TransformNode, anims: Record<string, AnimationGroup>, female: boolean): Actor {
+  let oneShot: AnimationGroup | undefined;
+  const actor: Actor = {
+    root, anims, current: '', female,
+    play(n, speed = 1) {
+      root.rotation.x = 0;
+      if (oneShot?.isPlaying) return;
+      oneShot = undefined;
+      const group = anims[n];
+      if (!group) return;
+      if (actor.current === n) { group.speedRatio = speed; return; }
+      if (actor.current) (actor.current === 'fallen' ? anims.fall : anims[actor.current])?.stop();
+      actor.current = n;
+      const g = anims[n];
+      if (g) { g.speedRatio = speed; g.start(true); }
+    },
+    action(name) {
+      const group = anims[name];
+      if (!group || actor.current === 'fallen') return;
+      for (const g of new Set(Object.values(anims))) g.stop();
+      oneShot = group;
+      actor.current = name;
+      group.start(false);
+    },
+    fall(seconds) {
+      const group = anims.fall!;
+      if (actor.current !== 'fallen') {
+        for (const g of new Set(Object.values(anims))) g.stop();
+        oneShot = undefined;
+        group.start(false);
+        group.pause();
+        actor.current = 'fallen';
+      }
+      root.rotation.x = 0;
+      // Sample the authored clip by simulation time, retaining its final skeleton pose.
+      const fps = group.targetedAnimations[0]?.animation.framePerSecond ?? 30;
+      group.goToFrame(Math.min(group.to, group.from + Math.max(0, seconds) * fps));
+    },
+  };
+  return actor;
 }
 
 /** Attach a metre-scaled prop to the animated right hand, compensating for the rig's units. */
