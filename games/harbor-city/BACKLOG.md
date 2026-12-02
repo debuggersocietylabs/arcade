@@ -140,3 +140,9 @@ This file is the work queue for every Harbor City session. Read it first, tick w
 - [x] Normal police cars and walking patrols respond to crime.
 - [x] Add a longer browser session and multi-seed mixed-input simulations.
 - [ ] Add authored store interiors and more vehicle dealer stock.
+
+## 2026-12-02 animation and wanted follow-up
+- [x] Fix wanted levels clearing immediately after a long peaceful session; reset crime search grace and test one-shot dispatch.
+- [x] Add licensed authored death, jog, sprint, pistol aim/fire/reload and driving clips for both adult rigs.
+- [x] Replace full-length weapon shot lines with brief muzzle bloom and impact debris.
+- [ ] Dedicated motorcycle handlebar/lean poses and two-handed weapon grips; blend animation transitions.

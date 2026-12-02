@@ -51,7 +51,8 @@ describe('on foot', () => {
     const a = emptyWorld(), b = emptyWorld();
     go(a, 1, { throttle: 1 });
     go(b, 1, { throttle: 1, run: true });
-    expect(a.player.z).toBeGreaterThan(4);
+    expect(a.player.z).toBeCloseTo(2, 1);
+    expect(b.player.z).toBeCloseTo(5.5, 1);
     expect(b.player.z).toBeGreaterThan(a.player.z);
     go(a, 0.5, { steer: 1 });
     expect(a.player.heading).toBeGreaterThan(0.5);
@@ -140,6 +141,8 @@ describe('vehicles', () => {
 
   it('keeps cars inside the world', () => {
     const s = emptyWorld();
+    // Isolate world-boundary physics from run-overs, traffic crashes and police arrests.
+    s.world.peds = []; s.world.traffic = [];
     enterCar(s);
     go(s, 40, { throttle: 1 });
     const car = s.vehicles.find((v) => v.id === s.vehicleId)!;

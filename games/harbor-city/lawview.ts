@@ -1,4 +1,4 @@
-// View layer for law & combat: police cruisers with sirens, the pistol in hand, tracers and muzzle flash.
+// View layer for law & combat: police cruisers with sirens, the pistol in hand, muzzle bloom and impact debris.
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -10,6 +10,7 @@ import { emissiveMaterial } from '@shared/engine';
 import type { Actor } from './people';
 import type { State } from './logic';
 import { WEAPON_ORDER, type WeaponId } from './law';
+import { createShotEffects } from './shot-effects';
 
 export const POLICE_POOL = 7;
 export interface LawView {
@@ -20,7 +21,7 @@ export interface LawView {
   makePickup(weapon: WeaponId): TransformNode;
 }
 
-export function createLawView(scene: Scene, state: State, policeModel: AssetContainer, weaponModels: Record<WeaponId, AssetContainer>, player: Actor, glowExclude: (m: Mesh) => void): LawView {
+export function createLawView(scene: Scene, state: State, policeModel: AssetContainer, weaponModels: Record<WeaponId, AssetContainer>, player: Actor, _glowExclude: (m: Mesh) => void): LawView {
   const redMat = emissiveMaterial(scene, 'siren-red', '#ff2020');
   const blueMat = emissiveMaterial(scene, 'siren-blue', '#2a55ff');
   redMat.disableLighting = true; blueMat.disableLighting = true;
@@ -68,26 +69,11 @@ export function createLawView(scene: Scene, state: State, policeModel: AssetCont
   for (const id of WEAPON_ORDER) { held[id].setEnabled(false); if (hand) held[id].parent = hand; }
   let gunFixed = false;
 
-  const tracerMat = emissiveMaterial(scene, 'tracer', '#fff2b0');
-  tracerMat.disableLighting = true;
-  const tracer = MeshBuilder.CreateBox('tracer', { width: 0.05, height: 0.05, depth: 1 }, scene);
-  tracer.material = tracerMat; tracer.isPickable = false; tracer.setEnabled(false);
-  const flash = MeshBuilder.CreateSphere('muzzle', { diameter: 0.5, segments: 5 }, scene);
-  flash.material = tracerMat; flash.isPickable = false; flash.setEnabled(false);
-  glowExclude(tracer);
-  let tracerLife = 0;
-
+  const effects = createShotEffects(scene);
   return {
     shot(ox, oz, hx, hz) {
-      const len = Math.hypot(hx - ox, hz - oz);
-      tracer.position.set((ox + hx) / 2, 1.25, (oz + hz) / 2);
-      tracer.rotation.y = Math.atan2(hx - ox, hz - oz);
-      tracer.scaling.z = Math.max(0.3, len);
-      tracer.setEnabled(true);
-      flash.position.set(ox, 1.25, oz);
-      flash.scaling.setAll(0.7 + Math.random() * 0.6);
-      flash.setEnabled(true);
-      tracerLife = 0.07;
+      const direction = new Vector3(hx-ox,0,hz-oz).normalize();
+      effects.fire(new Vector3(ox,1.25,oz).add(direction.scale(0.65)),new Vector3(hx,1.1,hz));
     },
     makePickup(weapon) {
       const n = instance(weapon, 'pick');
@@ -103,7 +89,7 @@ export function createLawView(scene: Scene, state: State, policeModel: AssetCont
         if (s.x > 1e-4) { for (const id of WEAPON_ORDER) held[id].scaling.setAll(1 / s.x); gunFixed = true; }
       }
       for (const id of WEAPON_ORDER) held[id].setEnabled(onFoot && !!hand && law.weapon === id);
-      if (tracerLife > 0) { tracerLife -= dt; if (tracerLife <= 0) { tracer.setEnabled(false); flash.setEnabled(false); } }
+      effects.update(dt);
       // Sirens: alternate red and blue.
       const phase = Math.floor(t * 6) % 2;
       redMat.emissiveColor = new Color3(1, 0.1, 0.1).scale(phase ? 1 : 0.15);

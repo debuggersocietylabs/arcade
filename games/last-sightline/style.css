@@ -51,9 +51,17 @@ body:has(.overwatch) .hud-stats span { padding: 4px 8px; font-size: 16px; backgr
 }
 .overwatch [hidden] { display: none !important; }
 
-.ow-reticle { border-color: #ff675c; box-shadow: 0 0 6px #ff443366; }
-.ow-reticle::after { background: #ff675c; }
-.overwatch::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(circle at center, transparent 36%, #03080dc9 76%); transition: opacity .12s; }
-.overwatch.ow-scoped::after { opacity: 1; }
-.overwatch.ow-fired { box-shadow: inset 0 0 70px #ffd99a8a; }
+
+.ow-reticle { width: 18px; height: 18px; border: 0; border-radius: 0; box-shadow: none; background: linear-gradient(#eee8 0 0) center / 1px 100% no-repeat, linear-gradient(#eee8 0 0) center / 100% 1px no-repeat; }
+.ow-reticle::after { display: none; }
+.ow-scoped .ow-reticle { display: none; }
+.ow-scope { display: none; position: absolute; left: 50%; top: 50%; width: min(78vw, 78vh); aspect-ratio: 1; transform: translate(-50%, -50%); border: 10px solid #11161b; border-radius: 50%; box-shadow: 0 0 0 100vmax #030609f7, inset 0 0 28px 6px #07151aa6; overflow: hidden; }
+.ow-scoped .ow-scope { display: block; }
+.ow-scope-lines { position: absolute; inset: 0; background: linear-gradient(#151b1de8 0 0) center / 1px 100% no-repeat, linear-gradient(#151b1de8 0 0) center / 100% 1px no-repeat; }
+.ow-scope-lines i, .ow-scope-lines b { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 34%; height: 11px; background: repeating-linear-gradient(90deg, #151b1de8 0 1px, transparent 1px 12.5%); }
+.ow-scope-lines b { transform: translate(-50%, -50%) rotate(90deg); }
+.ow-scope-lines span { position: absolute; bottom: 17%; width: 100%; text-align: center; font: 10px monospace; letter-spacing: .2em; color: #17251f; text-shadow: 0 0 3px #fff8; }
+.ow-fired .ow-scope-lines { animation: rifle-kick .18s ease-out; }
+@keyframes rifle-kick { from { transform: translateY(7px); filter: blur(1px); } to { transform: translateY(0); filter: none; } }
 .ow-card, .ow-actions { z-index: 2; }
+body:has(.overwatch) .hud-stats { z-index: 2; }

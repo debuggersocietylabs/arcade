@@ -36,8 +36,8 @@ describe('wanted level', () => {
   it('heat fades when police lose sight of you, and they go away', () => {
     const s = fresh();
     addHeat(s.world.law, 1);
-    s.world.law.hiddenT = 10;
-    for (let i = 0; i < 400; i++) { s.world.law.cops = []; stepLaw(s, 0.05); }
+    s.world.law.hiddenT = 18;
+    for (let i = 0; i < 400; i++) { s.world.law.cops = []; s.world.law.officers = []; stepLaw(s, 0.05); }
     expect(s.world.law.heat).toBe(0);
   });
   it('busts a player on foot when a cruiser sits next to them', () => {
@@ -198,4 +198,25 @@ it('walking onto a kit heals once, armour kit only when needed', () => {
   s.player.x = armor.x; s.player.z = armor.z;
   step(s, 0.05, NO_CONTROLS);
   expect(s.world.law.armor).toBe(60);
+});
+
+
+it('a new crime after a long peaceful session retains wanted status through dispatch', () => {
+  const s = fresh();
+  for (let i=0;i<1200;i++) stepLaw(s,0.05);
+  expect(s.world.law.hiddenT).toBe(0);
+  // Exactly at the first-star threshold used to drop below it on the next frame.
+  addHeat(s.world.law,0.6);
+  for (let i=0;i<300;i++) {
+    s.world.law.cops=[]; s.world.law.officers=[];
+    stepLaw(s,0.05);
+    expect(starsOf(s.world.law.heat)).toBe(1);
+  }
+  addHeat(s.world.law,0.3);
+  expect(s.world.law.hiddenT).toBe(0);
+  for (let i=0;i<300;i++) {
+    s.world.law.cops=[]; s.world.law.officers=[];
+    stepLaw(s,0.05);
+    expect(starsOf(s.world.law.heat)).toBe(1);
+  }
 });

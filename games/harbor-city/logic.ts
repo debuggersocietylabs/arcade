@@ -24,8 +24,8 @@ export const roadLine = (j: number) => (j - BLOCKS / 2) * PITCH;
 export const blockCenter = (i: number) => (i - (BLOCKS - 1) / 2) * PITCH;
 
 // ---- tuning ----
-export const WALK_SPEED = 5;
-export const RUN_SPEED = 9;
+export const WALK_SPEED = 2;
+export const RUN_SPEED = 5.5;
 export const FOOT_TURN = 2.8;
 export const PLAYER_RADIUS = 0.5;
 export const CAR_RADIUS = 1.8;

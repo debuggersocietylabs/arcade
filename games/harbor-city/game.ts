@@ -719,7 +719,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   // ---------------- player ----------------
   const player = people.spawn(PLAYER_SKIN, 'player');
   const playerRoot = player.root;
-  const playAnim = (name: string) => player.play(name);
+  const playAnim = (name: string) => player.play(name, name === 'walk' ? 1.25 : 1);
   playAnim('idle');
   const playerBlob = MeshBuilder.CreateDisc('pblob', { radius: 0.7, tessellation: 10 }, scene);
   playerBlob.rotation.x = Math.PI / 2;
@@ -730,6 +730,12 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
 
   const lawView = createLawView(scene, state, policeModel!, { pistol: pistolModel!, smg: smgModel!, shotgun: shotgunModel!, bat: batModel! }, player, (m) => glow?.addExcludedMesh(m));
   let fireHeld = false, spaceHeld = false, sirenT = 0, lastStars = 0;
+  let visualTime = 0;
+  const collapseStarted = new WeakMap<Actor, number>();
+  const collapse = (actor: Actor) => {
+    if (actor.current !== 'fallen') collapseStarted.set(actor, visualTime);
+    actor.fall(visualTime - (collapseStarted.get(actor) ?? visualTime));
+  };
   const toast = (text: string, ok = true) => { state.world.missions.toast = { text, ok, at: state.time }; };
 
   // ---------------- pickups, beacons ----------------
@@ -891,26 +897,29 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   };
 
   engine.runRenderLoop(() => {
-    const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
+    const frameSeconds = Math.min(1, engine.getDeltaTime() / 1000);
+    const dt = Math.min(frameSeconds, 0.05);
+    visualTime += frameSeconds;
     frame++;
     storesView.update();
     const c = readControls();
     if (introVisible && (c.throttle !== 0 || c.steer !== 0)) dismissIntro();
     const beforeStep = { ...state.player };
     if (!deathScreen) step(state, dt, c);
-    else deathElapsed += dt;
+    else deathElapsed += frameSeconds;
     const w = state.world;
     if (!deathScreen && (fireHeld || (state.mode === 'foot' && spaceHeld))) { dismissIntro(); fire(state, state.player.heading); }
     for (const ev of w.law.events) {
       if (ev.t === 'shot') {
-        lawView.shot(ev.ox, ev.oz, ev.hx, ev.hz);
+        if (state.mode === 'foot' && ev.weapon === 'pistol') player.action('pistol_fire');
+        if (ev.weapon !== 'bat') lawView.shot(ev.ox, ev.oz, ev.hx, ev.hz);
         if (ev.weapon === 'bat') { audio.noise(0.08, 0.25, 700); if (ev.hit !== 'miss') audio.blip(140, 0.1, { type: 'square', slideTo: 60, gain: 0.2 }); }
         else if (ev.weapon === 'shotgun') { audio.noise(0.3, 0.8, 1500); audio.blip(110, 0.2, { type: 'square', slideTo: 40, gain: 0.3 }); }
         else if (ev.weapon === 'smg') { audio.noise(0.07, 0.4, 3200); audio.blip(260, 0.06, { type: 'square', slideTo: 80, gain: 0.16 }); }
         else { audio.noise(0.14, 0.55, 2600); audio.blip(190, 0.11, { type: 'square', slideTo: 55, gain: 0.22 }); }
       } else if (ev.t === 'click') audio.blip(900, 0.04, { type: 'square', gain: 0.1 });
-      else if (ev.t === 'reload') { audio.blip(300, 0.06, { type: 'square', gain: 0.1 }); audio.blip(450, 0.08, { type: 'square', delay: 0.9, gain: 0.1 }); toast('Reloading…', true); }
-      else if (ev.t === 'copShot') { lawView.shot(ev.ox, ev.oz, ev.hx, ev.hz); audio.noise(0.12, 0.4, 2400); }
+      else if (ev.t === 'reload') { if (state.mode === 'foot' && w.law.weapon === 'pistol') player.action('pistol_reload'); audio.blip(300, 0.06, { type: 'square', gain: 0.1 }); audio.blip(450, 0.08, { type: 'square', delay: 0.9, gain: 0.1 }); toast('Reloading…', true); }
+      else if (ev.t === 'copShot') { const index = [...w.law.officers,...w.patrol.officers].findIndex(o=>Math.hypot(o.x-ev.ox,o.z-ev.oz)<0.5); officerActors[index]?.action('pistol_fire'); lawView.shot(ev.ox, ev.oz, ev.hx, ev.hz); audio.noise(0.12, 0.4, 2400); }
       else if (ev.t === 'officerDown') { toast('Officer down! +$60', true); audio.blip(200, 0.25, { type: 'sawtooth', slideTo: 90, gain: 0.12 }); }
       else if (ev.t === 'copDown') { toast('Cruiser disabled! +$120', true); audio.noise(0.5, 0.45, 500); }
       else if (ev.t === 'pedDown') audio.blip(200, 0.25, { type: 'sawtooth', slideTo: 90, gain: 0.12 });
@@ -1032,13 +1041,13 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       playerRoot.position.set(driving.x, 0.35, driving.z - Math.cos(driving.heading) * 0.15);
       playerRoot.rotation.y = driving.heading;
       playerRoot.rotation.z = -c.steer * Math.min(0.17, Math.abs(driving.speed) * 0.012);
-      playAnim('sit');
+      playAnim('drive');
     } else if (deathScreen) {
       playerRoot.position.set(deathPosition.x, 0.2, deathPosition.z);
       playerRoot.rotation.y = deathPosition.heading;
       player.fall(deathElapsed);
     }
-    else playAnim(Math.hypot(c.throttle, c.steer) > 0.1 && !driving ? (c.run ? 'run' : 'walk') : 'idle');
+    else playAnim(Math.hypot(c.throttle, c.steer) > 0.1 && !driving ? (c.run ? 'sprint_action' : 'walk') : state.world.law.weapon === 'bat' ? 'idle' : 'pistol_aim');
 
     // Officers on foot: run, stand and shoot, or lie where they fell.
     const visibleOfficers = [...w.law.officers,...w.patrol.officers];
@@ -1046,12 +1055,11 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       const o = visibleOfficers[i];
       a.root.setEnabled(!!o);
       if (!o) return;
-      if (o.hp <= 0) { a.root.position.set(o.x, 0.32, o.z); a.root.rotation.y = o.heading; a.fall(state.time - o.downAt); return; }
+      if (o.hp <= 0) { a.root.position.set(o.x, 0.2, o.z); a.root.rotation.y = o.heading; collapse(a); return; }
       a.root.rotation.x = 0;
-      if (a.current && a.anims[a.current]?.isPlaying === false) a.anims[a.current]?.restart();
       a.root.position.set(o.x, 0.2, o.z);
       a.root.rotation.y = o.heading;
-      a.play(o.moving ? 'run' : 'idle');
+      a.play(o.moving ? 'sprint_action' : 'pistol_aim');
     });
 
     // Pedestrians: the first N walk with real animation; far ones are hidden and paused.
@@ -1063,17 +1071,17 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       a.root.setEnabled(near && (!lying || state.time - diedAt! < 25));
       if (!near) continue;
       if (lying) {
-        // Fallen: laid flat where they were hit, animation frozen.
-        a.root.position.set(p.x, 0.32, p.z);
+        // Sample the authored collapse at the impact point, then hold its final pose.
+        a.root.position.set(p.x, 0.2, p.z);
         a.root.rotation.y = p.heading + PED_YAW;
-        a.fall(state.time - diedAt!);
+        collapse(a);
         corpseFlag.add(i);
         continue;
       }
       if (corpseFlag.delete(i)) { a.root.rotation.x = 0; a.anims[a.current]?.restart(); }
       a.root.position.set(p.x, 0.2, p.z);
       a.root.rotation.y = p.heading + PED_YAW;
-      a.play(p.speed > 0 ? 'walk' : 'idle', 0.9 + (i % 5) * 0.08);
+      a.play(p.speed > 0 ? 'walk' : 'idle', p.speed > 0 ? p.speed / 1.6 : 1);
     }
 
     // Pickups and beacons.
@@ -1262,7 +1270,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
         weaponPickups: state.weaponPickups.map(p => ({weapon:p.weapon,x:p.x,z:p.z,taken:p.taken})),
         supplies: state.supplies.map((k) => ({ kind: k.kind, x: k.x, z: k.z, taken: k.taken })),
         towers: state.towers.map((t) => ({ model: t.model, x: t.x, z: t.z, h: Math.round(t.h) })),
-        mode: state.mode, cash: state.cash, crashes: state.crashes, x: focus(state).x, z: focus(state).z,
+        time: state.time, mode: state.mode, cash: state.cash, crashes: state.crashes, x: focus(state).x, z: focus(state).z,
         heading: focus(state).heading, speed: dv?.speed ?? 0, canEnter: nearestEnterable(state) !== undefined,
         vehicle: dv?.kind ?? null, hour: state.world.hour, quality: lowQuality ? 'low' : 'high',
         traffic: state.world.traffic.length, hijacks: state.world.hijacks ?? 0, peds: state.world.peds.length,
@@ -1273,7 +1281,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
         rain: state.world.rain, muted: audio.muted(), shop: { x: state.world.shop.x, z: state.world.shop.z },
         paintedCars: Object.keys(save.paint).length, upgrades: state.upgrades, garage: { x: state.world.garage.x, z: state.world.garage.z },
         deathScreen, law: { heat: state.world.law.heat, stars: starsNow(state.world.law), health: state.world.law.health, armor: state.world.law.armor, weapon: state.world.law.weapon, owned: { ...state.world.law.owned }, ammo: state.world.law.ammo, reserve: state.world.law.reserve, cops: state.world.law.cops.map((q) => ({ x: q.x, z: q.z, hp: q.hp })), officers: state.world.law.officers.map((q) => ({ x: q.x, z: q.z, hp: q.hp })), kills: state.world.law.kills, busted: state.world.law.busted, wasted: state.world.law.wasted },
-        rider: { visible: playerRoot.isEnabled(), animation: player.current, x: playerRoot.position.x, z: playerRoot.position.z },
+        rider: { visible: playerRoot.isEnabled(), animation: player.current, hipHeight: playerRoot.getChildTransformNodes(false).find(n=>n.name==='Bip01_Pelvis')?.getAbsolutePosition().y, x: playerRoot.position.x, z: playerRoot.position.z },
         fallenPeds: state.world.peds.slice(0, peds.length).flatMap((q, i) => state.world.law.dead[q.id] === undefined ? [] : [{id:q.id,x:q.x,z:q.z,tilt:peds[i]!.root.rotation.x}]),
         peds3: state.world.peds.slice(0, 12).map((q) => ({ id: q.id, x: q.x, z: q.z })),
         signal: { x: signalFor('x', state.time), z: signalFor('z', state.time) }, orbit: orbitYaw, pitch: orbitLift, soundOn: engineV !== null,

@@ -60,3 +60,9 @@ Tags: `[idea]` new game idea · `[game:<slug>]` work on an existing game · `[bu
 - [x] [game:harbor-city] v1: day/night, CC0 models, facades, traffic, pedestrians, delivery jobs, minimap, touch overlay, camera collision. (2026-11-28)
 - [x] [game:harbor-city] v0 foundation: procedural city, on-foot movement, enterable/drivable cars, cash pickups. (2026-11-26)
 - [x] [idea] Neon Runner (3D lane runner), first playable game. (2026-11-20)
+
+## Completed 2026-12-02 · Scope and animation quality
+- [x] [bug] [game:harbor-city] Prevent immediate wanted clearing after peaceful play; test sustained dispatch from a single crime.
+- [x] [game:harbor-city] [game:last-sightline] Add licensed authored action clips, persistent skeletal collapse, matched locomotion, muzzle bloom and impact debris.
+- [x] [game:last-sightline] Cursor-directed scope entry, mouse panning, fixed crosshairs and current-camera shot detection.
+- [ ] [game:harbor-city] [game:last-sightline] Blend animation transitions and refine finger grips/two-handed weapons; dedicated motorcycle handlebar and lean pose.

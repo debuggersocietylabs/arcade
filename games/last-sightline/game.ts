@@ -2,9 +2,8 @@ import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Camera } from '@babylonjs/core/Cameras/camera';
 import { Vector3, Matrix } from '@babylonjs/core/Maths/math.vector';
 import { Viewport } from '@babylonjs/core/Maths/math.viewport';
-import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { createAudio } from '@shared/audio';
-import { createScene, emissiveMaterial } from '@shared/engine';
+import { createScene } from '@shared/engine';
 import { addCreditsLink, assetUrl } from '@shared/library';
 import { loadModel } from '@shared/models';
 import { getHighScore, submitHighScore } from '@shared/storage';
@@ -14,6 +13,7 @@ import type { Mode, Run, Target, Weapon } from './logic';
 import { createCity, cameraSpot, streetFocus } from './city';
 import { equipHand, loadPeople } from '../harbor-city/people';
 import { along, escapeRoutes, escapeSpeed, sidewalkRoutes } from './street';
+import { createShotEffects } from '../harbor-city/shot-effects';
 import './style.css';
 
 const slug = 'last-sightline';
@@ -52,6 +52,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
   ui.className = 'overwatch';
   ui.innerHTML = `
     <div class="ow-markers"></div>
+    <div class="ow-scope" aria-hidden="true"><div class="ow-scope-lines"><i></i><b></b><span>3× · MRAD</span></div></div>
     <div class="ow-reticle" aria-hidden="true" hidden></div>
     <div class="ow-card">
       <p class="ow-kicker">HARBOR CITY · ROOFTOP</p>
@@ -90,7 +91,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     const skin = kind === 'hostile' ? (index === 0 ? 'male-adult-05' : 'business-male-01') : skins[(index - 2) % skins.length]!;
     const person = people.spawn(skin, `pedestrian-${index}`);
     const actor = person.root;
-    person.play(kind === 'hostile' ? 'run' : 'walk', kind === 'hostile' ? 0.95 : 0.8);
+    person.play(kind === 'hostile' ? 'run' : 'walk', kind === 'hostile' ? escapeSpeed / 2.9 : (0.85 + (index % 4) * 0.1) / 1.6);
     if (kind === 'hostile') equipHand(person, pistol);
     const shadow = city.shadow(`pedestrian-shadow-${index}`);
     const marker = document.createElement('button');
@@ -106,29 +107,39 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
   let run: Run | undefined;
   let zoomed = false, zoomHeld = false;
   let shotLife = 0, shotCount = 0;
-  const laserMaterial = emissiveMaterial(scene, 'laser red', '#ff594d');
-  const tracerMaterial = emissiveMaterial(scene, 'bullet light', '#fff0b0');
-  const laserDot = MeshBuilder.CreateSphere('aim laser', { diameter: 0.075, segments: 6 }, scene);
-  laserDot.material = laserMaterial;
-  laserDot.isPickable = false;
-  const tracer = MeshBuilder.CreateBox('bullet tracer', { width: 0.025, height: 0.025, depth: 1 }, scene);
-  tracer.material = tracerMaterial;
-  tracer.isPickable = false;
-  tracer.setEnabled(false);
-  const impact = MeshBuilder.CreateSphere('impact', { diameter: 0.22, segments: 5 }, scene);
-  impact.material = tracerMaterial;
-  impact.isPickable = false;
-  impact.setEnabled(false);
+  const effects = createShotEffects(scene);
+  let wasScoped = false;
+  let pointerPosition = { x: 0.5, y: 0.5 };
+  function aimRay(x: number, y: number) {
+    camera.getViewMatrix(true);
+    camera.getProjectionMatrix(true);
+    return scene.createPickingRay(x * engine.getRenderWidth() * engine.getHardwareScalingLevel(), y * engine.getRenderHeight() * engine.getHardwareScalingLevel(), Matrix.Identity(), camera);
+  }
   function aimPoint() {
-    const ray = scene.createPickingRay(aim.x * engine.getRenderWidth() * engine.getHardwareScalingLevel(), aim.y * engine.getRenderHeight() * engine.getHardwareScalingLevel(), Matrix.Identity(), camera);
-    const picked = scene.pickWithRay(ray, mesh => mesh.isPickable && mesh !== laserDot && mesh !== tracer && mesh !== impact);
-    return picked?.pickedPoint ?? ray.origin.add(ray.direction.scale(45));
+    const ray = aimRay(aim.x, aim.y);
+    return scene.pickWithRay(ray, mesh => mesh.isPickable)?.pickedPoint ?? ray.origin.add(ray.direction.scale(80));
+  }
+  function pan(dx: number, dy: number) {
+    const ray = aimRay(0.5 + dx, 0.5 + dy);
+    camera.setTarget(camera.position.add(ray.direction.scale(100)));
+    camera.rotation.x = Math.max(-0.1, Math.min(1.35, camera.rotation.x));
+    camera.getViewMatrix(true);
   }
   function applyZoom() {
     const enabled = zoomed || zoomHeld;
+    if (enabled && !wasScoped) {
+      // Centre the rifle on the exact direction under the pointer before changing FOV.
+      const ray = aimRay(aim.x, aim.y);
+      camera.setTarget(camera.position.add(ray.direction.scale(100)));
+      aim = { x: 0.5, y: 0.5 };
+    }
+    wasScoped = enabled;
     camera.fov = enabled ? 0.48 : 1.18;
+    camera.getViewMatrix(true);
+    camera.getProjectionMatrix(true);
     zoomButton.setAttribute('aria-pressed', String(enabled));
     ui.classList.toggle('ow-scoped', enabled);
+    canvas.style.cursor = run?.phase === 'active' ? 'none' : '';
   }
   let statusClock = 0;
   let aim = { x: 0.5, y: 0.5 };
@@ -177,8 +188,11 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     city.lighting(16.4);
     aim = { x: 0.5, y: 0.5 };
     movementTime = 0;
+    camera.setTarget(streetFocus);
+    pointerPosition = { x: 0.5, y: 0.5 };
+    wasScoped = false;
     for (const actor of actors) {
-      actor.cooldown = 0; actor.downAt = -1; actor.person.play(actor.kind === 'hostile' ? 'run' : 'walk', actor.kind === 'hostile' ? 0.95 : 0.8);
+      actor.cooldown = 0; actor.downAt = -1; actor.person.play(actor.kind === 'hostile' ? 'run' : 'walk', actor.kind === 'hostile' ? escapeSpeed / 2.9 : (0.85 + (actors.indexOf(actor) % 4) * 0.1) / 1.6);
       actor.respawns = 0;
     }
     zoomed = false; zoomHeld = false; applyZoom();
@@ -197,6 +211,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     const best = submitHighScore(slug, run.score);
     result.textContent = `${run.phase === 'cleared' ? 'Mission cleared' : run.phase === 'failed' ? 'Run failed' : 'Run ended'}. Score ${run.score} · Best ${best} · +${payout} credits`;
     actions.hidden = cross.hidden = true;
+    zoomed = zoomHeld = false; applyZoom();
     hud.setStats({});
     panel.hidden = false;
     armory();
@@ -216,8 +231,22 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     finish();
   }, events);
 
+  function projectBounds(a: (typeof actors)[number], transform: Matrix) {
+    const project = (y: number) => Vector3.Project(a.actor.position.add(new Vector3(0, y, 0)), identity, transform, viewport);
+    const head = project(1.85);
+    const feet = project(0);
+    a.x = (feet.x + head.x) / 2;
+    a.y = (feet.y + head.y) / 2;
+    a.top = head.y;
+    a.bottom = feet.y;
+    a.active = a.cooldown <= 0 && a.x > 0.01 && a.x < 0.99 && a.y > 0 && a.y < 1;
+  }
+
   function shot(touch = false, marked?: (typeof actors)[number]) {
     if (!run || run.phase !== 'active') return;
+    // Input may pan or zoom between render frames. Hit tests must use the current camera.
+    const transform = camera.getViewMatrix(true).multiply(camera.getProjectionMatrix(true));
+    for (const a of actors) if (a.downAt < 0) projectBounds(a, transform);
     const hit = marked?.active ? marked : pickTarget(actors, aim, canvas.clientWidth, canvas.clientHeight, touch);
     const outcome = fire(run, hit?.kind);
     if (outcome === 'cooldown') return;
@@ -227,15 +256,13 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
       hit.downAt = idle;
     }
     const destination = hit ? hit.actor.position.add(new Vector3(0, 1, 0)) : aimPoint();
-    const origin = camera.position.add(new Vector3(0.16, -0.18, 0.45));
-    tracer.position.copyFrom(origin.add(destination).scale(0.5));
-    tracer.scaling.z = Vector3.Distance(origin, destination);
-    tracer.lookAt(destination);
-    tracer.setEnabled(true);
-    impact.position.copyFrom(destination);
-    impact.setEnabled(true);
+    const direction = destination.subtract(camera.position).normalize();
+    const origin = camera.position.add(direction.scale(1.4)).add(camera.getDirection(Vector3.Right()).scale(0.18)).add(new Vector3(0, -0.14, 0));
+    effects.fire(origin, destination);
     shotLife = 0.18;
     shotCount++;
+    ui.classList.remove('ow-fired');
+    void ui.offsetWidth;
     ui.classList.add('ow-fired');
     audio.unlock(); audio.noise(0.15, 0.4, 2000); audio.blip(95, 0.12, { slideTo: 35, gain: 0.18 });
     feedback.textContent = outcome === 'hostile' ? 'Hostile stopped · +40' : outcome === 'civilian' ? 'Civilian hit · −50' : 'Miss · −5';
@@ -245,7 +272,12 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
 
   function pointer(event: PointerEvent) {
     const rect = canvas.getBoundingClientRect();
-    aim = { x: clamp((event.clientX - rect.left) / rect.width), y: clamp((event.clientY - rect.top) / rect.height) };
+    const next = { x: clamp((event.clientX - rect.left) / rect.width), y: clamp((event.clientY - rect.top) / rect.height) };
+    if (wasScoped && event.pointerType !== 'touch') {
+      pan(next.x - pointerPosition.x, next.y - pointerPosition.y);
+      aim = { x: 0.5, y: 0.5 };
+    } else aim = next;
+    pointerPosition = next;
   }
   for (const actor of actors) {
     actor.marker.addEventListener('pointerdown', (event) => {
@@ -279,16 +311,11 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
   engine.runRenderLoop(() => {
     const elapsed = document.hidden ? 0 : Math.min(1, engine.getDeltaTime() / 1000);
     const dt = Math.min(0.1, elapsed);
-    idle += dt;
+    idle += elapsed;
     shotLife = Math.max(0, shotLife - dt);
-    if (shotLife === 0) { tracer.setEnabled(false); impact.setEnabled(false); ui.classList.remove('ow-fired'); }
-    laserDot.setEnabled(run?.phase === 'active');
-    if (run?.phase === 'active') {
-      laserDot.position.copyFrom(aimPoint());
-      const distance = Vector3.Distance(camera.position, laserDot.position);
-      laserDot.setEnabled(distance > 3);
-      laserDot.scaling.setAll(Math.min(1, distance / 15));
-    }
+    effects.update(dt);
+    if (shotLife === 0) ui.classList.remove('ow-fired');
+    camera.fov = (wasScoped ? 0.48 : 1.18) + shotLife * 0.1;
     if (run?.phase === 'active') {
       movementTime += dt;
       const cooldown = run.cooldown;
@@ -299,8 +326,10 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     const active = run?.phase === 'active';
     const time = run ? movementTime : idle % 12;
     city.moveTraffic(time);
-    aim.x = clamp(aim.x + (Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'))) * dt * 0.42);
-    aim.y = clamp(aim.y + (Number(keys.has('ArrowDown')) - Number(keys.has('ArrowUp'))) * dt * 0.42);
+    const dx = (Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'))) * dt * 0.42;
+    const dy = (Number(keys.has('ArrowDown')) - Number(keys.has('ArrowUp'))) * dt * 0.42;
+    if (wasScoped) { if (dx || dy) pan(dx, dy); aim = { x: 0.5, y: 0.5 }; }
+    else { aim.x = clamp(aim.x + dx); aim.y = clamp(aim.y + dy); }
     cross.style.left = `${aim.x * 100}%`;
     cross.style.top = `${aim.y * 100}%`;
     const transform = camera.getViewMatrix().multiply(camera.getProjectionMatrix());
@@ -328,17 +357,10 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
       a.actor.rotation.y = position.yaw;
       a.shadow.position.set(position.x, 0.14, position.z);
       a.shadow.setEnabled(a.cooldown <= 0);
-      const project = (y: number) => Vector3.Project(a.actor.position.add(new Vector3(0, y, 0)), identity, transform, viewport);
-      const head = project(1.85);
-      const feet = project(0);
-      a.x = (feet.x + head.x) / 2;
-      a.y = (feet.y + head.y) / 2;
-      a.top = head.y;
-      a.bottom = feet.y;
-      a.active = a.cooldown <= 0 && a.x > 0.01 && a.x < 0.99 && a.y > 0 && a.y < 1;
+      projectBounds(a, transform);
       a.marker.hidden = !active || !a.active || a.kind === 'civilian';
-      a.marker.style.left = `${head.x * 100}%`;
-      a.marker.style.top = `${head.y * 100}%`;
+      a.marker.style.left = `${a.x * 100}%`;
+      a.marker.style.top = `${a.top * 100}%`;
     }
     if (active && (statusClock += dt) > 0.18) {
       const { mode, score, casualties, hits, cooldown, time } = run!;
@@ -361,7 +383,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
       hud.dispose();
     },
     getState() {
-      return { zoomed: zoomed || zoomHeld, shotCount, shotVisible: shotLife > 0, fallen: actors.filter(a => a.downAt >= 0).map(a => ({kind:a.kind, x:a.actor.position.x,z:a.actor.position.z, tilt:a.actor.rotation.x})), phase: run?.phase ?? 'menu', run: run && { ...run }, credits: profile.credits, equipped: profile.equipped,
+      return { sightDirection: aimRay(aim.x, aim.y).direction.asArray(), aim: { ...aim }, camera: { pitch: camera.rotation.x, yaw: camera.rotation.y }, effects: effects.state(), zoomed: zoomed || zoomHeld, shotCount, shotVisible: shotLife > 0, fallen: actors.filter(a => a.downAt >= 0).map(a => ({kind:a.kind, x:a.actor.position.x,z:a.actor.position.z, tilt:a.actor.rotation.x, hipHeight:a.person.root.getChildTransformNodes(false).find(n=>n.name==='Bip01_Pelvis')?.getAbsolutePosition().y})), phase: run?.phase ?? 'menu', run: run && { ...run }, credits: profile.credits, equipped: profile.equipped,
         actors: actors.filter(a => a.active).map(({ kind, x, y, actor, person }) => ({ kind, x, y, world: { x: actor.position.x, z: actor.position.z }, animation: person.current, pose: person.root.getChildTransformNodes(false).find(n => n.name === 'Bip01_R_Calf')?.rotationQuaternion?.asArray() })) };
     },
   };
