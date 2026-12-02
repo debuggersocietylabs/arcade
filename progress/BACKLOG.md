@@ -7,6 +7,8 @@ Format: `- [ ] [tag] description` → mark done with `- [x]` and move to **Done*
 Tags: `[idea]` new game idea · `[game:<slug>]` work on an existing game · `[bug]` defect · `[infra]` shell/tooling/CI.
 
 ## Ideas for new games
+- [x] [idea] **Plaza Rinse** (3D): pressure-wash a snowy plaza before the lamps come on, never soaking passers-by. Built 2026-12-02 → games/plaza-rinse. Spec: progress/ideas/2026-12-02-plaza-rinse.md
+- [ ] [game:plaza-rinse] Ice patches, salt-spreader, daily seed, reactive soaked pedestrians, carols.
 - [x] [idea] **Detour Duty** (3D): drop traffic cones to steer cars around sudden sinkholes. Built 2026-11-30. Spec: progress/ideas/2026-11-30-detour-duty.md
 - [ ] [bug] [game:detour-duty] On a 390px-wide phone the four score boxes overlap the "← Arcade" link (found 2026-11-30).
 - [ ] [game:detour-duty] Buildings are plain textured boxes; use the library's building sets.

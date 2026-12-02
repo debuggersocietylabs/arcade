@@ -1,0 +1,11 @@
+{
+  "slug": "plaza-rinse",
+  "title": "Plaza Rinse",
+  "description": "Pressure-wash a snowy town plaza clean before the evening lamp-lighting while commuters tramp slush everywhere, and never soak a passer-by.",
+  "type": "3d",
+  "status": "playable",
+  "controls": "Mouse: move + hold click · Arrows/WASD + hold Space · touch: drag to spray · M mutes",
+  "emoji": "🧼",
+  "color": "#6fc3ff",
+  "added": "2026-12-02"
+}
