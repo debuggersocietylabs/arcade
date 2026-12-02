@@ -1,3 +1,5 @@
+import { createStoresView } from './stores-view';
+import { purchase, deliverVehicle, STORES, type OfferId } from './stores';
 import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Axis } from '@babylonjs/core/Maths/math.axis';
@@ -36,7 +38,7 @@ import { createSkyDome } from './skydome';
 import { Z_MIN } from './layout';
 import { CONTAINER_COLORS, harborLayout, QUAY_START, WATER_DEPTH } from './harbor';
 import { createLawView } from './lawview';
-import { addHeat, cycleWeapon, fire, startReload, switchWeapon, WEAPONS, WEAPON_ORDER, stars as starsNow } from './law';
+import { addHeat, cycleWeapon, fire, startReload, switchWeapon, giveWeapon, WEAPONS, WEAPON_ORDER, stars as starsNow } from './law';
 import { loadSave, writeSave } from './save';
 import { PAINT_COST, SHOP_RADIUS, tryPaint } from './shop';
 import { GARAGE_RADIUS, buyUpgrade, inGarage, type UpgradeKind, UPGRADE_INFO } from './garage';
@@ -105,6 +107,15 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   // Persisted progress: cash, jobs done and car paint survive reloads.
   const save = loadSave();
   state.cash = save.cash;
+  for (const weapon of save.ownedWeapons) giveWeapon(state.world.law,weapon);
+  if(save.arsenal) {
+    const law=state.world.law;
+    for(const id of WEAPON_ORDER) if(law.owned[id] && save.arsenal[id]) law.stash[id]={...save.arsenal[id]!};
+    if(save.equipped && law.owned[save.equipped]) law.weapon=save.equipped;
+    const slot=save.arsenal[law.weapon];
+    if(slot) {law.ammo=slot.ammo;law.reserve=slot.reserve;}
+  }
+  for (const kind of save.ownedVehicles) if(deliverVehicle(state,kind)) state.ownedVehicles.push(kind);
   state.world.missions.deliveries = save.deliveries;
   state.world.missions.earned = save.earned;
   state.upgrades = { ...save.upgrades };
@@ -655,6 +666,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   canvas.parentElement!.append(muteBtn);
   const credits = addCreditsLink(canvas.parentElement!);
   const onKeyDown = (e: KeyboardEvent) => {
+    if (e.target instanceof HTMLElement && e.target.closest('button, input')) return;
     startAudio();
     if (e.code === 'KeyH') hornHeld = true;
     else if ((e.code === 'Digit1' || e.code === 'Digit2') && !e.repeat && state.mode === 'driving') buy(e.code === 'Digit1' ? 'engine' : 'tires');
@@ -666,11 +678,15 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   };
   const onKeyUp = (e: KeyboardEvent) => { if (e.code === 'KeyH') hornHeld = false; else if (e.code === 'KeyX') fireHeld = false; };
   const flushSave = () => {
-    const key = `${state.cash}|${state.world.missions.deliveries}|${state.world.missions.earned}|${JSON.stringify(save.paint)}|${state.upgrades.engine}${state.upgrades.tires}`;
+    const key = state.world.law.weapon+'|'+state.world.law.ammo+'|'+state.world.law.reserve+'|'+JSON.stringify(state.world.law.owned)+'|'+state.ownedVehicles.join(',')+'|'+`${state.cash}|${state.world.missions.deliveries}|${state.world.missions.earned}|${JSON.stringify(save.paint)}|${state.upgrades.engine}${state.upgrades.tires}`;
     if (key === lastSavedKey) return;
     lastSavedKey = key;
     save.cash = state.cash; save.deliveries = state.world.missions.deliveries; save.earned = state.world.missions.earned;
     save.upgrades = { ...state.upgrades };
+    save.arsenal = Object.fromEntries(WEAPON_ORDER.filter(id=>state.world.law.owned[id]).map(id=>[id,id===state.world.law.weapon?{ammo:state.world.law.ammo,reserve:state.world.law.reserve}:{...state.world.law.stash[id]}]));
+    save.equipped=state.world.law.weapon;
+    save.ownedWeapons = WEAPON_ORDER.filter(id => state.world.law.owned[id]);
+    save.ownedVehicles = [...state.ownedVehicles];
     writeSave(save);
   };
   window.addEventListener('pagehide', flushSave);
@@ -691,7 +707,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   });
 
   // ---------------- police officers on foot ----------------
-  const officerActors: Actor[] = Array.from({ length: lowQuality ? 3 : 6 }, (_, i) => {
+  const officerActors: Actor[] = Array.from({ length: lowQuality ? 5 : 8 }, (_, i) => {
     const a = people.spawn(OFFICER_SKINS[i % 2]!, `officer${i}`);
     a.play('idle'); equipHand(a, pistolModel!); a.root.setEnabled(false);
     return a;
@@ -812,6 +828,11 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     else if (cmd === 'tap' && !ui.touchEnabled) doInteract(); // with the touch overlay, ENTER is a button
     else dismissIntro();
   });
+  const storesView = createStoresView(scene,canvas.parentElement!,state,garageModel!, (id:OfferId) => {
+    const result=purchase(state,id);
+    state.world.missions.toast={text:result.message,ok:result.ok,at:state.time};
+    if (result.ok) flushSave();
+  });
   let touchFireWas = false;
   let deathScreen = false, deathElapsed = 0;
   let deathPosition = { ...state.player };
@@ -869,6 +890,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   engine.runRenderLoop(() => {
     const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
     frame++;
+    storesView.update();
     const c = readControls();
     if (introVisible && (c.throttle !== 0 || c.steer !== 0)) dismissIntro();
     const beforeStep = { ...state.player };
@@ -1016,8 +1038,9 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     else playAnim(Math.hypot(c.throttle, c.steer) > 0.1 && !driving ? (c.run ? 'run' : 'walk') : 'idle');
 
     // Officers on foot: run, stand and shoot, or lie where they fell.
+    const visibleOfficers = [...w.law.officers,...w.patrol.officers];
     officerActors.forEach((a, i) => {
-      const o = w.law.officers[i];
+      const o = visibleOfficers[i];
       a.root.setEnabled(!!o);
       if (!o) return;
       if (o.hp <= 0) { a.root.position.set(o.x, 0.32, o.z); a.root.rotation.y = o.heading; a.fall(state.time - o.downAt); return; }
@@ -1222,6 +1245,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       audio.dispose();
       input.dispose();
       ui.dispose();
+      storesView.dispose();
       scene.dispose();
       hud.dispose();
     },
@@ -1229,6 +1253,8 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       const a = state.world.missions.active;
       const dv = controlledVehicle(state);
       return {
+        patrol: {cars:state.world.patrol.cars.map(c=>({x:c.x,z:c.z})),officers:state.world.patrol.officers.map(o=>({x:o.x,z:o.z}))},
+        stores: STORES, ownedVehicles:[...state.ownedVehicles],
         weaponPickups: state.weaponPickups.map(p => ({weapon:p.weapon,x:p.x,z:p.z,taken:p.taken})),
         supplies: state.supplies.map((k) => ({ kind: k.kind, x: k.x, z: k.z, taken: k.taken })),
         towers: state.towers.map((t) => ({ model: t.model, x: t.x, z: t.z, h: Math.round(t.h) })),

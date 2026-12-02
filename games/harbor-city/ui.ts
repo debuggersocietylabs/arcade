@@ -1,6 +1,7 @@
 import { BLOCK, BLOCKS, HALF, ROAD, blockCenter, type State } from './logic';
 import { JOB_INFO, rankOf } from './missions';
 import { clockText } from './daynight';
+import { STORES } from './stores';
 import { MAX_LEVEL, UPGRADE_INFO, inGarage, nextCost, type UpgradeKind } from './garage';
 import type { Controls } from './logic';
 
@@ -167,6 +168,8 @@ export function createUi(parent: HTMLElement, state: State, onInteract: () => vo
       for (const c of w.law.cops) dot(c.x, c.z, 2.4, c.hp <= 0 ? '#555' : blink ? '#ff3b3b' : '#4a7bff');
       for (const v of s.vehicles) if (!v.occupied) dot(v.x, v.z, 1.8, '#ffb347');
       for (const p of s.pickups) if (!p.taken) dot(p.x, p.z, 1.2, '#7dff8a');
+      dot(STORES.weapons.x,STORES.weapons.z,3.8,'#e6b46b');
+      dot(STORES.vehicles.x,STORES.vehicles.z,3.8,'#72d6bc');
       dot(w.shop.x, w.shop.z, 3.6, '#ff4fd8');
       dot(w.garage.x, w.garage.z, 3.6, '#4cc9f0');
       if (!w.missions.active) for (const sp of w.missions.spots) if (sp.cooldown === 0) dot(sp.x, sp.z, 4, '#ffd166');
@@ -194,7 +197,7 @@ export function createUi(parent: HTMLElement, state: State, onInteract: () => vo
         job.innerHTML = `<b>${JOB_INFO[a.kind].label}${a.waypoints.length > 1 ? ` · stop ${a.index + 1}/${a.waypoints.length}` : ''}</b><span class="t${low ? ' low' : ''}">${Math.max(0, a.timeLeft).toFixed(0)}s</span> · ${d} m · $${a.payout}`;
       } else {
         job.hidden = false;
-        job.innerHTML = `<b>Rank ${rankOf(w.missions.deliveries)} courier · ${w.missions.deliveries} jobs</b>Drive to a <span style="color:#ffd166">yellow marker</span> for a job · <span style="color:#ff4fd8">pink</span> = paint ($60) · <span style="color:#4cc9f0">blue</span> = garage`;
+        job.innerHTML = `<b>Rank ${rankOf(w.missions.deliveries)} courier · ${w.missions.deliveries} jobs</b>Drive to a <span style="color:#ffd166">yellow marker</span> for a job · <span style="color:#ff4fd8">pink</span> = paint ($60) · <span style="color:#4cc9f0">blue</span> = garage · Arms & Motors stores south of spawn`;
       }
       // Garage panel: roll in slowly to buy upgrades (keys 1 / 2 or tap).
       const drv = s.mode === 'driving' ? s.vehicles.find((v) => v.id === s.vehicleId) : undefined;
