@@ -10,13 +10,14 @@ npm run new-game -- my-game --type 2d --title "My Game"
 npm run check               # typecheck + unit tests + build + browser smoke tests
 ```
 
-Adding a game = adding a folder under `games/`. It is built, tested and listed on the landing page automatically.
+Add a game by creating a folder under `games/`. The build lists it on the landing page and generates a static guide at `/guide/<slug>/`. The existing game URL at `/games/<slug>/` opens play directly. The build also writes `sitemap.xml`. If the public domain changes, set `ARCADE_SITE_URL` to the full public base URL when running the Pages build so the canonical links and sitemap use it.
 See [CLAUDE.md](CLAUDE.md) for conventions, [SETUP.md](SETUP.md) for GitHub Pages and scheduled Claude tasks, and `progress/` for the work queue and history.
 
 | Game | Type | |
 | --- | --- | --- |
 | Neon Runner | 3D | Synthwave lane runner |
 | Harbor City | 3D | Open-world city sandbox (work in progress, improved daily) |
+| Last Sightline | 3D | Rooftop pursuit through a crowded Harbor City plaza |
 | Echo Bat | 2D | Sonar-pinged cave flight: light the walls with echoes, fly blind |
 | Hue Hush | 2D | Gecko camouflage: match the drifting carpet colour or dodge sweeping lantern beams |
 | Pulse Pup | 2D | Gravity-pulse sheepdog: pull and push fluffy puffs into the pen, dodge ponds |

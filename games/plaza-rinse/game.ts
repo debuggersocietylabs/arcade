@@ -627,7 +627,10 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     },
     command(name) {
       if (name === 'start') begin();
-      else if (name === 'dusk') state.time = DURATION - 0.5;
+      else if (name === 'dusk') {
+        // The next render still applies normal win/loss rules, even under software WebGL.
+        state.time = DURATION;
+      }
       else if (name === 'mud') { for (let k = 0; k < 40; k++) state.grid.fill(1, k * 150, k * 150 + 150); }
       else if (name === 'walker') { state.nextWalker = 0; }
       else if (name === 'soak') { const w = state.walkers[0]; if (w) { aim.x = w.x; aim.z = w.z; usePointer = false; } }

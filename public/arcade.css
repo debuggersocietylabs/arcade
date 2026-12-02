@@ -1,0 +1,58 @@
+:root { color-scheme: dark; background: #111512; color: #f5f1e7; font: 16px/1.55 system-ui, sans-serif; --muted: #bdc5b8; --line: #3d463c; --lime: #d7eb99; }
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; }
+a { color: inherit; }
+a:focus-visible { outline: 2px solid var(--lime); outline-offset: 4px; }
+.top, main, footer { width: min(1180px, calc(100% - 44px)); margin-inline: auto; }
+.top { min-height: 72px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); gap: 20px; }
+.top a, footer a { text-decoration: none; }
+.top nav { display: flex; gap: clamp(12px, 3vw, 34px); color: var(--muted); font-size: .9rem; }
+.top a:hover, footer a:hover { color: var(--lime); }
+.wordmark { font-size: 1.35rem; font-weight: 800; letter-spacing: -.06em; white-space: nowrap; }
+.wordmark span { color: var(--lime); margin-right: .3em; }
+.intro { padding: clamp(40px, 8vw, 100px) 0 38px; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: clamp(2.7rem, 8.5vw, 7rem); font-weight: 825; letter-spacing: -.08em; line-height: .99; }
+.intro p, .guide-intro p { max-width: 57ch; color: var(--muted); font-size: clamp(1.04rem, 2vw, 1.25rem); margin-top: 20px; }
+section { scroll-margin-top: 20px; }
+main section + section { margin-top: 52px; }
+h2 { font-size: clamp(1.45rem, 2.7vw, 2.1rem); letter-spacing: -.04em; margin-bottom: 13px; }
+h3 { font-size: 1.23rem; letter-spacing: -.025em; line-height: 1.1; }
+.grid { display: grid; gap: 12px; }
+.featured { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.catalog { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.card { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: #1b221c; text-decoration: none; transition: background .15s, border-color .15s; }
+.card:hover { background: #242e25; border-color: var(--accent); }
+.card-text { padding: 17px 18px; flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.card p { color: var(--muted); font-size: .93rem; margin-bottom: 6px; }
+.card-action { color: var(--lime); font-size: .88rem; font-weight: 700; margin-top: auto; }
+.card-action span { margin-left: .3em; }
+.best, .status { color: var(--muted); font-size: .78rem; }
+.game-icon { padding: 13px 18px 0; color: var(--accent); font-size: 1.18rem; }
+.feature { background: #222b22; }
+.feature .card-text { padding: 20px 22px; }
+.feature h3 { font-size: clamp(1.52rem, 3.25vw, 2.6rem); }
+.feature img, .guide-intro img { width: 100%; height: auto; aspect-ratio: 16/9; object-fit: cover; background: #293229; display: block; }
+.feature img { border-bottom: 1px solid var(--line); }
+footer { border-top: 1px solid var(--line); margin-top: 64px; padding: 24px 0 35px; display: flex; flex-wrap: wrap; gap: 9px 20px; color: var(--muted); font-size: .88rem; }
+footer span { margin-right: auto; }
+.guide { padding-top: 25px; }
+.back { color: var(--muted); text-decoration: none; display: inline-block; margin-bottom: 26px; }
+.guide-intro { display: grid; gap: 28px; align-items: center; }
+.guide-intro:has(img) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
+.guide h1 { font-size: clamp(2.7rem, 7vw, 6rem); }
+.guide-intro img { border-radius: 12px; border: 1px solid var(--line); }
+.play { display: inline-flex; align-items: center; gap: 12px; margin-top: 21px; background: var(--lime); color: #1c2415; padding: .68em 1.04em; text-decoration: none; font-weight: 800; border-radius: 6px; }
+.play:hover { background: #f0f9cd; }
+.instructions { margin-top: 42px; max-width: 70ch; }
+.instructions p { margin-bottom: 20px; color: var(--muted); }
+.instructions .legend { border-left: 2px solid var(--accent); padding-left: 13px; }
+@media (max-width: 760px) {
+  .catalog { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .guide-intro:has(img) { grid-template-columns: 1fr; }
+}
+@media (max-width: 530px) {
+  .featured, .catalog { grid-template-columns: 1fr; }
+  .top, main, footer { width: calc(100% - 30px); }
+}
+@media (prefers-reduced-motion: reduce) { .card { transition: none; } }

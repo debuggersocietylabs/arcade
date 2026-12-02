@@ -1,0 +1,11 @@
+{
+  "slug": "last-sightline",
+  "title": "Last Sightline",
+  "description": "Watch a crowded Harbor City plaza from a rooftop. Identify two armed suspects, track them through moving civilians, and stop them before they escape.",
+  "type": "3d",
+  "status": "playable",
+  "controls": "Mouse or arrow keys aim \u00b7 click or Space fires \u00b7 Z toggles zoom \u00b7 tap a target on touch",
+  "emoji": "\u25ce",
+  "color": "#efb66d",
+  "added": "2026-12-02"
+}

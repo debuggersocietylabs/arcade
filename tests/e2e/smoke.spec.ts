@@ -11,8 +11,31 @@ test('arcade landing page lists every game', async ({ page }) => {
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('/');
   await expect(page.locator('a.card')).toHaveCount(slugs.length);
-  for (const slug of slugs) await expect(page.locator(`a.card[href="./games/${slug}/"]`)).toBeVisible();
+  for (const slug of slugs) await expect(page.locator(`a.card[href="./guide/${slug}/"]`)).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('the featured game guides and sitemap work without JavaScript', async ({ browser, request }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  try {
+    const page = await context.newPage();
+    await page.goto('/');
+    const featured = page.locator('#featured a.card');
+    await expect(featured).toHaveCount(2);
+    await expect(featured.first()).toContainText('Harbor City');
+    await expect(featured.last()).toContainText('Last Sightline');
+    await featured.last().click();
+    await expect(page.getByRole('heading', { name: 'Last Sightline' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Controls' })).toBeVisible();
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/guide\/last-sightline\/$/);
+    await expect(page.getByRole('link', { name: 'Play Last Sightline' })).toHaveAttribute('href', '../../games/last-sightline/');
+    const sitemap = await request.get('/sitemap.xml');
+    expect(sitemap.ok()).toBe(true);
+    const xml = await sitemap.text();
+    for (const slug of slugs) expect(xml).toContain(`/guide/${slug}/</loc>`);
+  } finally {
+    await context.close();
+  }
 });
 
 for (const slug of slugs) {
