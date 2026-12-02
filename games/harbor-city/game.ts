@@ -673,10 +673,11 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     else if (/^Digit[1-4]$/.test(e.code) && !e.repeat) switchWeapon(state.world.law, WEAPON_ORDER[Number(e.code.slice(5)) - 1]!);
     else if (e.code === 'KeyQ' && !e.repeat) cycleWeapon(state.world.law, 1);
     else if (e.code === 'KeyX') fireHeld = true;
+    else if (e.code === 'Space') spaceHeld = true;
     else if (e.code === 'KeyR' && !e.repeat) startReload(state.world.law);
     else if (e.code === 'KeyM' && !e.repeat) { audio.setMuted(!audio.muted()); refreshMute(); }
   };
-  const onKeyUp = (e: KeyboardEvent) => { if (e.code === 'KeyH') hornHeld = false; else if (e.code === 'KeyX') fireHeld = false; };
+  const onKeyUp = (e: KeyboardEvent) => { if (e.code === 'KeyH') hornHeld = false; else if (e.code === 'KeyX') fireHeld = false; else if (e.code === 'Space') spaceHeld = false; };
   const flushSave = () => {
     const key = state.world.law.weapon+'|'+state.world.law.ammo+'|'+state.world.law.reserve+'|'+JSON.stringify(state.world.law.owned)+'|'+state.ownedVehicles.join(',')+'|'+`${state.cash}|${state.world.missions.deliveries}|${state.world.missions.earned}|${JSON.stringify(save.paint)}|${state.upgrades.engine}${state.upgrades.tires}`;
     if (key === lastSavedKey) return;
@@ -693,6 +694,8 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   const onPointer = () => startAudio();
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
+  const onCombatBlur = () => { fireHeld = false; spaceHeld = false; };
+  window.addEventListener('blur', onCombatBlur);
   window.addEventListener('pointerdown', onPointer);
   const ENGINE_BASE: Record<VehicleKind, number> = { sedan: 52, hatch: 62, wagon: 46, taxi: 50, truck: 34, bike: 88 };
   let wasInShop = false, lastCrashes = 0, lastToastAt = -1, lastPickups = 0, saveAt = 0, lastSavedKey = '';
@@ -726,7 +729,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   playerBlob.position.y = 0.04;
 
   const lawView = createLawView(scene, state, policeModel!, { pistol: pistolModel!, smg: smgModel!, shotgun: shotgunModel!, bat: batModel! }, player, (m) => glow?.addExcludedMesh(m));
-  let fireHeld = false, sirenT = 0, lastStars = 0;
+  let fireHeld = false, spaceHeld = false, sirenT = 0, lastStars = 0;
   const toast = (text: string, ok = true) => { state.world.missions.toast = { text, ok, at: state.time }; };
 
   // ---------------- pickups, beacons ----------------
@@ -824,7 +827,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   const ui = createUi(canvas.parentElement!, state, doInteract, params.get('touch') === '1', buy, () => cycleWeapon(state.world.law, 1));
   const input = createInput(canvas, (cmd) => {
     if (cmd === 'interact') doInteract();
-    else if (cmd === 'action' && deathScreen) { deathScreen = false; hud.showOverlay(null); }
+    else if (cmd === 'action' && deathScreen) { deathScreen = false; spaceHeld = false; fireHeld = false; hud.showOverlay(null); }
     else if (cmd === 'tap' && !ui.touchEnabled) doInteract(); // with the touch overlay, ENTER is a button
     else dismissIntro();
   });
@@ -897,7 +900,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     if (!deathScreen) step(state, dt, c);
     else deathElapsed += dt;
     const w = state.world;
-    if (!deathScreen && (fireHeld || (state.mode === 'foot' && input.isDown('action')))) { dismissIntro(); fire(state, state.player.heading); }
+    if (!deathScreen && (fireHeld || (state.mode === 'foot' && spaceHeld))) { dismissIntro(); fire(state, state.player.heading); }
     for (const ev of w.law.events) {
       if (ev.t === 'shot') {
         lawView.shot(ev.ox, ev.oz, ev.hx, ev.hz);
@@ -1234,6 +1237,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       engine.stopRenderLoop();
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onCombatBlur);
       window.removeEventListener('pointerdown', onPointer);
       canvas.removeEventListener('pointerdown', onDown);
       window.removeEventListener('pointermove', onMove);
