@@ -49,3 +49,4 @@ body:has(.overwatch) .hud-stats span { padding: 4px 8px; font-size: 16px; backgr
   .overwatch .ow-marker { pointer-events: auto; width: 42px; height: 42px; transform: translate(-50%, -74%); touch-action: manipulation; }
   .overwatch .ow-marker:not(:disabled):hover { background: #131c2440; }
 }
+.overwatch [hidden] { display: none !important; }
