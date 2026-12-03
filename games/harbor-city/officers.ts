@@ -1,8 +1,9 @@
+import {circleBodyContact,type Body} from './collision';
 // Police officers on foot (pure): spawn near a wanted player at 1+ stars, run at them, stop at range and shoot.
 import type { Rng } from '@shared/rng';
 import { resolveBuildings, type Building } from './logic';
 
-export interface Officer { id: number; x: number; z: number; heading: number; hp: number; cooldown: number; moving: boolean; female: boolean; downAt: number }
+export interface Officer { id: number; x: number; z: number; heading: number; hp: number; cooldown: number; moving: boolean; female: boolean; downAt: number; vehicleId?:number;exitTime?:number;exitX?:number;exitZ?:number }
 export const OFFICER_HP = 60;
 export const OFFICER_SPEED = 5.4;
 export const OFFICER_RANGE = 15;
@@ -10,10 +11,11 @@ export const OFFICER_DAMAGE = 7;
 export const OFFICER_RADIUS = 0.5;
 export const OFFICER_LINGER = 10; // seconds a fallen officer stays
 
-export const officerTarget = (stars: number) => [0, 1, 2, 3, 4, 6][Math.min(5, stars)]!;
+export const officerTarget = (stars: number) => [0, 2, 4, 6, 10, 12][Math.min(5, stars)]!;
 
 export interface OfficerCtx {
   buildings: Building[];
+  solids?:Body[];
   time: number;
   rng: Rng;
   /** Player (or their car) position; `inCar` softens the damage. */
@@ -44,14 +46,18 @@ export function stepOfficers(list: Officer[], dt: number, c: OfficerCtx): void {
   for (let i = list.length - 1; i >= 0; i--) {
     const o = list[i]!;
     if (o.hp <= 0) { if (c.time - o.downAt > OFFICER_LINGER) list.splice(i, 1); continue; }
+    if((o.exitTime??0)>0){const left=o.exitTime!;const k=Math.min(1,dt/left);o.x+=(o.exitX!-o.x)*k;o.z+=(o.exitZ!-o.z)*k;o.exitTime=Math.max(0,left-dt);o.moving=true;continue;}
     const dx = c.tx - o.x, dz = c.tz - o.z, d = Math.hypot(dx, dz);
-    if (c.stars < 1 && d > 40) { list.splice(i, 1); continue; }
+    if(c.stars<1){o.moving=false;if(d>40)list.splice(i,1);continue;}
     o.heading = Math.atan2(dx, dz);
     const sees = d < OFFICER_RANGE + 6 && c.clear(o.x, o.z, c.tx, c.tz);
     o.moving = !(sees && d < OFFICER_RANGE) && d > 1.6;
     if (o.moving) {
       const px = o.x, pz = o.z;
-      o.x += (dx / d) * OFFICER_SPEED * dt; o.z += (dz / d) * OFFICER_SPEED * dt;
+      let mx=dx,mz=dz;
+      if(!sees)for(const b of c.solids??[]){const co=Math.cos(b.heading),si=Math.sin(b.heading),lx=(o.x-b.x)*co-(o.z-b.z)*si,lz=(o.x-b.x)*si+(o.z-b.z)*co;if(Math.abs(lx)<b.halfWidth+1&&Math.abs(lz)<b.halfLength+.8){const end=(lz===0?(o.id%2?1:-1):Math.sign(lz))*(b.halfLength+1.2),side=(Math.sign(lx)||1)*(b.halfWidth+.8);mx=b.x+co*side+si*end-o.x;mz=b.z-si*side+co*end-o.z;break;}}
+      const distance=Math.hypot(mx,mz)||1;o.x+=(mx/distance)*OFFICER_SPEED*dt;o.z+=(mz/distance)*OFFICER_SPEED*dt;
+      for(const body of c.solids??[]){const hit=circleBodyContact(o,OFFICER_RADIUS,body);if(hit){o.x+=hit.x*hit.depth;o.z+=hit.z*hit.depth;}}
       if (resolveBuildings(c.buildings, o, OFFICER_RADIUS)) { // slide along walls: try the axes separately
         const nx = o.x, nz = o.z; o.x = nx; o.z = pz;
         if (resolveBuildings(c.buildings, o, OFFICER_RADIUS)) { o.x = px; o.z = nz; if (resolveBuildings(c.buildings, o, OFFICER_RADIUS)) { o.x = px; o.z = pz; } }

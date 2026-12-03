@@ -3,7 +3,7 @@ import type { Cop } from './law';
 import type { Officer } from './officers';
 import type { State } from './logic';
 
-export interface PatrolCar extends TrafficCar, Cop {}
+export type PatrolCar = TrafficCar & Cop;
 export interface PatrolOfficer extends Officer { route: Ped }
 export interface Patrols { cars: PatrolCar[]; officers: PatrolOfficer[]; refill: number; nextId: number }
 

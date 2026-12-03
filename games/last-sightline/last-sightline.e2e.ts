@@ -27,7 +27,7 @@ test('rooftop pursuit animates the crowd and lets the player stop both suspects'
       await page.mouse.move(target.x*viewport.width,(target.top+(target.bottom-target.top)*.15)*viewport.height);
     }
     const target=(await snapshot()).actors.find(a=>a.kind==='hostile'&&!a.covered)!;
-    await page.mouse.move(target.x*viewport.width,(target.top+(target.bottom-target.top)*.15)*viewport.height);await page.keyboard.press('Space');
+    await page.mouse.move(target.x*viewport.width,(target.top+(target.bottom-target.top)*.15)*viewport.height);await page.mouse.down();await page.keyboard.press('Space');await page.mouse.up();
     await expect.poll(async () => (await snapshot()).run.hits).toBe(hits);
   }
   await expect(page.getByText(/Mission cleared/)).toBeVisible();
@@ -68,7 +68,7 @@ test('desktop hold zoom, Z toggle, Space shot feedback and persistent falling bo
   expect(pose).toBeDefined();
   await step(page,200);
   expect(JSON.stringify((await current()).actors.find(a=>a.kind==='hostile')?.pose)).not.toBe(JSON.stringify(pose));
-  await page.mouse.move(600,400);
+  await page.mouse.move(600,400);await page.keyboard.press('Space');expect((await current()).shotCount).toBe(0);expect((await current()).fallen).toHaveLength(0);
   await page.mouse.down();
   expect((await current()).zoomed).toBe(true);
   expect((await current()).shotCount).toBe(0);
@@ -119,4 +119,10 @@ test('scope centres the off-centre cursor direction, follows mouse motion and ke
   expect((await snapshot()).shotCount).toBe(1);
   await expect.poll(async()=>(await snapshot()).effects.debris,{timeout:20000}).toBe(0);
   expect(await page.evaluate(()=>window.__arcade!.errors)).toEqual([]);
+});
+
+test('unscoped Space is ignored; a scoped paving shot leaves fading dust and a bounded surface scar',async({page})=>{
+ test.setTimeout(150000);await installReplay(page);await page.goto('/games/last-sightline/?quality=low&seed=17');await pauseReady(page);await startReplay(page);
+ const s=()=>page.evaluate(()=>window.__arcade!.game!.getState!()as {shotCount:number;run:{cooldown:number;hits:number;casualties:number};effects:{dust:number;scars:number;lastImpact:{kind:string;point:number[];normal:number[]}}});
+ await page.mouse.move(550,390);const before=await s();await page.keyboard.press('Space');expect(await s()).toEqual(before);await page.mouse.down();await page.keyboard.press('Space');const hit=await s();expect(hit.shotCount).toBe(1);expect(hit.effects.lastImpact.kind).toBe('ground');expect(hit.effects.lastImpact.normal).toEqual([0,1,0]);expect(hit.effects.dust).toBeGreaterThan(0);expect(hit.effects.scars).toBe(1);await step(page,20);await page.screenshot({path:test.info().outputPath('paving-impact.png')});await step(page,1000);expect((await s()).effects.dust).toBe(0);expect((await s()).effects.scars).toBe(1);for(let i=0;i<6;i++)await step(page,1000);expect((await s()).effects.scars).toBe(0);await page.mouse.up();expect(await page.evaluate(()=>window.__arcade!.errors)).toEqual([]);
 });

@@ -1,3 +1,4 @@
+import {TOWER_FOOTPRINTS} from './tower-footprints';
 import { BLOCKS, PITCH } from './layout';
 
 const blockCenter = (i: number) => (i - (BLOCKS - 1) / 2) * PITCH;
@@ -16,7 +17,7 @@ export const TOWER_MODELS = {
 } as const;
 export type TowerModel = keyof typeof TOWER_MODELS;
 
-export interface Tower { model: TowerModel; x: number; z: number; /** Uniform scale applied to the model. */ scale: number; yaw: number; w: number; d: number; h: number }
+export interface Tower { footprint:{x:number;z:number}[]; model: TowerModel; x: number; z: number; /** Uniform scale applied to the model. */ scale: number; yaw: number; w: number; d: number; h: number }
 
 /** Largest footprint edge allowed inside a 40 m block. */
 export const MAX_FOOTPRINT = 36;
@@ -35,6 +36,7 @@ export function planDowntown(): Tower[] {
     const scale = Math.min(1, MAX_FOOTPRINT / Math.max(m.w, m.d));
     const swap = q % 2 === 1;
     return {
+      footprint:TOWER_FOOTPRINTS[model].map(([x,z])=>({x:blockCenter(i)+(x*Math.cos(q*Math.PI/2)+z*Math.sin(q*Math.PI/2))*scale,z:blockCenter(k)+(-x*Math.sin(q*Math.PI/2)+z*Math.cos(q*Math.PI/2))*scale})),
       model, x: blockCenter(i), z: blockCenter(k), scale, yaw: (q * Math.PI) / 2,
       w: (swap ? m.d : m.w) * scale, d: (swap ? m.w : m.d) * scale, h: m.h * scale,
     };

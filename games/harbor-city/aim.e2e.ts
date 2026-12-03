@@ -5,7 +5,7 @@ const cmd=(p:Page,c:string)=>p.evaluate(c=>window.__arcade!.game!.command!(c),c)
 async function boot(p:Page,url='?seed=1&quality=low'){await p.goto('/games/harbor-city/'+url);await p.waitForFunction(()=>window.__arcade?.ready);await cmd(p,'hide-intro');}
 async function pointAt(p:Page,target:{x:number;y:number;z:number}|(()=>Promise<{x:number;y:number;z:number}>)) {
   const {width,height}=p.viewportSize()!;const cx=width/2,cy=height/2,segment=Math.min(width/3,250);
-  await p.keyboard.down('Shift');await p.mouse.move(cx,cy);await p.mouse.down();
+  if(!(await current(p)).aim.active)await p.keyboard.press('KeyV');await p.mouse.move(cx,cy);await p.mouse.down();
   for(let i=0;i<4;i++){
     const a=(await current(p)).aim,cam=a.camera,t=typeof target==='function'?await target():target;
     const yaw=Math.atan2(t.x-cam[0]!,t.z-cam[2]!);
@@ -17,10 +17,10 @@ async function pointAt(p:Page,target:{x:number;y:number;z:number}|(()=>Promise<{
   }
 }
 
-test('hold Shift aims directly, a short Space tap hits the steel plate and release exits aim',async({page})=>{
+test('V aims directly, a short Space tap hits the steel plate and toggle exits aim',async({page})=>{
  test.setTimeout(180_000);await page.clock.install();await boot(page);await cmd(page,'tp:0,-264');
  const target=(await current(page)).training.targets[1]!;await pointAt(page,target);
- await expect(page.locator('[data-aim]')).toBeVisible();
+ await expect(page.locator('[data-aim=true]')).toBeVisible();
  await expect.poll(async()=>Math.hypot((await current(page)).aim.point.x-target.x,(await current(page)).aim.point.y-target.y,(await current(page)).aim.point.z-target.z),{timeout:30000}).toBeLessThan(0.1);
  const before=await current(page);const x=page.viewportSize()!.width/2,y=page.viewportSize()!.height/2;
  await page.mouse.move(x+20,y);const moved=await current(page);expect(moved.aim.heading-before.aim.heading).toBeCloseTo(20*.0035,5);
@@ -43,11 +43,11 @@ test('hold Shift aims directly, a short Space tap hits the steel plate and relea
  await expect.poll(async()=>JSON.stringify((await current(page)).rider.calf),{timeout:30000}).not.toBe(JSON.stringify(calf));
  await page.keyboard.up('KeyA');
  expect((await current(page)).aim.active).toBe(true);
- await page.mouse.up();expect((await current(page)).aim.active).toBe(true);await page.keyboard.up('Shift');await expect(page.locator('[data-aim]')).toBeHidden();
- await page.keyboard.press('KeyV');await expect(page.locator('[data-aim]')).toBeVisible();
- await page.evaluate(()=>window.dispatchEvent(new Event('blur')));await expect(page.locator('[data-aim]')).toBeHidden();
+ await page.mouse.up();expect((await current(page)).aim.active).toBe(true);await page.keyboard.press('KeyV');await expect(page.locator('[data-aim=true]')).toBeHidden();
+ await page.keyboard.press('KeyV');await expect(page.locator('[data-aim=true]')).toBeVisible();
+ await page.evaluate(()=>window.dispatchEvent(new Event('blur')));await expect(page.locator('[data-aim=true]')).toBeHidden();
  // Keep the precision shot independent of software-render input delays. The earlier phases use real time.
- await page.clock.pauseAt(await page.evaluate(()=>Date.now()+5000));
+ await page.clock.pauseAt(await page.evaluate(()=>Date.now()+15000));
  const pedestrian=(await current(page)).peds3[0]!;
  // Stand on the nearest road centre, rather than eight metres into a building behind the sidewalk.
  const roadX=Math.round(pedestrian.x/52)*52,roadZ=Math.round(pedestrian.z/52)*52;
@@ -79,10 +79,10 @@ test('high cover blocks the muzzle even when the camera sees the target',async({
 test('touch aim and short FIRE taps work; Space remains the handbrake while driving',async({browser})=>{
  test.setTimeout(120_000);const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});const page=await context.newPage();
  try{await boot(page,'?seed=3&quality=low&touch=1');
-  await page.getByRole('button',{name:'Toggle aiming'}).tap();await expect(page.locator('[data-aim]')).toBeVisible();
+  await page.getByRole('button',{name:'Toggle aiming'}).tap();await expect(page.locator('[data-aim=true]')).toBeVisible();
   const ammo=(await current(page)).law.ammo;await page.locator('.hc-btn',{hasText:'FIRE'}).tap();expect((await current(page)).law.ammo).toBe(ammo-1);
   await page.locator('.hc-btn',{hasText:'ENTER'}).dispatchEvent('pointerdown',{pointerId:9});
-  await expect.poll(async()=>(await current(page)).mode).toBe('driving');await expect(page.locator('[data-aim]')).toBeHidden();
+  await expect.poll(async()=>(await current(page)).mode).toBe('driving');await expect(page.locator('[data-aim=true]')).toBeHidden();
   const drivingAmmo=(await current(page)).law.ammo;await page.keyboard.press('Space');expect((await current(page)).law.ammo).toBe(drivingAmmo);
   expect(await page.evaluate(()=>window.__arcade!.errors)).toEqual([]);
  }finally{await context.close();}

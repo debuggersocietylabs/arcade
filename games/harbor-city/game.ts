@@ -1,10 +1,15 @@
+import {createVehicleEffects,damageAppearance} from './vehicle-effects';
+import {vehicleHealth,vehicleStage} from './vehicle-damage';
+import {instantiateFittedModel,clonePlacedPart} from './model-placement';
+import {FOOTPRINTS} from './collision';
+import {createSceneryView} from './scenery-view';
 import {advanceFrame} from './frame';
-import {newFootInput,pressFootKey,releaseFootKey,aimHeld,resetFootInput} from './desktop-controls';
+import {newFootInput,pressFootKey,releaseFootKey,aimHeld,resetFootInput,pressAimPointer,releaseAimPointer} from './desktop-controls';
 import {restartAfterDeath} from './law';
 import {createStatusView} from './status-view';
 import { aimFromCamera } from './aim';
 import { createAimView } from './aim-view';
-import { createTrainingView, trainingBarrierPlacements } from './training-view';
+import { createTrainingView } from './training-view';
 import { TRAINING_TARGETS, TRAINING_YARD } from './training';
 import { setLoadingMessage } from './loading';
 import { createStoresView } from './stores-view';
@@ -39,9 +44,8 @@ import {
 } from './logic';
 import { clockText, lightingAt } from './daynight';
 import { JOB_INFO } from './missions';
-import { SIDEWALK_R } from './traffic';
 import { hijack } from './hijack';
-import { buildCityMesh, createFacade, modelBounds, thinInstanceModel } from './art';
+import { buildCityMesh, createFacade, thinInstanceModel } from './art';
 import { createUi } from './ui';
 import { createSkyDome } from './skydome';
 import { Z_MIN } from './layout';
@@ -56,8 +60,6 @@ import { Color3 as C3 } from '@babylonjs/core/Maths/math.color';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 
-import treesUrl from './assets/nature/trees.glb?url';
-import treesTallUrl from './assets/nature/trees-tall.glb?url';
 import lightUrl from './assets/props/streetlight.glb?url';
 import bushUrl from './assets/props/bush.glb?url';
 import dumpsterUrl from './assets/props/dumpster.glb?url';
@@ -72,11 +74,11 @@ const BUILDING_TINTS = ['#e4ebf5', '#f3dccb', '#d3dbe8', '#e6dff2', '#c7dad8', '
 
 /** glTF model scale + ground offset per vehicle kind (native models are tiny). */
 const CAR_MODEL: Record<VehicleKind, { url: string; scale: number; lift: number; yaw: number }> = {
-  sedan: { url: assetUrl('vehicles/fairheaven-sedan.glb'), scale: 1, lift: 0, yaw: -Math.PI / 2 },
-  hatch: { url: assetUrl('vehicles/kiri-hatchback.glb'), scale: 1, lift: 0, yaw: -Math.PI / 2 },
-  wagon: { url: assetUrl('vehicles/fairheaven-wagon.glb'), scale: 1, lift: 0, yaw: -Math.PI / 2 },
-  taxi: { url: assetUrl('vehicles/fairheaven-taxi.glb'), scale: 1, lift: 0, yaw: -Math.PI / 2 },
-  truck: { url: assetUrl('vehicles/lct-van.glb'), scale: 1, lift: 0, yaw: -Math.PI / 2 },
+  sedan: { url: assetUrl('vehicles/fairheaven-sedan.glb'), scale: 1, lift: 0, yaw: Math.PI / 2 },
+  hatch: { url: assetUrl('vehicles/kiri-hatchback.glb'), scale: 1, lift: 0, yaw: Math.PI / 2 },
+  wagon: { url: assetUrl('vehicles/fairheaven-wagon.glb'), scale: 1, lift: 0, yaw: Math.PI / 2 },
+  taxi: { url: assetUrl('vehicles/fairheaven-taxi.glb'), scale: 1, lift: 0, yaw: Math.PI / 2 },
+  truck: { url: assetUrl('vehicles/lct-van.glb'), scale: 1, lift: 0, yaw: Math.PI / 2 },
   bike: { url: assetUrl('vehicles/classic-motorcycle.glb'), scale: 1, lift: 0, yaw: 0 },
 };
 
@@ -148,7 +150,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     loadModel(scene, assetUrl('weapons/baseball-bat.glb')),
     loadModel(scene, assetUrl('props/modular-wooden-pier.glb')),
     loadModel(scene, assetUrl('props/ocean-buoy.glb')),
-    ...[treesUrl, treesTallUrl, lightUrl, bushUrl, dumpsterUrl, fountainUrl, towerUrl, coinUrl, garageUrl].map((u) => loadModel(scene, u)),
+    ...[assetUrl(`nature/island-tree-02${lowQuality?'.lod':''}.glb`), assetUrl(`nature/tree-small-02${lowQuality?'.lod':''}.glb`), lightUrl, bushUrl, dumpsterUrl, fountainUrl, towerUrl, coinUrl, garageUrl].map((u) => loadModel(scene, u)),
     ...['props/painted-wooden-bench.glb', 'props/fire-hydrant.glb', 'props/metal-trash-can.glb', 'props/utility-box-01.glb', 'props/concrete-road-barrier.glb'].map((f) => loadModel(scene, assetUrl(f))),
   ] as unknown[])) as [Awaited<ReturnType<typeof loadPeople>>, AssetContainer[], ...AssetContainer[]];
   if (!people) throw new Error('people failed to load');
@@ -233,7 +235,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   // ---------------- buildings (one merged mesh with lit windows) ----------------
   const facade = createFacade(scene, seed);
   // Downtown towers: library models in high quality; low quality (software GL) keeps cheap procedural facades.
-  const towerSlabs = lowQuality ? state.towers.map((t) => ({ x: t.x, z: t.z, w: t.w, d: t.d, h: t.h, tint: 2 })) : [];
+  const towerSlabs = lowQuality ? state.towers.map((t) => ({ x: t.x, z: t.z, w: t.w, d: t.d, h: t.h, footprint:t.footprint,tint: 2 })) : [];
   const city = buildCityMesh(scene, [...state.buildings.filter((b) => !b.prop), ...towerSlabs], BUILDING_TINTS);
   city.material = facade.material;
   const towerMats: PBRMaterial[] = [];
@@ -246,13 +248,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     state.towers.forEach((t, n) => {
       const src = roots.get(t.model);
       if (!src) return;
-      const copy = src.clone(`tower${n}`, null)!;
-      copy.setEnabled(true);
-      copy.getChildMeshes().forEach((m) => m.setEnabled(true));
-      copy.position.set(t.x, 0, t.z);
-      copy.rotationQuaternion = null;
-      copy.rotation.set(0, t.yaw, 0);
-      copy.scaling.setAll(t.scale);
+      clonePlacedPart(src,scene,`tower${n}`,t.x,t.z,t.yaw,t.scale);
     });
     for (const m of pack.materials) { const pm = m as PBRMaterial; if (pm.albedoTexture) { pm.emissiveTexture = pm.albedoTexture; towerMats.push(pm); } }
   }
@@ -330,82 +326,11 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     thinInstanceModel(buoyModel!, scene, harbor.buoys.map((b) => Matrix.Scaling(1.4, 1.4, 1.4).multiply(Matrix.Translation(b.x, 0.9, b.z))));
   }
 
-  // ---------------- scenery: parks, props, street lights ----------------
-  const srng = new Rng(seed + 555);
-  const parkTiles: Matrix[] = [], parkTilesTall: Matrix[] = [], fountains: Matrix[] = [];
-  for (const p of state.parks) {
-    const tile = 10;
-    for (let a = 0; a < 4; a++) {
-      for (let b = 0; b < 4; b++) {
-        if ((a === 1 || a === 2) && (b === 1 || b === 2)) continue; // plaza in the middle
-        const m = Matrix.RotationY((srng.int(0, 3) * Math.PI) / 2).multiply(Matrix.Scaling(tile, tile, tile))
-          .multiply(Matrix.Translation(p.x - 15 + a * tile, 0.2, p.z - 15 + b * tile));
-        (srng.next() < 0.5 ? parkTiles : parkTilesTall).push(m);
-      }
-    }
-    fountains.push(Matrix.Scaling(11, 11, 11).multiply(Matrix.Translation(p.x, 0.2, p.z)));
-  }
-  thinInstanceModel(trees!, scene, parkTiles);
-  thinInstanceModel(treesTall!, scene, parkTilesTall);
-  thinInstanceModel(fountain!, scene, fountains);
-
-  const LIB_LAMP_YAW = 0;
-  const props: Record<'bench' | 'hydrant' | 'bush' | 'trash' | 'dumpster' | 'box' | 'barrier', Matrix[]> = { bench: [], hydrant: [], bush: [], trash: [], dumpster: [], box: [], barrier: [] };
-  // Library props are scaled to a real-world height and grounded/centred from their bounds.
-  // Low quality (software WebGL) skips them: they are 5-13k triangles each and would repeat on every block.
-  const libPlace = (arr: Matrix[], c: AssetContainer, height: number, x: number, z: number, yaw: number) => {
-    if (lowQuality) return;
-    const b = modelBounds(c), sc = height / Math.max(0.01, b.max[1] - b.min[1]);
-    arr.push(Matrix.Translation(-(b.min[0] + b.max[0]) / 2, -b.min[1], -(b.min[2] + b.max[2]) / 2).multiply(Matrix.Scaling(sc, sc, sc)).multiply(Matrix.RotationY(yaw)).multiply(Matrix.Translation(x, 0.2, z)));
-  };
-  const libLamp = lowQuality ? null : await loadModel(scene, assetUrl('props/street-lamp-01.glb'));
-  const libLampMats: Matrix[] = [];
-  const lampMats: Matrix[] = [], lampGlow: Matrix[] = [], poolMats: Matrix[] = [];
-  const edge = BLOCK / 2 - 0.9;
-  for (let i = 0; i < BLOCKS; i++) {
-    for (let k = 0; k < BLOCKS; k++) {
-      const cx = blockCenter(i), cz = blockCenter(k);
-      const isPark = parkKeys.has(`${cx},${cz}`);
-      // Street lights on two opposite corners of each block, leaning over the road.
-      for (const s of [1, -1]) {
-        const lx = cx + s * edge, lz = cz + s * edge;
-        const yaw = Math.atan2(-s, -s) + Math.PI * 0.5; // arm points away from the block centre (checked visually)
-        if (libLamp) {
-          const b = modelBounds(libLamp), k = 7.2 / Math.max(0.01, b.max[1] - b.min[1]);
-          libLampMats.push(Matrix.Translation(-(b.min[0] + b.max[0]) / 2, -b.min[1], -(b.min[2] + b.max[2]) / 2).multiply(Matrix.Scaling(k, k, k)).multiply(Matrix.RotationY(yaw + LIB_LAMP_YAW)).multiply(Matrix.Translation(lx, 0.2, lz)));
-          lampGlow.push(Matrix.Translation(lx, 6.75, lz));
-        } else {
-          lampMats.push(Matrix.RotationY(yaw).multiply(Matrix.Scaling(6.5, 6.5, 6.5)).multiply(Matrix.Translation(lx, 0.2, lz)));
-          lampGlow.push(Matrix.Translation(lx + s * 1.2, 6.15, lz + s * 1.2));
-        }
-        poolMats.push(Matrix.Translation(lx + s * 2.2, 0.23, lz + s * 2.2));
-      }
-      const pick = (arr: Matrix[], x: number, z: number, yaw: number, sc: number) =>
-        arr.push(Matrix.RotationY(yaw).multiply(Matrix.Scaling(sc, sc, sc)).multiply(Matrix.Translation(x, 0.2, z)));
-      const r = SIDEWALK_R + 0.6;
-      for (const [x, z, yaw] of [[r, 8, Math.PI / 2], [-8, r, 0], [-r, -9, -Math.PI / 2], [10, -r, Math.PI]] as const) {
-        if (isPark) continue;
-        const roll = srng.next();
-        const at = (dx: number, dz: number) => [cx + x + dx, cz + z + dz] as const;
-        if (roll < 0.25) libPlace(props.bench, libBench!, 0.9, ...at(0, 0), yaw);
-        else if (roll < 0.4) pick(props.bush, ...at(0, 0), yaw, 5);
-        else if (roll < 0.5) pick(props.dumpster, ...at(0, 0), yaw, 5);
-        else if (roll < 0.65) libPlace(props.trash, libTrash!, 0.95, ...at(0, 0), yaw);
-        else if (roll < 0.78) libPlace(props.box, libBox!, 1.1, ...at(0, 0), yaw);
-        else if (roll < 0.84) libPlace(props.barrier, libBarrier!, 0.85, ...at(0, 0), yaw);
-      }
-      libPlace(props.hydrant, libHydrant!, 0.8, cx + edge - 1.5, cz - edge, 0);
-    }
-  }
-  thinInstanceModel(libBench!, scene, props.bench);
-  thinInstanceModel(libHydrant!, scene, props.hydrant);
-  thinInstanceModel(libBox!, scene, props.box);
-  props.barrier.push(...trainingBarrierPlacements(libBarrier!));
-  thinInstanceModel(libBarrier!, scene, props.barrier);
-  thinInstanceModel(bush!, scene, props.bush);
-  thinInstanceModel(libTrash!, scene, props.trash);
-  thinInstanceModel(dumpster!, scene, props.dumpster);
-  if (libLamp) thinInstanceModel(libLamp, scene, libLampMats); else thinInstanceModel(lamp!, scene, lampMats);
+  // One placement table serves realistic assets, cheap visible proxies and colliders.
+  const libLamp=lowQuality?null:await loadModel(scene,assetUrl('props/street-lamp-01.glb'));
+  createSceneryView(scene,state.scenery,{lamp:libLamp??lamp!,tree:trees!,treeSmall:treesTall!,fountain:fountain!,bench:libBench!,hydrant:libHydrant!,bush:bush!,trash:libTrash!,dumpster:dumpster!,box:libBox!,barrier:libBarrier!},lowQuality);
+  const lampGlow=state.scenery.filter(p=>p.kind==='lamp').map(p=>Matrix.Translation(p.x,6.75,p.z));
+  const poolMats=state.scenery.filter(p=>p.kind==='lamp').map(p=>Matrix.Translation(p.x,.23,p.z));
   const lampHeadMat = emissiveMaterial(scene, 'lamphead', '#ffe9a8');
   const lampHead = MeshBuilder.CreateSphere('lamphead', { diameter: 0.7, segments: 6 }, scene);
   lampHead.material = lampHeadMat;
@@ -424,14 +349,8 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   blobMat.disableLighting = true;
   const makeCar = (name: string, kind: VehicleKind): CarView => {
     const cfg = CAR_MODEL[kind];
-    const entries = carModels[kind]!.instantiateModelsToScene((n) => `${name}_${n}`, false);
-    const holder = new TransformNode(name, scene);
-    const model = entries.rootNodes[0] as TransformNode;
-    model.parent = holder;
-    model.scaling.scaleInPlace(cfg.scale);
-    model.position.y = cfg.lift * cfg.scale;
-    model.rotationQuaternion = null;
-    model.rotation.y = cfg.yaw;
+    const footprint=FOOTPRINTS[kind];
+    const holder=instantiateFittedModel(carModels[kind]!,scene,name,cfg.yaw,footprint.halfWidth*2,footprint.halfLength*2);
     const wheels: TransformNode[] = [];
     const blob = MeshBuilder.CreateDisc(`${name}_blob`, { radius: 1.5, tessellation: 12 }, scene);
     blob.rotation.x = Math.PI / 2;
@@ -681,7 +600,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     if (e.target instanceof HTMLElement && e.target.closest('button, input, textarea, select, a, [contenteditable]')) return;
     startAudio();
     if(deathScreen)return;
-    if(state.mode==='foot'){pressFootKey(footInput,e.code,performance.now(),e.repeat);if(e.code.startsWith('Shift'))positionCamera(0,{throttle:0,steer:0});}
+    if(state.mode==='foot')pressFootKey(footInput,e.code,performance.now(),e.repeat);
     if (e.code === 'KeyH') hornHeld = true;
     else if ((e.code === 'Digit1' || e.code === 'Digit2') && !e.repeat && state.mode === 'driving') buy(e.code === 'Digit1' ? 'engine' : 'tires');
     else if (/^Digit[1-4]$/.test(e.code) && !e.repeat) switchWeapon(state.world.law, WEAPON_ORDER[Number(e.code.slice(5)) - 1]!);
@@ -725,11 +644,9 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   });
 
   // ---------------- police officers on foot ----------------
-  const officerActors: Actor[] = Array.from({ length: lowQuality ? 5 : 8 }, (_, i) => {
-    const a = people.spawn(OFFICER_SKINS[i % 2]!, `officer${i}`);
-    a.play('idle'); equipHand(a, pistolModel!); a.root.setEnabled(false);
-    return a;
-  });
+  const officerActors:Actor[]=[];
+  const ensureOfficerActors=(count:number)=>{while(officerActors.length<count){const i=officerActors.length,a=people.spawn(OFFICER_SKINS[i%2]!,`officer${i}`);a.play('idle');equipHand(a,pistolModel!);a.root.setEnabled(false);officerActors.push(a);}};
+  ensureOfficerActors(2);
 
   // ---------------- player ----------------
   const player = people.spawn(PLAYER_SKIN, 'player');
@@ -750,6 +667,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   playerBlob.parent = playerRoot;
   playerBlob.position.y = 0.04;
 
+  const vehicleFx=createVehicleEffects(scene);
   const lawView = createLawView(scene, state, policeModel!, { pistol: pistolModel!, smg: smgModel!, shotgun: shotgunModel!, bat: batModel! }, player, (m) => glow?.addExcludedMesh(m));
   let fireHeld = false, spaceHeld = false, sirenT = 0, lastStars = 0, lastTargetPing = -1;
   let visualTime = 0;
@@ -871,7 +789,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   const readControls = (): Controls => {
     const t = ui.touchControls();
     const c: Controls = {
-      throttle: (input.isDown('up') || (state.mode==='foot'&&footInput.running) ? 1 : 0) - (input.isDown('down') ? 1 : 0),
+      throttle: (input.isDown('up') ? 1 : 0) - (input.isDown('down') ? 1 : 0),
       steer: (input.isDown('right') ? 1 : 0) - (input.isDown('left') ? 1 : 0),
       handbrake: input.isDown('action'),
       run: footInput.running,
@@ -916,14 +834,14 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   function triggerShot() {
     if(deathScreen || state.mode!=='foot')return;
     dismissIntro();positionCamera(0,{throttle:0,steer:0});
-    const aim=isAiming()?aimingPoint():null;
+    const aim=state.world.law.weapon!=='bat'?aimingPoint():null;
     if(!aim?.cameraBlocked)fire(state,state.player.heading,aim?.point);
   }
   // Drag (mouse or finger) on the view to orbit the camera: persistent on foot, eases back behind the car when driving.
   let orbitYaw = 0, orbitLift = 0, orbitIdle = 99, dragId = -1, lastPX = 0, lastPY = 0;
   const onDown = (e: PointerEvent) => {
     if (e.pointerType !== 'touch' && e.button !== 0) return;
-    dragId = e.pointerId; lastPX = e.clientX; lastPY = e.clientY;
+    dragId = e.pointerId; lastPX = e.clientX; lastPY = e.clientY;if(e.pointerType!=='touch')pressAimPointer(footInput,performance.now(),e.clientX,e.clientY);
     if (e.pointerType !== 'touch' && state.mode === 'foot' && !deathScreen) { dismissIntro(); canvas.focus(); positionCamera(0, {throttle:0,steer:0}); }
   };
   const onMove = (e: PointerEvent) => {
@@ -933,7 +851,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     else { if(state.mode==='foot')camHeading+=dx*0.008;else orbitYaw+=dx*0.008;orbitLift=Math.max(-0.15,Math.min(0.55,orbitLift-dy*0.006)); }
     orbitIdle=0;
   };
-  const onUp = (e: PointerEvent) => { if(e.pointerId===dragId){dragId=-1;} };
+  const onUp = (e: PointerEvent) => { if(e.pointerId===dragId){dragId=-1;releaseAimPointer(footInput);positionCamera(0,{throttle:0,steer:0});} };
   canvas.addEventListener('pointerdown', onDown);
   window.addEventListener('pointermove', onMove);
   window.addEventListener('pointerup', onUp);
@@ -1003,8 +921,8 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     else {deathElapsed += frameSeconds;if(deathElapsed>=3.5){restartAfterDeath(state);deathScreen=false;spaceHeld=fireHeld=false;resetFootInput(footInput);camHeading=state.player.heading;statusView.setWasted(false);hud.showOverlay(null);}}
     if (state.mode !== 'foot' || deathScreen) resetFootInput(footInput);
     positionCamera(dt,c);
-    aimInfo = isAiming() ? aimingPoint() : null;
-    if (aimInfo && !aimInfo.cameraBlocked) state.player.heading = Math.atan2(aimInfo.point.x-state.player.x,aimInfo.point.z-state.player.z);
+    aimInfo = state.mode==='foot'&&!deathScreen&&state.world.law.weapon!=='bat' ? aimingPoint() : null;
+    if (isAiming() && aimInfo && !aimInfo.cameraBlocked) state.player.heading = Math.atan2(aimInfo.point.x-state.player.x,aimInfo.point.z-state.player.z);
     const w = state.world;
     const nearYard = Math.hypot(state.player.x-TRAINING_YARD.x,state.player.z-TRAINING_YARD.z)<35;
     aimView.update(isAiming(),state.mode!=='foot'||deathScreen||w.law.weapon==='bat',!!aimInfo?.blocked,nearYard?state.targetHits.reduce((a,b)=>a+b,0):null);
@@ -1015,7 +933,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
         lastShot = {hit:ev.hit,point:[ev.hx,ev.hy??1.1,ev.hz]};
         if(ev.hit==='target'&&lastTargetPing!==state.time){lastTargetPing=state.time;audio.blip(1620,0.14,{type:'sine',slideTo:1260,gain:0.12});}
         if (state.mode === 'foot' && (!isAiming() || Math.hypot(c.throttle,c.steer)<0.1)) { if(ev.weapon!=='bat')player.action('pistol_fire'); }
-        if (ev.weapon !== 'bat') lawView.shot(ev.ox, ev.oz, ev.hx, ev.hz, ev.oy, ev.hy);
+        if (ev.weapon !== 'bat') lawView.shot(ev.ox, ev.oz, ev.hx, ev.hz, ev.oy, ev.hy,true,ev.surface);
         if (ev.weapon === 'bat') { audio.noise(0.08, 0.25, 700); if (ev.hit !== 'miss') audio.blip(140, 0.1, { type: 'square', slideTo: 60, gain: 0.2 }); }
         else if (ev.weapon === 'shotgun') { audio.noise(0.3, 0.8, 1500); audio.blip(110, 0.2, { type: 'square', slideTo: 40, gain: 0.3 }); }
         else if (ev.weapon === 'smg') { audio.noise(0.07, 0.4, 3200); audio.blip(260, 0.06, { type: 'square', slideTo: 80, gain: 0.16 }); }
@@ -1035,8 +953,10 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       else if (ev.t === 'pickup') { toast(`${WEAPONS[ev.weapon].name} picked up`, true); audio.blip(520, 0.08, { type: 'square', gain: 0.12 }); audio.blip(780, 0.1, { type: 'square', delay: 0.08, gain: 0.12 }); }
       else if (ev.t === 'switch') audio.blip(420, 0.05, { type: 'square', gain: 0.08 });
       else if (ev.t === 'supply') { toast(ev.kind === 'health' ? 'First aid: +60 health' : 'Body armour: +60', true); audio.blip(660, 0.08, { type: 'sine', gain: 0.14 }); audio.blip(990, 0.12, { type: 'sine', delay: 0.08, gain: 0.14 }); }
-      else if (ev.t === 'hurt') audio.noise(0.1, 0.3, 900);
+      else if(ev.t==='vehicleBlast'){audio.noise(.7,.8,450);audio.blip(65,.5,{type:'sawtooth',slideTo:25,gain:.25});}
+      else if (ev.t === 'hurt') {statusView.hurt();audio.noise(0.1, 0.3, 900);}
     }
+    statusView.tick(frameSeconds);
     w.law.events.length = 0;
     lawView.update(frameSeconds, state.mode === 'foot', aimInfo?.point);
     const wst = starsNow(w.law);
@@ -1129,9 +1049,10 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     for (const v of state.vehicles) {
       let view = carViews.get(v.id);
       if (!view) { view = makeCar(`car${v.id}`, v.kind); carViews.set(v.id, view); } // hijacked traffic car
-      placeCar(view, v.x, v.z, v.heading, v.speed, dt);
+      placeCar(view, v.x, v.z, v.heading, v.speed, dt);damageAppearance(view.holder,v,frameSeconds);
     }
-    w.traffic.forEach((t, i) => placeCar(trafficViews[i]!, t.x, t.z, t.heading, t.speed, dt));
+    w.traffic.forEach((t,i)=>{placeCar(trafficViews[i]!,t.x,t.z,t.heading,t.speed,dt);damageAppearance(trafficViews[i]!.holder,t,frameSeconds);});
+    vehicleFx.update(frameSeconds,[...state.vehicles,...w.traffic,...w.law.cops,...w.patrol.cars],focus(state));
     const driving = controlledVehicle(state);
     const f = focus(state);
 
@@ -1156,6 +1077,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
 
     // Officers on foot: run, stand and shoot, or lie where they fell.
     const visibleOfficers = [...w.law.officers,...w.patrol.officers];
+    ensureOfficerActors(visibleOfficers.length);
     officerActors.forEach((a, i) => {
       const o = visibleOfficers[i];
       a.root.setEnabled(!!o);
@@ -1164,7 +1086,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       a.root.rotation.x = 0;
       a.root.position.set(o.x, 0.2, o.z);
       a.root.rotation.y = o.heading;
-      a.play(o.moving ? 'sprint_action' : 'pistol_aim');
+      a.play((o.exitTime??0)>0?'drive':o.moving?'sprint_action':'pistol_aim');
     });
 
     // Pedestrians: the first N walk with real animation; far ones are hidden and paused.
@@ -1309,7 +1231,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     title: 'HARBOR CITY',
     lines: ui.touchEnabled
       ? ['Left stick: walk & drive · ENTER: get in/out of a car', 'AIM: toggle sight · drag view: look · FIRE: shoot', 'Drive to a yellow marker to take a delivery job', 'Touch the stick to start']
-      : ['WASD / arrows: move & drive · double-W: toggle autorun · S: stop', 'Drag: look · Hold Shift / V: aim · Space: fire on foot / handbrake driving · E: enter / exit · Q or 1-4: weapon · R: reload', 'Harbor Training Yard: south quay, behind the warehouses · Press any key'],
+      : ['WASD / arrows: move & drive · double-W and hold: sprint · release W: stop', 'Drag: look · Double-click and hold / V: aim · Space: fire on foot / handbrake driving · E: enter / exit · Q or 1-4: weapon · R: reload', 'Harbor Training Yard: south quay, behind the warehouses · Press any key'],
   });
 
   setLoadingMessage('Preparing lighting and the first frame…');
@@ -1353,13 +1275,13 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
         heading: focus(state).heading, speed: dv?.speed ?? 0, canEnter: nearestEnterable(state) !== undefined,
         vehicle: dv?.kind ?? null, hour: state.world.hour, quality: lowQuality ? 'low' : 'high',
         traffic: state.world.traffic.length, hijacks: state.world.hijacks ?? 0, peds: state.world.peds.length,
-        vehicles: state.vehicles.map((v) => ({ id: v.id, kind: v.kind, x: v.x, z: v.z })),
+        vehicleEffects:vehicleFx.state(),vehicles: state.vehicles.map((v) => ({ id: v.id, kind: v.kind, x: v.x, z: v.z,hp:vehicleHealth(v),damage:vehicleStage(v) })),
         mission: a ? { kind: a.kind, label: JOB_INFO[a.kind].label, timeLeft: a.timeLeft, index: a.index, stops: a.waypoints.length, target: a.waypoints[a.index] } : null,
         deliveries: state.world.missions.deliveries, failures: state.world.missions.failures,
         spots: state.world.missions.spots.map((s) => ({ x: s.x, z: s.z, kind: s.kind })),
         rain: state.world.rain, muted: audio.muted(), shop: { x: state.world.shop.x, z: state.world.shop.z },
         paintedCars: Object.keys(save.paint).length, upgrades: state.upgrades, garage: { x: state.world.garage.x, z: state.world.garage.z },
-        running:footInput.running, deathElapsed, deathScreen, law: { heat: state.world.law.heat, stars: starsNow(state.world.law), health: state.world.law.health, armor: state.world.law.armor, weapon: state.world.law.weapon, cooldown: state.world.law.cooldown, reload: state.world.law.reload, owned: { ...state.world.law.owned }, ammo: state.world.law.ammo, reserve: state.world.law.reserve, cops: state.world.law.cops.map((q) => ({ x: q.x, z: q.z, hp: q.hp })), officers: state.world.law.officers.map((q) => ({ x: q.x, z: q.z, hp: q.hp })), kills: state.world.law.kills, busted: state.world.law.busted, wasted: state.world.law.wasted },
+        scenery:params.has('inspect')?state.scenery:[],rendered:params.has('inspect')?{vehicles:state.vehicles.flatMap(v=>{const view=carViews.get(v.id);if(!view)return[];const b=view.holder.getHierarchyBoundingVectors(true,m=>!m.name.endsWith('_blob'));return[{id:v.id,min:b.min.asArray(),max:b.max.asArray()}];}),cops:lawView.vehicleBounds(),towers:state.towers.flatMap((t,i)=>{const n=scene.getTransformNodeByName(`tower${i}-placement`);if(!n)return[];const b=n.getHierarchyBoundingVectors(true);return[{model:t.model,x:t.x,z:t.z,min:b.min.asArray(),max:b.max.asArray()}];}),officers:officerActors.map((a,i)=>({id:[...state.world.law.officers,...state.world.patrol.officers][i]?.id,visible:a.root.isEnabled(),animation:a.current}))}:null, running:footInput.running, deathElapsed, deathScreen, law: { heat: state.world.law.heat, stars: starsNow(state.world.law), health: state.world.law.health, armor: state.world.law.armor, weapon: state.world.law.weapon, cooldown: state.world.law.cooldown, reload: state.world.law.reload, owned: { ...state.world.law.owned }, ammo: state.world.law.ammo, reserve: state.world.law.reserve, cops: state.world.law.cops.map((q) => ({ x: q.x, z: q.z, hp: q.hp,crewDeployed:q.crewDeployed })), officers: state.world.law.officers.map((q) => ({ x: q.x, z: q.z, hp: q.hp,vehicleId:q.vehicleId,exitTime:q.exitTime })), kills: state.world.law.kills, busted: state.world.law.busted, wasted: state.world.law.wasted },
         heldWeapon: lawView.weaponState(),
         rider: { calf: playerRoot.getChildTransformNodes(false).find(n=>n.name==='Bip01_R_Calf')?.rotationQuaternion?.asArray(), visible: playerRoot.isEnabled(), animation: player.current, hipHeight: playerRoot.getChildTransformNodes(false).find(n=>n.name==='Bip01_Pelvis')?.getAbsolutePosition().y, x: playerRoot.position.x, z: playerRoot.position.z },
         fallenPeds: state.world.peds.slice(0, peds.length).flatMap((q, i) => state.world.law.dead[q.id] === undefined ? [] : [{id:q.id,x:q.x,z:q.z,tilt:peds[i]!.root.rotation.x}]),

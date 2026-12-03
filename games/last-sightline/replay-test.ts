@@ -4,7 +4,7 @@ export async function installReplay(page:Page){await page.clock.install({time:ne
 export async function pauseReady(page:Page){
  await page.waitForFunction(()=>window.__arcade?.ready);
  // pauseAt runs pending timers once; do this in the menu, before starting the mission.
- await page.clock.pauseAt(await page.evaluate(()=>Date.now()+5000));
+ await page.clock.pauseAt(await page.evaluate(()=>Date.now()+15000));
 }
 export const step=(page:Page,ms:number)=>page.clock.fastForward(ms);
 export async function startReplay(page:Page,goal='2'){

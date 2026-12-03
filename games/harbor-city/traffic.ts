@@ -1,3 +1,4 @@
+import {vehicleHealth,type Damageable} from './vehicle-damage';
 import { Rng } from '@shared/rng';
 import { BLOCK, BLOCKS, HALF, PITCH, blockCenter, roadLine } from './logic';
 import { signalFor } from './lights';
@@ -10,7 +11,7 @@ export const LANE = 2.1;
 export const TRAFFIC_KINDS = ['sedan', 'hatch', 'wagon', 'taxi', 'truck'] as const;
 export type TrafficKind = (typeof TRAFFIC_KINDS)[number];
 
-export interface TrafficCar {
+export interface TrafficCar extends Damageable {
   id: number; x: number; z: number; heading: number; speed: number; cruise: number; kind: TrafficKind;
   /** Travel axis: 'z' = along a north/south road, 'x' = along an east/west road. */
   axis: 'x' | 'z'; dir: 1 | -1;
@@ -52,7 +53,7 @@ export function spawnTraffic(rng: Rng, count: number, startId: number, avoid: { 
     let nextIdx = dir === 1 ? Math.ceil((along + HALF) / PITCH) : Math.floor((along + HALF) / PITCH);
     nextIdx = Math.max(0, Math.min(BLOCKS, nextIdx));
     cars.push({
-      id: id++, x, z, heading: headingOf(axis, dir), speed: 0, cruise: 8 + rng.next() * 6, kind: rng.pick([...TRAFFIC_KINDS]),
+      hp:100,hitAt:undefined,explodedAt:undefined,id: id++, x, z, heading: headingOf(axis, dir), speed: 0, cruise: 8 + rng.next() * 6, kind: rng.pick([...TRAFFIC_KINDS]),
       axis, dir, nextIdx, laneCoord: lane, blocked: 0,
     });
   }
@@ -65,6 +66,7 @@ export interface Obstacle { x: number; z: number; r: number }
 /** `time` (world seconds) turns the junction signals on; leave it out for lights-free traffic. */
 export function stepTraffic(cars: TrafficCar[], rng: Rng, dt: number, obstacles: Obstacle[], time?: number): void {
   for (const c of cars) {
+    if(vehicleHealth(c)<=0){c.speed=0;continue;}
     const fx = Math.sin(c.heading), fz = Math.cos(c.heading);
     // Brake for anything in a narrow cone ahead.
     let gap = Infinity;

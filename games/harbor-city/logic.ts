@@ -1,3 +1,7 @@
+import {polygonBodyContact,circlePolygonContact} from './solid-geometry';
+import {vehicleHealth,type Damageable} from './vehicle-damage';
+import {planScenery,sceneryColliders,type SceneryItem} from './scenery';
+import {STORES} from './stores';
 import { TRAINING_COVER } from './training';
 import { bodyOf, bodyContact, circleBodyContact } from './collision';
 import { Rng } from '@shared/rng';
@@ -41,7 +45,7 @@ export const TURN_RATE = 1.9;
 export const MAX_EXIT_SPEED = 10;
 export const PICKUP_RADIUS = 2.4;
 
-export interface Building { x: number; z: number; y?: number; w: number; d: number; h: number; tint: number; /** Collision-only or separately rendered (containers): not part of the merged facade mesh. */ prop?: boolean }
+export interface Building { footprint?:{x:number;z:number}[];radius?:number; x: number; z: number; y?: number; w: number; d: number; h: number; tint: number; /** Collision-only or separately rendered (containers): not part of the merged facade mesh. */ prop?: boolean }
 export type VehicleKind = 'sedan' | 'hatch' | 'wagon' | 'taxi' | 'truck' | 'bike';
 export interface VehicleSpec { maxSpeed: number; accel: number; turn: number; radius: number; label: string }
 /** Per-vehicle handling: the sports-ish hatch is quick, the truck heavy and slow to turn, the bike nimble. */
@@ -54,7 +58,7 @@ export const VEHICLE_SPECS: Record<VehicleKind, VehicleSpec> = {
   bike: { maxSpeed: 38, accel: 24, turn: 2.8, radius: 1.0, label: 'Motorcycle' },
 };
 export const VEHICLE_KINDS = Object.keys(VEHICLE_SPECS) as VehicleKind[];
-export interface Vehicle { id: number; x: number; z: number; heading: number; speed: number; color: string; occupied: boolean; kind: VehicleKind }
+export interface Vehicle extends Damageable { id: number; x: number; z: number; heading: number; speed: number; color: string; occupied: boolean; kind: VehicleKind }
 export interface Pickup { id: number; x: number; z: number; value: number; taken: boolean }
 export interface WeaponPickup { id: number; x: number; z: number; weapon: WeaponId; taken: boolean; respawn: number }
 export interface SupplyPickup { id: number; x: number; z: number; kind: 'health' | 'armor'; taken: boolean; respawn: number }
@@ -76,6 +80,7 @@ export interface State {
   buildings: Building[];
   /** Block centres that are parks (no buildings). */
   parks: { x: number; z: number }[];
+  scenery:SceneryItem[];
   pickups: Pickup[];
   weaponPickups: WeaponPickup[];
   supplies: SupplyPickup[];
@@ -104,7 +109,7 @@ const CAR_COLORS = ['#e63946', '#f4a261', '#2a9d8f', '#457b9d', '#f1c40f', '#9b5
 export function createState(seed = 1): State {
   const rng = new Rng(seed);
   const s: State = {
-    rng, towers: [], time: 0, mode: 'foot', player: { x: 0, z: 0, heading: 0 }, vehicleId: null,
+    rng, scenery:[], towers: [], time: 0, mode: 'foot', player: { x: 0, z: 0, heading: 0 }, vehicleId: null,
     vehicles: [], targetHits: [0, 0, 0], ownedVehicles: [], buildings: [], parks: [], pickups: [], weaponPickups: [], supplies: [], cash: 0, upgrades: noUpgrades(), crashes: 0, nextId: 1,
     world: undefined as unknown as WorldExtras,
   };
@@ -135,7 +140,7 @@ export function createState(seed = 1): State {
     const inBlock = (o: { x: number; z: number }) => Math.abs(o.x - t.x) < 20 && Math.abs(o.z - t.z) < 20;
     s.buildings = s.buildings.filter((b) => !inBlock(b));
     s.parks = s.parks.filter((p) => !inBlock(p));
-    s.buildings.push({ x: t.x, z: t.z, w: t.w, d: t.d, h: t.h, tint: 0, prop: true });
+    s.buildings.push({ x: t.x, z: t.z, w: t.w, d: t.d, h: t.h, footprint:t.footprint,tint: 0, prop: true });
   }
 
   // Parked cars along the right-hand side of road segments; the first is right next to the spawn.
@@ -166,7 +171,7 @@ export function createState(seed = 1): State {
   }
   // Harbor district (separate RNG, so the street grid above is unchanged).
   const harbor = harborLayout(seed);
-  s.buildings.push(...harborColliders(harbor), ...TRAINING_COVER);
+  s.buildings.push(...harborColliders(harbor), ...TRAINING_COVER.slice(0,3));
   for (const c of harbor.cash) s.pickups.push({ id: s.nextId++, x: c.x, z: c.z, value: c.value, taken: false });
   // Weapons lying on the pavement (they reappear after a while).
   const wp = (weapon: WeaponId, x: number, z: number) => s.weaponPickups.push({ id: s.nextId++, x, z, weapon, taken: false, respawn: 0 });
@@ -178,6 +183,10 @@ export function createState(seed = 1): State {
   sp('health', roadLine(3) + 6.5, roadLine(3) - 6.5); sp('armor', roadLine(1) - 6.5, roadLine(6) + 6.5);
   sp('health', roadLine(6) - 6.5, roadLine(2) + 6.5); sp('armor', roadLine(7) + 6.5, roadLine(4) - 6.5);
   sp('health', -10, Z_MIN + 30); sp('armor', 16, Z_MIN + 50);
+  s.scenery=planScenery(seed,s.parks,Object.values(STORES));
+  // Do not spawn a solid prop inside a parked vehicle or its immediate exit clearance.
+  s.scenery=s.scenery.filter(item=>{const b=sceneryColliders([item])[0];return !b||!s.vehicles.some(v=>resolveBuildings([b],{x:v.x,z:v.z},1.7)||bodyContact(bodyOf(v),{...b,heading:0,halfWidth:b.w/2,halfLength:b.d/2}));});
+  s.buildings.push(...sceneryColliders(s.scenery));
   s.world = createExtras(seed, s);
   return s;
 }
@@ -189,6 +198,8 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 export function resolveBuildings(buildings: Building[], p: { x: number; z: number }, r: number): boolean {
   let hit = false;
   for (const b of buildings) {
+    if(b.footprint){if(Math.abs(p.x-b.x)>b.w/2+r||Math.abs(p.z-b.z)>b.d/2+r)continue;const c=circlePolygonContact(p,r,b.footprint);if(c){p.x+=c.x*c.depth;p.z+=c.z*c.depth;hit=true;}continue;}
+    if(b.radius){const dx=p.x-b.x,dz=p.z-b.z,d=Math.hypot(dx,dz),limit=b.radius+r;if(d<limit){const k=(limit-d)/(d||1);p.x+=d?dx*k:limit;p.z+=d?dz*k:0;hit=true;}continue;}
     const hw = b.w / 2, hd = b.d / 2;
     const nx = clamp(p.x, b.x - hw, b.x + hw), nz = clamp(p.z, b.z - hd, b.z + hd);
     const dx = p.x - nx, dz = p.z - nz;
@@ -226,7 +237,7 @@ export function nearestEnterable(s: State): Vehicle | undefined {
   if (s.mode !== 'foot') return undefined;
   let best: Vehicle | undefined, bestD = ENTER_RANGE;
   for (const v of s.vehicles) {
-    if (v.occupied) continue;
+    if (v.occupied||vehicleHealth(v)<=0) continue;
     const d = Math.hypot(v.x - s.player.x, v.z - s.player.z);
     if (d < bestD) { best = v; bestD = d; }
   }
@@ -271,6 +282,7 @@ export function focus(s: State): Mover {
 
 // ---- simulation ----
 function stepVehicle(s: State, v: Vehicle, dt: number, c: Controls): void {
+  if(vehicleHealth(v)<=0){v.speed=0;return;}
   const spec = VEHICLE_SPECS[v.kind];
   if (v.occupied) {
     const t = c.throttle;
@@ -292,7 +304,9 @@ function stepVehicle(s: State, v: Vehicle, dt: number, c: Controls): void {
 
   let hitBuilding = false;
   for (const building of s.buildings) {
-    const contact = bodyContact(bodyOf(v), { ...building, heading: 0, halfWidth: building.w / 2, halfLength: building.d / 2 });
+    if(Math.abs(v.x-building.x)>building.w/2+4||Math.abs(v.z-building.z)>building.d/2+4)continue;
+    const circle=building.radius?circleBodyContact(building,building.radius,bodyOf(v)):undefined;
+    const contact = building.footprint?polygonBodyContact(bodyOf(v),building.footprint):building.radius?(circle?{x:-circle.x,z:-circle.z,depth:circle.depth}:undefined):bodyContact(bodyOf(v), { ...building, heading: 0, halfWidth: building.w / 2, halfLength: building.d / 2 });
     if (contact) { v.x += contact.x * contact.depth; v.z += contact.z * contact.depth; hitBuilding = true; }
   }
   if (hitBuilding) {

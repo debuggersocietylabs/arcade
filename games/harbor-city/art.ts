@@ -66,6 +66,11 @@ export function buildCityMesh(scene: Scene, buildings: Building[], tints: string
     const base = Color3.FromHexString(tints[b.tint % tints.length]!);
     const k = 0.88 + hash(b.x, b.z) * 0.18;
     const c = [Math.min(1, base.r * k), Math.min(1, base.g * k), Math.min(1, base.b * k)];
+    if(b.footprint){
+      const poly=[...b.footprint];if(poly.reduce((n,p,i)=>n+p.x*poly[(i+1)%poly.length]!.z-p.z*poly[(i+1)%poly.length]!.x,0)<0)poly.reverse();
+      for(let i=0;i<poly.length;i++){const a=poly[i]!,z=poly[(i+1)%poly.length]!,dx=z.x-a.x,dz=z.z-a.z,len=Math.hypot(dx,dz)||1;quad([[a.x,0,a.z],[z.x,0,z.z],[z.x,b.h,z.z],[a.x,b.h,a.z]],[dz/len,0,-dx/len],[[0,0],[len/CELL_W,0],[len/CELL_W,b.h/CELL_H],[0,b.h/CELL_H]],c);}
+      const base=pos.length/3;for(const p of poly){pos.push(p.x,b.h,p.z);nor.push(0,1,0);uv.push(.01,.01);col.push(...c.map(v=>v*.7),1);}for(let i=1;i<poly.length-1;i++)idx.push(base,base+i,base+i+1);continue;
+    }
     const x0 = b.x - b.w / 2, x1 = b.x + b.w / 2, z0 = b.z - b.d / 2, z1 = b.z + b.d / 2, h = b.h;
     const off = hash(b.z, b.x);
     // Whole floors only, so the window rows line up with the roof.

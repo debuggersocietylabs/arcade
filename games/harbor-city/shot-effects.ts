@@ -1,47 +1,21 @@
-import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
-import { Mesh } from '@babylonjs/core/Meshes/mesh';
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
-import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import type { Scene } from '@babylonjs/core/scene';
-
-/** Short muzzle bloom and expanding impact debris. Daylight bullets have no continuous luminous beam. */
-export function createShotEffects(scene: Scene) {
-  const texture = new DynamicTexture('muzzle bloom', 64, scene, false);
-  const ctx = texture.getContext();
-  const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 31);
-  gradient.addColorStop(0, '#fffce5'); gradient.addColorStop(0.12, '#ffe3a9'); gradient.addColorStop(0.35, '#ffab4055'); gradient.addColorStop(1, '#ff8b0000');
-  ctx.fillStyle = gradient; ctx.fillRect(0, 0, 64, 64); texture.update(); texture.hasAlpha = true;
-  const flashMat = new StandardMaterial('muzzle glow', scene);
-  flashMat.diffuseTexture = texture; flashMat.emissiveColor = Color3.White(); flashMat.disableLighting = true; flashMat.useAlphaFromDiffuseTexture = true; flashMat.backFaceCulling = false;
-  const flash = MeshBuilder.CreatePlane('muzzle bloom', {size:0.26}, scene);
-  flash.material = flashMat; flash.billboardMode = Mesh.BILLBOARDMODE_ALL; flash.isPickable = false; flash.setEnabled(false);
-  const dust = new StandardMaterial('impact dust', scene);
-  dust.diffuseColor = Color3.FromHexString('#9e998c'); dust.specularColor = Color3.Black(); dust.alpha = 0.65;
-  const particles = Array.from({length:8},(_,i)=>{
-    const mesh=MeshBuilder.CreateSphere(`impact debris ${i}`,{diameter:0.035,segments:3},scene);
-    mesh.material=dust; mesh.isPickable=false; mesh.setEnabled(false);
-    return {mesh,velocity:new Vector3()};
-  });
-  let age = 1, count = 0, fresh = false;
-  return {
-    fire(origin: Vector3, hit: Vector3) {
-      count++; age=0; fresh=true; flash.position.copyFrom(origin); flash.setEnabled(true);
-      for (const [i,p] of particles.entries()) {
-        p.mesh.position.copyFrom(hit); p.mesh.scaling.setAll(1); p.mesh.setEnabled(true);
-        const angle=i*Math.PI*0.764;
-        p.velocity.set(Math.cos(angle)*(0.4+i*0.08),0.6+(i%3)*0.35,Math.sin(angle)*(0.4+i*0.08));
-      }
-      dust.alpha=0.65;
-    },
-    update(dt: number) {
-      if (fresh) { fresh=false; age=0; } else age+=dt;
-      flash.setEnabled(age<0.06);
-      if(age>0.45){for(const p of particles)p.mesh.setEnabled(false);return;}
-      dust.alpha=0.65*(1-age/0.45);
-      for(const p of particles){p.velocity.y-=3*dt;p.mesh.position.addInPlace(p.velocity.scale(dt));p.mesh.scaling.setAll(1+age*3);}
-    },
-    state: () => ({count,muzzle:flash.isEnabled(),debris:particles.filter(p=>p.mesh.isEnabled()).length}),
-  };
+import{MeshBuilder}from'@babylonjs/core/Meshes/meshBuilder';import{Mesh}from'@babylonjs/core/Meshes/mesh';import{StandardMaterial}from'@babylonjs/core/Materials/standardMaterial';import{Texture}from'@babylonjs/core/Materials/Textures/texture';import{Color3}from'@babylonjs/core/Maths/math.color';import{Vector3}from'@babylonjs/core/Maths/math.vector';import type{Scene}from'@babylonjs/core/scene';import{assetUrl}from'@shared/library';
+export type ImpactKind='ground'|'concrete'|'metal'|'flesh';
+/** Licensed particle masks, short muzzle flash, surface-aligned scars and dust. Fixed pools, no laser lines. */
+export function createShotEffects(scene:Scene){
+ const textures=new Map<string,Texture>();const material=(name:string,mask:string,color:string,glow=false)=>{let t=textures.get(mask);if(!t){t=new Texture(assetUrl(`textures/combat-fx/${mask}.png`),scene);t.hasAlpha=true;textures.set(mask,t);}const m=new StandardMaterial(name,scene);m.diffuseTexture=t;m.useAlphaFromDiffuseTexture=true;m.diffuseColor=Color3.FromHexString(color);m.specularColor=Color3.Black();m.backFaceCulling=false;if(glow){m.disableLighting=true;m.emissiveColor=m.diffuseColor;}return m;};
+ const flash=MeshBuilder.CreatePlane('muzzle flash',{size:.24},scene);flash.material=material('muzzle flash','muzzle','#ffe4af',true);flash.billboardMode=Mesh.BILLBOARDMODE_ALL;flash.isPickable=false;flash.setEnabled(false);
+ const slots=Array.from({length:6},(_,id)=>{const dust=MeshBuilder.CreatePlane(`impact dust ${id}`,{size:.35},scene);dust.billboardMode=Mesh.BILLBOARDMODE_ALL;const dustMat=material('surface dust','dust','#b9ac94');dust.material=dustMat;
+ const scar=MeshBuilder.CreatePlane(`bullet impact scar ${id}`,{size:.18},scene);const scarMat=material('bullet scar','scorch','#27241e');scar.material=scarMat;
+ const spark=MeshBuilder.CreatePlane(`impact sparks ${id}`,{size:.32},scene);const sparkMat=material('metal sparks','spark','#ffd6a0',true);spark.billboardMode=Mesh.BILLBOARDMODE_ALL;spark.material=sparkMat;
+ const chips=Array.from({length:4},(_,i)=>{const mesh=MeshBuilder.CreatePolyhedron(`surface fragment ${id}-${i}`,{type:1,size:.025},scene);mesh.material=dustMat;return{mesh,velocity:new Vector3()};});for(const m of[dust,scar,spark,...chips.map(p=>p.mesh)]){m.isPickable=false;m.setEnabled(false);}return{dust,dustMat,scar,scarMat,spark,sparkMat,chips,age:10,fresh:false,point:Vector3.Zero(),normal:Vector3.Up(),kind:'ground' as ImpactKind};});
+ let count=0,flashAge=1,flashFresh=false,last:{point:number[];normal:number[];kind:ImpactKind}|null=null;
+ return{fire(origin:Vector3,hit:Vector3,kind:ImpactKind=hit.y<.4?'ground':'concrete',normal=Vector3.Up()){
+  const slot=slots[count%slots.length]!;count++;flashAge=0;flashFresh=true;flash.position.copyFrom(origin);flash.setEnabled(true);slot.age=0;slot.fresh=true;slot.point.copyFrom(hit);slot.normal.copyFrom(normal).normalize();slot.kind=kind;last={point:hit.asArray(),normal:slot.normal.asArray(),kind};
+  slot.dust.position.copyFrom(hit).addInPlace(slot.normal.scale(.08));slot.dust.scaling.setAll(1);slot.dust.setEnabled(true);slot.dustMat.diffuseColor=Color3.FromHexString(kind==='metal'?'#8c969e':kind==='flesh'?'#8f7770':'#b9ac94');slot.dustMat.alpha=.72;
+  slot.scar.position.copyFrom(hit).addInPlace(slot.normal.scale(.012));slot.scar.rotation.set(Math.asin(slot.normal.y),Math.atan2(-slot.normal.x,-slot.normal.z),count*.71);slot.scar.setEnabled(kind!=='flesh');slot.scarMat.alpha=.8;
+  slot.spark.position.copyFrom(hit).addInPlace(slot.normal.scale(.04));slot.spark.setEnabled(kind==='metal');slot.sparkMat.alpha=1;
+  slot.chips.forEach((p,i)=>{p.mesh.position.copyFrom(hit);p.mesh.setEnabled(kind!=='flesh');const a=count+i*2.4;p.velocity.set(Math.cos(a)*(.3+i*.1),.5+i*.15,Math.sin(a)*(.3+i*.1));});
+ },update(seconds:number){const dt=Math.min(1,Math.max(0,seconds));if(flashFresh)flashFresh=false;else flashAge+=dt;flash.setEnabled(flashAge<.065);
+  for(const p of slots){if(p.fresh)p.fresh=false;else p.age+=dt;const a=p.age;p.dust.setEnabled(a<.7);p.dustMat.alpha=.72*Math.max(0,1-a/.7);p.dust.scaling.setAll(1+a*3);p.dust.position.copyFrom(p.point).addInPlace(p.normal.scale(.06+a*.3));p.dust.position.y+=a*.25;p.spark.setEnabled(p.kind==='metal'&&a<.12);p.sparkMat.alpha=Math.max(0,1-a/.12);p.spark.scaling.setAll(1+a*5);p.scar.setEnabled(p.kind!=='flesh'&&a<6);p.scarMat.alpha=.8*Math.min(1,Math.max(0,6-a));for(const c of p.chips){c.mesh.setEnabled(p.kind!=='flesh'&&a<.5);if(a<.5){c.velocity.y-=3*dt;c.mesh.position.addInPlace(c.velocity.scale(dt));}}}
+ },state:()=>({count,muzzle:flash.isEnabled(),debris:slots.reduce((n,p)=>n+p.chips.filter(c=>c.mesh.isEnabled()).length,0),dust:slots.filter(p=>p.dust.isEnabled()).length,scars:slots.filter(p=>p.scar.isEnabled()).length,lastImpact:last})};
 }

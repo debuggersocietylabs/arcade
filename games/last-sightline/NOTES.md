@@ -1,5 +1,14 @@
 # Last Sightline
 
+## Active scope and impact corrections — 2026-12-03
+
+Implementation is local and under validation; keep these unchecked until the release is verified publicly.
+
+- [ ] **[fix] Require aim before firing:** desktop Space and touch firing must not expend a shot, alter rewards, start reactions or emit effects while unscoped. A first unscoped touch can enter scope; a scoped shot uses the existing crosshairs. Preserve hold/Z/touch controls.
+- [ ] **[fix] Ground impact feedback:** use licensed CC0 particle masks for short muzzle flash, dust, metal-only sparks, small debris and surface-oriented fading scars; no long bullet line. Test actual scoped paving shots, decay and unchanged scores for ignored unscoped attempts.
+
+Discovered follow-up: Last Sightline background tower cloning uses the older source-offset placement pattern. Audit this separately with scene routes/occlusion before moving background geometry; Harbor City's collision/placement correction does not silently alter rooftop routes.
+
 Single-scene rooftop pursuit in Harbor City. Choose 2, 4 (default), 6 or 10 armed adult suspects on the existing plaza escape routes, or Endless replenishment, while 22 adult civilians walk and flee nearby impacts. Finite pursuits fail if a suspect escapes; Endless escapes cost five points and replenish after one second. Existing progression logic is retained for save compatibility, with the armory hidden during this visual prototype.
 
 ## 2026-12-03 · Configurable rooftop pursuits and loading (deployed and verified)

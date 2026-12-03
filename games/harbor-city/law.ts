@@ -1,10 +1,12 @@
-import { traceAim, directionTo, MUZZLE_HEIGHT, type Point3 } from './aim';
+import {rayPrism} from './solid-geometry';
+import {damageVehicle,type Damageable} from './vehicle-damage';
+import { traceAim, rayBox3, directionTo, MUZZLE_HEIGHT, type Point3 } from './aim';
 import { bodyOf, bodyContact, circleBodyContact } from './collision';
 import type { Rng } from '@shared/rng';
 import { BLOCKS, HALF, PITCH, WORLD_LIMIT, Z_MIN } from './layout';
 import { resolveBuildings, roadLine, type State } from './logic';
 import { laneFor } from './traffic';
-import { OFFICER_RADIUS, officerTarget, spawnOfficer, stepOfficers, type Officer } from './officers';
+import { officerTarget, stepOfficers, type Officer } from './officers';
 
 /**
  * Law & combat (pure): heat -> wanted stars, police cruisers that chase along the road grid,
@@ -48,12 +50,13 @@ export const starsOf = (heat: number) => STAR_THRESHOLDS.filter((t) => heat >= t
 export const copTarget = (stars: number) => [0, 1, 2, 3, 5, 6][Math.min(5, stars)]!;
 export const copSpeed = (stars: number) => [0, 19, 22, 25, 28, 31][Math.min(5, stars)]!;
 
-export interface Cop { id: number; x: number; z: number; heading: number; speed: number; hp: number; wreck: number; cooldown: number }
+export interface Cop extends Damageable { id: number; x: number; z: number; heading: number; speed: number; hp: number; wreck: number; cooldown: number; crewDeployed?:boolean }
 export type LawEvent =
-  | { t: 'shot'; ox: number; oz: number; hx: number; hz: number; hit: 'miss' | 'wall' | 'ped' | 'cop' | 'target'; weapon: WeaponId; oy?: number; hy?: number; target?: number }
+  | { t: 'shot'; ox: number; oz: number; hx: number; hz: number; hit: 'miss' | 'wall' | 'ped' | 'cop' | 'target' | 'vehicle'; weapon: WeaponId; surface?:'ground'|'concrete'|'metal'|'flesh'; oy?: number; hy?: number; target?: number }
   | { t: 'switch'; weapon: WeaponId } | { t: 'pickup'; weapon: WeaponId }
   | { t: 'click' } | { t: 'reload' } | { t: 'copDown'; x: number; z: number } | { t: 'pedDown'; x: number; z: number }
   | { t: 'copShot'; ox: number; oz: number; hx: number; hz: number } | { t: 'officerDown'; x: number; z: number }
+  | {t:'vehicleBlast';x:number;z:number;id:number}
   | { t: 'busted' } | { t: 'wasted' } | { t: 'stars'; stars: number } | { t: 'hurt' } | { t: 'supply'; kind: 'health' | 'armor' };
 
 export interface Law {
@@ -123,27 +126,6 @@ export function steerTarget(x: number, z: number, tx: number, tz: number): { x: 
   return { x: Math.abs(a - tx) < Math.abs(b - tx) ? a : b, z: roadLine(J) };
 }
 
-/** Distance along a ray (origin o, unit direction d) to a circle, or null. */
-function rayCircle(ox: number, oz: number, dx: number, dz: number, cx: number, cz: number, r: number): number | null {
-  const px = cx - ox, pz = cz - oz, proj = px * dx + pz * dz;
-  if (proj < 0) return null;
-  const d2 = px * px + pz * pz - proj * proj;
-  if (d2 > r * r) return null;
-  return proj - Math.sqrt(r * r - d2);
-}
-/** Distance along a ray to an axis-aligned box (slab test), or null. */
-function rayBox(ox: number, oz: number, dx: number, dz: number, b: { x: number; z: number; w: number; d: number }): number | null {
-  let tmin = 0, tmax = Infinity;
-  for (const [o, d, lo, hi] of [[ox, dx, b.x - b.w / 2, b.x + b.w / 2], [oz, dz, b.z - b.d / 2, b.z + b.d / 2]] as const) {
-    if (Math.abs(d) < 1e-9) { if (o < lo || o > hi) return null; continue; }
-    let t1 = (lo - o) / d, t2 = (hi - o) / d;
-    if (t1 > t2) [t1, t2] = [t2, t1];
-    tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2);
-    if (tmin > tmax) return null;
-  }
-  return tmin;
-}
-
 export const isAlive = (l: Law, pedId: number) => l.dead[pedId] === undefined;
 
 /** Pick the best auto-aim bearing near `facing` (cops first, then living pedestrians), else `facing`. */
@@ -164,16 +146,7 @@ export function aimAt(s: State, facing: number): number {
 }
 
 /** Ray hit helper: nearest wall / cop / pedestrian along a ray. */
-function castRay(s: State, ox: number, oz: number, dx: number, dz: number, range: number) {
-  const l = s.world.law;
-  let bestT = range, kind: 'miss' | 'wall' | 'ped' | 'cop' = 'miss';
-  let ped: (typeof s.world.peds)[number] | null = null, cop: Cop | null = null, off: Officer | null = null;
-  for (const b of s.buildings) { const t = rayBox(ox, oz, dx, dz, b); if (t !== null && t < bestT) { bestT = t; kind = 'wall'; } }
-  for (const c of [...l.cops,...s.world.patrol.cars]) { const t = c.hp > 0 ? rayCircle(ox, oz, dx, dz, c.x, c.z, 1.7) : null; if (t !== null && t < bestT) { bestT = t; kind = 'cop'; cop = c; } }
-  for (const o of [...l.officers,...s.world.patrol.officers]) { const t = o.hp > 0 ? rayCircle(ox, oz, dx, dz, o.x, o.z, OFFICER_RADIUS + 0.2) : null; if (t !== null && t < bestT) { bestT = t; kind = 'cop'; cop = null; off = o; } }
-  for (const q of s.world.peds) { const t = isAlive(l, q.id) ? rayCircle(ox, oz, dx, dz, q.x, q.z, 0.55) : null; if (t !== null && t < bestT) { bestT = t; kind = 'ped'; ped = q; cop = null; off = null; } }
-  return { bestT, kind, ped, cop, off };
-}
+function castRay(s:State,ox:number,oz:number,dx:number,dz:number,range:number){return traceAim(s,{x:ox,y:MUZZLE_HEIGHT,z:oz},{x:dx,y:0,z:dz},range);}
 
 export const currentWeapon = (l: Law): WeaponDef => WEAPONS[l.weapon];
 
@@ -231,13 +204,14 @@ export function fire(s: State, facing: number, point?: Point3): LawEvent | null 
       const spread = a - aim, c = Math.cos(spread), sn = Math.sin(spread), x = direction.x;
       direction.x = x * c + direction.z * sn; direction.z = direction.z * c - x * sn;
     }
-    const r = point ? traceAim(s,{x:ox,y:MUZZLE_HEIGHT,z:oz},direction,w.range) : {...castRay(s,ox,oz,dx,dz,w.range),target:null};
+    const r = point ? traceAim(s,{x:ox,y:MUZZLE_HEIGHT,z:oz},direction,w.range) : castRay(s,ox,oz,dx,dz,w.range);
     const hx = ox + direction.x * r.bestT, hz = oz + direction.z * r.bestT;
     if (r.kind === 'ped' && r.ped) { killPed(s, r.ped.id, r.ped.x, r.ped.z); hitPedAny = true; }
     else if (r.kind === 'cop' && r.cop) { damageCop(s, r.cop, w.damage); hitCopAny = true; }
     else if (r.kind === 'cop' && r.off) { damageOfficer(s, r.off, w.damage); hitCopAny = true; }
+    if(r.kind==='vehicle'&&r.vehicle)hitMotor(s,r.vehicle,w.damage);
     if (r.kind === 'target' && r.target !== null) { s.targetHits[r.target] = (s.targetHits[r.target] ?? 0) + 1; hitTargetAny = true; }
-    last = { t: 'shot', ox, oz, hx, hz, hit: r.kind, weapon: w.id, ...(point ? {oy:MUZZLE_HEIGHT,hy:MUZZLE_HEIGHT+direction.y*r.bestT} : {}), ...(r.target !== null ? {target:r.target} : {}) };
+    last = { t: 'shot', ox, oz, hx, hz, hit: r.kind, weapon: w.id,surface:r.ped||r.off?'flesh':r.vehicle||r.cop?'metal':MUZZLE_HEIGHT+direction.y*r.bestT<.4?'ground':'concrete', ...(point ? {oy:MUZZLE_HEIGHT,hy:MUZZLE_HEIGHT+direction.y*r.bestT} : {}), ...(r.target !== null ? {target:r.target} : {}) };
     l.events.push(last);
   }
   addHeat(l, hitPedAny ? w.heat : hitCopAny ? w.heat * 0.5 : hitTargetAny ? 0 : w.melee ? 0.05 : 0.05 * Math.min(3, w.pellets));
@@ -262,18 +236,18 @@ export function killPed(s: State, id: number, x: number, z: number): void {
   l.events.push({ t: 'pedDown', x, z });
 }
 
+type Motor=Damageable&{id:number;x:number;z:number};
+function hitMotor(s:State,v:Motor,damage:number){
+ const result=damageVehicle(v,damage,s.time);if(result!=='exploded')return false;if('wreck'in v)(v as Cop).wreck=40;
+ s.world.law.events.push({t:'vehicleBlast',x:v.x,z:v.z,id:v.id});addHeat(s.world.law,1);
+ const f=s.mode==='driving'?s.vehicles.find(c=>c.id===s.vehicleId)??s.player:s.player,d=Math.hypot(f.x-v.x,f.z-v.z);if(d<6)hurt(s,Math.max(0,100*(1-d/6)));
+ for(const p of s.world.peds)if(Math.hypot(p.x-v.x,p.z-v.z)<4)killPed(s,p.id,p.x,p.z);
+ for(const o of [...s.world.law.officers,...s.world.patrol.officers]){const d=Math.hypot(o.x-v.x,o.z-v.z);if(d<5)damageOfficer(s,o,100*(1-d/5));}
+ for(const other of [...s.vehicles,...s.world.traffic,...s.world.law.cops,...s.world.patrol.cars]){if(other===v)continue;const d=Math.hypot(other.x-v.x,other.z-v.z);if(d<5)hitMotor(s,other,85*(1-d/5));}
+ return true;
+}
 function damageCop(s: State, c: Cop, dmg: number): void {
-  const l = s.world.law;
-  const was = c.hp;
-  c.hp -= dmg;
-  if (was > 0 && c.hp <= 0) {
-    c.wreck = 9;
-    c.speed *= 0.3;
-    addHeat(l, 2);
-    s.cash += 120;
-    if (!WEAPONS[l.weapon].melee) l.reserve += 6;
-    l.events.push({ t: 'copDown', x: c.x, z: c.z });
-  }
+ const was=c.hp;if(hitMotor(s,c,dmg)&&was>0){c.wreck=40;s.cash+=120;addHeat(s.world.law,1);if(!WEAPONS[s.world.law.weapon].melee)s.world.law.reserve+=6;s.world.law.events.push({t:'copDown',x:c.x,z:c.z});}
 }
 
 /** Armour absorbs a share of the damage (and wears down). Returns the damage that reaches health. */
@@ -378,9 +352,10 @@ export function stepLaw(s: State, dt: number): void {
     const diff = wrapAngle(want2 - c.heading);
     c.heading += Math.max(-1, Math.min(1, diff * 3)) * 2.6 * dt;
     const dToP = Math.hypot(f.x - c.x, f.z - c.z);
-    const onFootClose = !drv && dToP < 5.5;
+    const onFootClose = dToP < 20;
     const desired = onFootClose ? 0 : copSpeed(st) * (1 - 0.65 * Math.min(1, Math.abs(diff) / 1.1));
     c.speed += Math.max(-30 * dt, Math.min(14 * dt, desired - c.speed));
+    if(c.crewDeployed)c.speed=0;
     c.x += Math.sin(c.heading) * c.speed * dt;
     c.z += Math.cos(c.heading) * c.speed * dt;
     if (resolveBuildings(s.buildings, c, COP_RADIUS)) c.speed *= 0.4;
@@ -398,20 +373,29 @@ export function stepLaw(s: State, dt: number): void {
       drv.x+=contact.x*push*0.5;drv.z+=contact.z*push*0.5;
       c.x-=contact.x*push*0.5;c.z-=contact.z*push*0.5;
       const impact = Math.abs(c.speed - drv.speed * 0.5);
-      if (impact > 5) { hurt(s, 5); drv.speed *= 0.82; c.speed *= 0.7; damageCop(s, c, impact * 0.4); s.crashes++; }
-    } else if (!drv && dToP < 2.2 && c.speed > 4) { hurt(s, 22); c.speed *= 0.5; }
+      if (impact > 5) { drv.speed *= 0.82; c.speed *= 0.7; damageCop(s, c, impact * 0.4); s.crashes++; }
+    }
   }
 
-  // Officers on foot: spawn at 2+ stars, chase, shoot from range, and can arrest you when close.
-  const aliveOff = l.officers.filter((o) => o.hp > 0).length;
+  // Officers on foot chase and shoot after their cruiser has stopped.
+  // Cruisers deliver a visible crew. No hidden drive-by gunfire or proximity damage.
+  for(const car of l.cops)if(st>0&&car.hp>0&&!car.crewDeployed&&l.officers.length+2<=Math.min(16,officerTarget(st)+2)&&Math.abs(car.speed)<1&&Math.hypot(car.x-f.x,car.z-f.z)<22){
+   const right={x:Math.cos(car.heading),z:-Math.sin(car.heading)};let delivered=0;
+   for(const side of [-1,1]){
+    const door={x:car.x+right.x*side*1.5,z:car.z+right.z*side*1.5};
+    if(resolveBuildings(s.buildings,{...door},.5))continue;
+    l.officers.push({id:l.nextCopId++,x:car.x+right.x*side*.25,z:car.z+right.z*side*.25,heading:car.heading,hp:60,cooldown:1,moving:false,female:side===1,downAt:0,vehicleId:car.id,exitTime:1,exitX:door.x,exitZ:door.z});delivered++;
+   }
+   if(delivered){car.crewDeployed=true;l.events.push({t:'stars',stars:st});}
+  }
   const octx = {
     buildings: s.buildings, time: s.time, rng, tx: f.x, tz: f.z, inCar: !!drv, stars: st,
-    clear: (ox: number, oz: number, tx: number, tz: number) => { const d = Math.hypot(tx - ox, tz - oz) || 1; return !s.buildings.some((b) => { const t = rayBox(ox, oz, (tx - ox) / d, (tz - oz) / d, b); return t !== null && t < d; }); },
+    solids:[...s.vehicles,...s.world.traffic,...l.cops].map(v=>bodyOf({...v,kind:('kind'in v?v.kind:'sedan')})),
+    clear:(ox:number,oz:number,tx:number,tz:number)=>{const d=Math.hypot(tx-ox,tz-oz)||1,origin={x:ox,y:1.4,z:oz},dir={x:(tx-ox)/d,y:0,z:(tz-oz)/d};if(s.buildings.some(b=>{const t=b.footprint?rayPrism(origin,dir,b.footprint,b.y??0,(b.y??0)+b.h):rayBox3(origin,dir,b);return t!==null&&t<d;}))return false;return ![...s.vehicles,...s.world.traffic,...l.cops].some(v=>{const body=bodyOf({...v,kind:'kind'in v?v.kind:'sedan'}),t=rayBox3(origin,dir,{...v,w:body.halfWidth*2,d:body.halfLength*2,h:'kind'in v&&v.kind==='truck'?2.8:1.6});return t!==null&&t<d;});},
     hurt: (dmg: number) => hurt(s, dmg),
     onShot: (ox: number, oz: number, hx: number, hz: number) => l.events.push({ t: 'copShot', ox, oz, hx, hz }),
     limit: { x: WORLD_LIMIT, zMin: Z_MIN, zMax: WORLD_LIMIT },
   };
-  if (aliveOff < officerTarget(st) && rng.next() < dt * 0.8) { if (spawnOfficer(l.officers, l.nextCopId, octx)) l.nextCopId++; }
   stepOfficers(l.officers, dt, octx);
   for (const o of l.officers) if (o.hp > 0) { const d = Math.hypot(o.x - f.x, o.z - f.z); nearest = Math.min(nearest, d);  }
 

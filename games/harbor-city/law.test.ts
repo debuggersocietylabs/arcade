@@ -28,10 +28,10 @@ describe('wanted level', () => {
       step(s, 0.05);
       const l = s.world.law;
       seen = Math.max(seen, l.cops.length);
-      for (const c of l.cops) closest = Math.min(closest, Math.hypot(c.x - s.player.x, c.z - s.player.z));
+      for (const c of [...l.cops,...l.officers]) closest = Math.min(closest, Math.hypot(c.x - s.player.x, c.z - s.player.z));
     }
     expect(seen).toBeGreaterThan(0);
-    expect(closest).toBeLessThan(15); // they reach you (and arrest you)
+    expect(closest).toBeLessThan(15); // officers leave stopped cruisers and approach firing range
   });
   it('heat fades when police lose sight of you, and they go away', () => {
     const s = fresh();

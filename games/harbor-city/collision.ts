@@ -20,6 +20,7 @@ export function bodyOf(vehicle: {x:number;z:number;heading:number;kind:keyof typ
 
 /** Separating-axis test. Returns the minimum translation that moves a clear of b. */
 export function bodyContact(a: Body, b: Body): Contact | undefined {
+  if(Math.abs(a.x-b.x)>a.halfWidth+a.halfLength+b.halfWidth+b.halfLength||Math.abs(a.z-b.z)>a.halfWidth+a.halfLength+b.halfWidth+b.halfLength)return;
   const axes = [a.heading, a.heading + Math.PI / 2, b.heading, b.heading + Math.PI / 2];
   let contact: Contact | undefined;
   for (const angle of axes) {
@@ -40,6 +41,7 @@ export function bodyContact(a: Body, b: Body): Contact | undefined {
 
 /** Push a circular pedestrian away from a rotated vehicle's actual body. */
 export function circleBodyContact(point: {x:number;z:number}, radius: number, body: Body): Contact | undefined {
+  if(Math.abs(point.x-body.x)>body.halfWidth+body.halfLength+radius||Math.abs(point.z-body.z)>body.halfWidth+body.halfLength+radius)return;
   const c = Math.cos(body.heading), s = Math.sin(body.heading);
   const dx = point.x - body.x, dz = point.z - body.z;
   const localX = dx * c - dz * s, localZ = dx * s + dz * c;

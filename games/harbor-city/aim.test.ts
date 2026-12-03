@@ -15,7 +15,7 @@ describe('3D aimed shots',()=>{
  });
  it('uses the actual oriented footprint of a vehicle for cover',()=>{
   const s=fresh();s.vehicles=[{id:200,x:0,z:6,heading:Math.PI/2,kind:'sedan',speed:0,color:'#333',occupied:false}];
-  expect(traceAim(s,{x:0,y:1,z:0},{x:0,y:0,z:1},30).kind).toBe('wall');
+  expect(traceAim(s,{x:0,y:1,z:0},{x:0,y:0,z:1},30).kind).toBe('vehicle');
   expect(traceAim(s,{x:0,y:3,z:0},{x:0,y:0,z:1},30).kind).toBe('miss');
  });
  it('does not auto-aim an explicitly aimed miss toward a nearby pedestrian',()=>{

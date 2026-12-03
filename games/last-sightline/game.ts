@@ -69,7 +69,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
       <label class="ow-setting">Pursuit length <select aria-label="Pursuit length"><option value="2">2 suspects · classic</option><option value="4" selected>4 suspects</option><option value="6">6 suspects</option><option value="10">10 suspects</option><option value="endless">Endless · keep spawning</option></select></label><p class="ow-mode-help">Four suspects in staggered groups. Three civilian casualties end a run.</p><div class="ow-missions" aria-label="Missions"></div>
       <span class="ow-wallet" hidden></span>
       <div hidden class="ow-shop" aria-label="Armory"></div>
-      <p class="ow-keys">Mouse or arrows aim · Hold mouse to scope · Space fires · Z toggles scope</p>
+      <p class="ow-keys">Mouse or arrows aim · Hold mouse to scope · Space fires while aiming · Z toggles scope</p>
     </div>
     <div class="ow-actions" hidden><span class="ow-feedback" role="status"></span><button type="button" class="ow-zoom" aria-pressed="false">Zoom (Z)</button><button type="button" class="ow-end">End run</button></div>
   `;
@@ -210,7 +210,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     }
     zoomed = false; zoomHeld = false; applyZoom();
     statusClock = 1;
-    feedback.textContent = 'Hold mouse to scope · Space fires · Z toggles scope';
+    feedback.textContent = 'Hold mouse to scope · Space fires while aiming · Z toggles scope';
     panel.hidden = true;
     actions.hidden = cross.hidden = false;
     canvas.focus();
@@ -259,6 +259,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
 
   function shot(touch = false, marked?: (typeof actors)[number]) {
     if (!run || run.phase !== 'active') return;
+    if(!zoomed&&!zoomHeld){feedback.textContent='Enter aim mode: hold mouse or press Z before firing';if(touch){zoomed=true;applyZoom();}return;}
     // Input may pan or zoom between render frames. Hit tests must use the current camera.
     const transform = camera.getViewMatrix(true).multiply(camera.getProjectionMatrix(true));
     for (const a of actors) if (a.downAt < 0) projectBounds(a, transform);
@@ -283,7 +284,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     for(const a of actors)if(a.downAt<0)alertReaction(a.reaction,a.kind,Math.hypot(a.actor.position.x-destination.x,a.actor.position.z-destination.z));
     const direction = destination.subtract(camera.position).normalize();
     const origin = camera.position.add(direction.scale(1.4)).add(camera.getDirection(Vector3.Right()).scale(0.18)).add(new Vector3(0, -0.14, 0));
-    effects.fire(origin, destination);
+    effects.fire(origin,destination,hit?'flesh':destination.y<.4?'ground':cover?'concrete':'metal',destination.y<.4?Vector3.Up():new Vector3(0,0,-1));
     shotLife = 0.18;
     shotCount++;
     ui.classList.remove('ow-fired');
@@ -338,8 +339,8 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     const dt = Math.min(0.1, elapsed);
     frameSeconds=elapsed;renderFrame++;
     idle += elapsed;
-    shotLife = Math.max(0, shotLife - dt);
-    effects.update(dt);
+    shotLife = Math.max(0, shotLife - elapsed);
+    effects.update(elapsed);
     if (shotLife === 0) ui.classList.remove('ow-fired');
     camera.fov = (wasScoped ? SCOPED_FOV : UNSCOPED_FOV) + shotLife * 0.1;
     if (run?.phase === 'active') {

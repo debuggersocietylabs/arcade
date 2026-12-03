@@ -1,3 +1,5 @@
+import {damageAppearance} from './vehicle-effects';
+import {instantiateFittedModel} from './model-placement';
 // View layer for law & combat: police cruisers with sirens, the pistol in hand, muzzle bloom and impact debris.
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
@@ -11,14 +13,15 @@ import type { Actor } from './people';
 import type { Point3 } from './aim';
 import type { State } from './logic';
 import { WEAPON_ORDER, type WeaponId } from './law';
-import { createShotEffects } from './shot-effects';
+import {type ImpactKind,createShotEffects } from './shot-effects';
 
 export const POLICE_POOL = 7;
 export interface LawView {
   update(dt: number, onFoot: boolean, aimPoint?: Point3): void;
+  vehicleBounds():{id:number;visible:boolean;min:number[];max:number[]}[];
   weaponState(): {parts:string[];direction:number[];length:number};
   /** Visual + audio for a shot. */
-  shot(ox: number, oz: number, hx: number, hz: number, oy?: number, hy?: number, fromPlayer?: boolean): void;
+  shot(ox: number, oz: number, hx: number, hz: number, oy?: number, hy?: number, fromPlayer?: boolean,surface?:ImpactKind): void;
   /** Show a weapon model on the ground at a position (returns a handle to update). */
   makePickup(weapon: WeaponId): TransformNode;
 }
@@ -27,13 +30,8 @@ export function createLawView(scene: Scene, state: State, policeModel: AssetCont
   const redMat = emissiveMaterial(scene, 'siren-red', '#ff2020');
   const blueMat = emissiveMaterial(scene, 'siren-blue', '#2a55ff');
   redMat.disableLighting = true; blueMat.disableLighting = true;
-  const cars = Array.from({ length: POLICE_POOL }, (_, i) => {
-    const entries = policeModel.instantiateModelsToScene((n) => `cop${i}_${n}`, false);
-    const holder = new TransformNode(`cop${i}`, scene);
-    const model = entries.rootNodes[0] as TransformNode;
-    model.parent = holder;
-    model.rotationQuaternion = null;
-    model.rotation.y = -Math.PI / 2;
+  const createCar = (i:number) => {
+    const holder=instantiateFittedModel(policeModel,scene,`cop${i}`,Math.PI/2,1.83,5);
     const bar = (mat: typeof redMat, x: number) => {
       const b = MeshBuilder.CreateBox(`cop${i}_light`, { width: 0.5, height: 0.16, depth: 0.28 }, scene);
       b.material = mat; b.parent = holder; b.position.set(x, 1.62, -0.05); b.isPickable = false;
@@ -42,7 +40,8 @@ export function createLawView(scene: Scene, state: State, policeModel: AssetCont
     const lights = [bar(redMat, -0.32), bar(blueMat, 0.32)];
     holder.setEnabled(false);
     return { holder, lights };
-  });
+  };
+  const cars=Array.from({length:POLICE_POOL},(_,i)=>createCar(i));
 
   // Weapons: each model is normalised to a real-world length with its longest axis along the hand's local z.
   const LENGTH: Record<WeaponId, number> = { pistol: 0.24, smg: 0.5, shotgun: 0.95, bat: 0.85 };
@@ -76,7 +75,7 @@ export function createLawView(scene: Scene, state: State, policeModel: AssetCont
   let gunFixed = false;
   let currentAim: Point3 | undefined;
   let wasAimed = false;
-  const pendingShots: {ox:number;oz:number;hx:number;hz:number;oy:number;hy:number;fromPlayer:boolean}[]=[];
+  const pendingShots: {ox:number;oz:number;hx:number;hz:number;oy:number;hy:number;fromPlayer:boolean;surface?:ImpactKind}[]=[];
   scene.onBeforeRenderObservable.add(() => {
     if(hand && currentAim) {
       wasAimed=true;
@@ -103,14 +102,15 @@ export function createLawView(scene: Scene, state: State, policeModel: AssetCont
       const playerShot=shot.fromPlayer&&state.mode==='foot';
       let origin=new Vector3(shot.ox,shot.oy,shot.oz).add(dir.scale(0.4));
       if(playerShot && currentAim && hand) {const model=held[state.world.law.weapon];model.computeWorldMatrix(true);origin=model.getAbsolutePosition().add(dir.scale(LENGTH[state.world.law.weapon]/2));}
-      effects.fire(origin,target);
+      effects.fire(origin,target,shot.surface??(target.y<.4?'ground':'concrete'));
     }
     pendingShots.length=0;
   });
 
   const effects = createShotEffects(scene);
   return {
-    shot(ox, oz, hx, hz, oy = 1.25, hy = 1.1, fromPlayer = true) { pendingShots.push({ox,oz,hx,hz,oy,hy,fromPlayer}); },
+    shot(ox, oz, hx, hz, oy = 1.25, hy = 1.1, fromPlayer = true, surface) { pendingShots.push({ox,oz,hx,hz,oy,hy,fromPlayer,surface}); },
+    vehicleBounds(){return cars.flatMap((v,i)=>{const car=[...state.world.law.cops,...state.world.patrol.cars][i];if(!car)return[];const b=v.holder.getHierarchyBoundingVectors(true);return[{id:car.id,visible:v.holder.isEnabled(),min:b.min.asArray(),max:b.max.asArray()}];});},
     weaponState() { const model=held[state.world.law.weapon],forward=model.getDirection(Vector3.Forward());return {parts:model.getChildMeshes().filter(m=>m.isEnabled()&&m.getTotalVertices()>0).map(m=>m.name),direction:forward.normalizeToNew().asArray(),length:forward.length()*LENGTH[state.world.law.weapon]}; },
     makePickup(weapon) {
       const n = instance(weapon, 'pick');
@@ -132,13 +132,15 @@ export function createLawView(scene: Scene, state: State, policeModel: AssetCont
       const phase = Math.floor(t * 6) % 2;
       redMat.emissiveColor = new Color3(1, 0.1, 0.1).scale(phase ? 1 : 0.15);
       blueMat.emissiveColor = new Color3(0.15, 0.3, 1).scale(phase ? 0.15 : 1);
+      // Wrecks remain physical until towed: every live or wrecked collider needs a visible model.
+      while(cars.length<law.cops.length+state.world.patrol.cars.length)cars.push(createCar(cars.length));
       cars.forEach((c, i) => {
         const cop = [...law.cops,...state.world.patrol.cars][i];
         c.holder.setEnabled(!!cop);
         if (!cop) return;
         c.holder.position.set(cop.x, 0, cop.z);
         c.holder.rotation.y = cop.heading;
-        c.holder.rotation.z = cop.hp <= 0 ? 0.12 : 0;
+        damageAppearance(c.holder,cop,dt);
         for (const l of c.lights) l.setEnabled(cop.hp > 0 && law.heat >= 0.6);
       });
     },

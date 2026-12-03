@@ -28,7 +28,7 @@ test('rifle report scatters civilians, suspects use real cover, then emerge; res
  await page.goto('/games/last-sightline/?quality=low&seed=17');await pauseReady(page);
  await startReplay(page);await frame(page);
  // A shot into paving starts reactions, without relying on a debug mutation or hit shortcut.
- await page.mouse.move(550,390);await page.keyboard.press('Space');
+ await page.mouse.move(550,390);await page.mouse.down();await page.keyboard.press('Space');await page.mouse.up();
  expect((await view(page)).lastShot!.point[2]).toBeGreaterThan(10);
  await expect.poll(async()=>(await view(page)).crowd.some(a=>a.kind==='civilian'&&a.reaction.panic>0)).toBe(true);
  await step(page,20);

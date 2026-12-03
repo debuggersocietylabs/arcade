@@ -6,6 +6,10 @@ session, update it before you finish. Keep items small enough to finish in one s
 Format: `- [ ] [tag] description` → mark done with `- [x]` and move to **Done** (keep the last ~20 there).
 Tags: `[idea]` new game idea · `[game:<slug>]` work on an existing game · `[bug]` defect · `[infra]` shell/tooling/CI.
 
+## Current combat/world release — 2026-12-03
+- [ ] [game:harbor-city] Verify and publish gesture, vehicle damage, visible cruiser crew, world collision/model placement and particle/tree corrections. Detailed milestones and remaining limitations are in the game backlog.
+- [ ] [game:last-sightline] Verify and publish scope-required firing and licensed ground-impact effects. Audit inherited background tower source offsets separately before moving rooftop scene geometry.
+
 ## Ideas for new games
 - [x] [idea] **Plaza Rinse** (3D): pressure-wash a snowy plaza before the lamps come on, never soaking passers-by. Built 2026-12-02 → games/plaza-rinse. Spec: progress/ideas/2026-12-02-plaza-rinse.md
 - [ ] [game:plaza-rinse] Ice patches, salt-spreader, daily seed, reactive soaked pedestrians, carols.

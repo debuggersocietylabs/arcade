@@ -1,3 +1,4 @@
+import {vehicleHealth} from './vehicle-damage';
 import type { State, Vehicle } from './logic';
 import { addHeat } from './law';
 import { spawnTraffic, type TrafficCar } from './traffic';
@@ -14,6 +15,7 @@ export function hijackTarget(s: State): TrafficCar | undefined {
   if (s.mode !== 'foot' || s.world.law.health <= 0) return undefined;
   let best: TrafficCar | undefined, bestD = HIJACK_RANGE;
   for (const c of s.world.traffic) {
+    if(vehicleHealth(c)<=0)continue;
     if (Math.abs(c.speed) > HIJACK_MAX_SPEED) continue;
     const d = Math.hypot(c.x - s.player.x, c.z - s.player.z);
     if (d < bestD) { best = c; bestD = d; }
@@ -30,7 +32,7 @@ export function hijack(s: State): Vehicle | undefined {
   const c = hijackTarget(s);
   if (!c) return undefined;
   const v: Vehicle = {
-    id: s.nextId++, x: c.x, z: c.z, heading: c.heading, speed: c.speed, color: '#8a8f98', occupied: true, kind: c.kind,
+    hp:vehicleHealth(c),hitAt:c.hitAt,id: s.nextId++, x: c.x, z: c.z, heading: c.heading, speed: c.speed, color: '#8a8f98', occupied: true, kind: c.kind,
   };
   s.vehicles.push(v);
   s.vehicleId = v.id;

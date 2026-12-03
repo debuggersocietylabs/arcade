@@ -17,12 +17,12 @@ describe('officers on foot', () => {
     expect(officerTarget(2)).toBeGreaterThan(0);
     expect(officerTarget(5)).toBeGreaterThan(officerTarget(2));
   });
-  it('spawn, close to firing range and hurt a player on foot', () => {
+  it('deploy from a stopped cruiser, close to firing range and hurt a player on foot', () => {
     const s = fresh();
     addHeat(s.world.law, 4.6); // 3 stars
+    s.world.law.cops=[{id:88,x:0,z:18,heading:Math.PI,speed:0,hp:100,wreck:0,cooldown:0}];
     let minD = Infinity, seen = 0, shots = 0;
     for (let i = 0; i < 400; i++) {
-      s.world.law.cops = [];
       stepLaw(s, 0.05); s.world.law.heat = 4.6;
       seen = Math.max(seen, s.world.law.officers.length);
       for (const o of s.world.law.officers) minD = Math.min(minD, Math.hypot(o.x, o.z));
