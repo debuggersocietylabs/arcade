@@ -1,3 +1,4 @@
+import { traceAim, directionTo, MUZZLE_HEIGHT, type Point3 } from './aim';
 import { bodyOf, bodyContact, circleBodyContact } from './collision';
 import type { Rng } from '@shared/rng';
 import { BLOCKS, HALF, PITCH, WORLD_LIMIT, Z_MIN } from './layout';
@@ -49,7 +50,7 @@ export const copSpeed = (stars: number) => [0, 19, 22, 25, 28, 31][Math.min(5, s
 
 export interface Cop { id: number; x: number; z: number; heading: number; speed: number; hp: number; wreck: number; cooldown: number }
 export type LawEvent =
-  | { t: 'shot'; ox: number; oz: number; hx: number; hz: number; hit: 'miss' | 'wall' | 'ped' | 'cop'; weapon: WeaponId }
+  | { t: 'shot'; ox: number; oz: number; hx: number; hz: number; hit: 'miss' | 'wall' | 'ped' | 'cop' | 'target'; weapon: WeaponId; oy?: number; hy?: number; target?: number }
   | { t: 'switch'; weapon: WeaponId } | { t: 'pickup'; weapon: WeaponId }
   | { t: 'click' } | { t: 'reload' } | { t: 'copDown'; x: number; z: number } | { t: 'pedDown'; x: number; z: number }
   | { t: 'copShot'; ox: number; oz: number; hx: number; hz: number } | { t: 'officerDown'; x: number; z: number }
@@ -204,9 +205,10 @@ export function giveWeapon(l: Law, id: WeaponId): void {
 }
 
 /** Fire the held weapon on foot (melee swing for the bat). Returns the shot event, or null when nothing was fired. */
-export function fire(s: State, facing: number): LawEvent | null {
+export function fire(s: State, facing: number, point?: Point3): LawEvent | null {
   const l = s.world.law, w = WEAPONS[l.weapon];
   if (s.mode !== 'foot' || l.cooldown > 0 || l.reload > 0 || l.health <= 0) return null;
+  if (point && !directionTo({x:s.player.x,y:MUZZLE_HEIGHT,z:s.player.z},point)) return null;
   if (!w.melee && l.ammo <= 0) {
     if (l.reserve > 0) startReload(l);
     else { l.cooldown = 0.4; l.events.push({ t: 'click' }); }
@@ -214,23 +216,30 @@ export function fire(s: State, facing: number): LawEvent | null {
   }
   if (!w.melee) l.ammo--;
   l.cooldown = w.cooldown;
-  const aim = aimAt(s, facing);
+  const aim = point ? Math.atan2(point.x - s.player.x, point.z - s.player.z) : aimAt(s, facing);
   s.player.heading = aim;
   let last: LawEvent | null = null;
-  let hitPedAny = false, hitCopAny = false;
+  let hitPedAny = false, hitCopAny = false, hitTargetAny = false;
   for (let p = 0; p < w.pellets; p++) {
     const a = aim + (w.pellets > 1 ? ((p / (w.pellets - 1)) - 0.5) * w.spread : (s.world.rng.next() - 0.5) * w.spread);
     const dx = Math.sin(a), dz = Math.cos(a);
-    const ox = s.player.x + dx * 0.6, oz = s.player.z + dz * 0.6;
-    const r = castRay(s, ox, oz, dx, dz, w.range);
-    const hx = ox + dx * r.bestT, hz = oz + dz * r.bestT;
+    const ox = s.player.x + (point ? Math.sin(aim)*0.25 : dx*0.6), oz = s.player.z + (point ? Math.cos(aim)*0.25 : dz*0.6);
+    const direction = point ? directionTo({x:ox,y:MUZZLE_HEIGHT,z:oz},point)! : {x:dx,y:0,z:dz};
+    // Apply authored weapon spread to the explicit ray; never snap manual aim onto another actor.
+    if (point) {
+      const spread = a - aim, c = Math.cos(spread), sn = Math.sin(spread), x = direction.x;
+      direction.x = x * c + direction.z * sn; direction.z = direction.z * c - x * sn;
+    }
+    const r = point ? traceAim(s,{x:ox,y:MUZZLE_HEIGHT,z:oz},direction,w.range) : {...castRay(s,ox,oz,dx,dz,w.range),target:null};
+    const hx = ox + direction.x * r.bestT, hz = oz + direction.z * r.bestT;
     if (r.kind === 'ped' && r.ped) { killPed(s, r.ped.id, r.ped.x, r.ped.z); hitPedAny = true; }
     else if (r.kind === 'cop' && r.cop) { damageCop(s, r.cop, w.damage); hitCopAny = true; }
     else if (r.kind === 'cop' && r.off) { damageOfficer(s, r.off, w.damage); hitCopAny = true; }
-    last = { t: 'shot', ox, oz, hx, hz, hit: r.kind, weapon: w.id };
+    if (r.kind === 'target' && r.target !== null) { s.targetHits[r.target] = (s.targetHits[r.target] ?? 0) + 1; hitTargetAny = true; }
+    last = { t: 'shot', ox, oz, hx, hz, hit: r.kind, weapon: w.id, ...(point ? {oy:MUZZLE_HEIGHT,hy:MUZZLE_HEIGHT+direction.y*r.bestT} : {}), ...(r.target !== null ? {target:r.target} : {}) };
     l.events.push(last);
   }
-  addHeat(l, hitPedAny ? w.heat : hitCopAny ? w.heat * 0.5 : w.melee ? 0.05 : 0.05 * Math.min(3, w.pellets));
+  addHeat(l, hitPedAny ? w.heat : hitCopAny ? w.heat * 0.5 : hitTargetAny ? 0 : w.melee ? 0.05 : 0.05 * Math.min(3, w.pellets));
   if (!w.melee && l.ammo === 0 && l.reserve > 0) startReload(l);
   return last;
 }

@@ -1,22 +1,24 @@
 // View layer for law & combat: police cruisers with sirens, the pistol in hand, muzzle bloom and impact debris.
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { AssetContainer } from '@babylonjs/core/assetContainer';
 import type { Scene } from '@babylonjs/core/scene';
 import { emissiveMaterial } from '@shared/engine';
 import type { Actor } from './people';
+import type { Point3 } from './aim';
 import type { State } from './logic';
 import { WEAPON_ORDER, type WeaponId } from './law';
 import { createShotEffects } from './shot-effects';
 
 export const POLICE_POOL = 7;
 export interface LawView {
-  update(dt: number, onFoot: boolean): void;
+  update(dt: number, onFoot: boolean, aimPoint?: Point3): void;
+  weaponState(): {parts:string[];direction:number[];length:number};
   /** Visual + audio for a shot. */
-  shot(ox: number, oz: number, hx: number, hz: number): void;
+  shot(ox: number, oz: number, hx: number, hz: number, oy?: number, hy?: number, fromPlayer?: boolean): void;
   /** Show a weapon model on the ground at a position (returns a handle to update). */
   makePickup(weapon: WeaponId): TransformNode;
 }
@@ -50,7 +52,9 @@ export function createLawView(scene: Scene, state: State, policeModel: AssetCont
     const entries = weaponModels[id].instantiateModelsToScene((n) => `${tag}_${id}_${n}`, false);
     const model = entries.rootNodes[0] as TransformNode;
     model.parent = holder; model.rotationQuaternion = null;
-    const { min, max } = holder.getHierarchyBoundingVectors(true);
+    // This source is a kit: retain one assembled pistol, excluding the spare variant, magazines and loose round.
+    if (id === 'pistol') for (const mesh of holder.getChildMeshes()) if(mesh.getTotalVertices()>0)mesh.setEnabled(/service_pistol_(pistol|slide|hammer|trigger)_a/.test(mesh.name));
+    const { min, max } = holder.getHierarchyBoundingVectors(true, mesh => mesh.isEnabled());
     const ext = max.subtract(min), long = Math.max(ext.x, ext.y, ext.z) || 1;
     const k = LENGTH[id] / long;
     const centre = min.add(max).scale(0.5);
@@ -62,31 +66,65 @@ export function createLawView(scene: Scene, state: State, policeModel: AssetCont
     model.position.copyFrom(centre.scale(-1));
     if (ext.x >= ext.y && ext.x >= ext.z) pivot.rotation.y = Math.PI / 2;
     else if (ext.y >= ext.z) pivot.rotation.x = Math.PI / 2;
+    // Side-view inspection: pistol and SMG barrels point toward -Z after axis normalization; shotgun points +Z.
+    if (id === 'pistol' || id === 'smg') pivot.rotation.y += Math.PI;
     for (const m of holder.getChildMeshes()) m.isPickable = false;
     return holder;
   };
   const held = Object.fromEntries(WEAPON_ORDER.map((id) => [id, instance(id, 'held')])) as Record<WeaponId, TransformNode>;
   for (const id of WEAPON_ORDER) { held[id].setEnabled(false); if (hand) held[id].parent = hand; }
   let gunFixed = false;
+  let currentAim: Point3 | undefined;
+  let wasAimed = false;
+  const pendingShots: {ox:number;oz:number;hx:number;hz:number;oy:number;hy:number;fromPlayer:boolean}[]=[];
+  scene.onBeforeRenderObservable.add(() => {
+    if(hand && currentAim) {
+      wasAimed=true;
+      const handPosition=new Vector3();const parentMatrix=hand.computeWorldMatrix(true);parentMatrix.decompose(undefined,undefined,handPosition);const inverseParent=parentMatrix.clone().invert();
+      for(const id of WEAPON_ORDER) {
+        const model=held[id];
+        if(currentAim && state.mode==='foot' && id===state.world.law.weapon && id!=='bat') {
+          const direction=new Vector3(currentAim.x,currentAim.y,currentAim.z).subtract(handPosition).normalize();
+          const localForward=Vector3.TransformNormal(direction,inverseParent).normalize();
+          const candidateUp=Vector3.TransformNormal(Vector3.Up(),inverseParent).normalize();
+          const localRight=Vector3.Cross(candidateUp,localForward).normalize();
+          const localUp=Vector3.Cross(localForward,localRight).normalize();
+          // Model +Z is the calibrated barrel axis. Transform directions through the full mirrored rig matrix.
+          model.rotationQuaternion=Quaternion.FromLookDirectionRH(localForward,localUp);
+          const gripPosition=handPosition.add(direction.scale(id==='pistol'?0.06:0.15));
+          model.position.copyFrom(Vector3.TransformCoordinates(gripPosition,inverseParent));
+        } else {model.rotationQuaternion=null;model.rotation.set(0,0,0);model.position.setAll(0);}
+      }
+    }
+    if(!currentAim && wasAimed){for(const id of WEAPON_ORDER){held[id].rotationQuaternion=null;held[id].rotation.setAll(0);held[id].position.setAll(0);}wasAimed=false;}
+    for(const shot of pendingShots) {
+      const target=new Vector3(shot.hx,shot.hy,shot.hz);
+      const dir=target.subtract(new Vector3(shot.ox,shot.oy,shot.oz)).normalize();
+      const playerShot=shot.fromPlayer&&state.mode==='foot';
+      let origin=new Vector3(shot.ox,shot.oy,shot.oz).add(dir.scale(0.4));
+      if(playerShot && currentAim && hand) {const model=held[state.world.law.weapon];model.computeWorldMatrix(true);origin=model.getAbsolutePosition().add(dir.scale(LENGTH[state.world.law.weapon]/2));}
+      effects.fire(origin,target);
+    }
+    pendingShots.length=0;
+  });
 
   const effects = createShotEffects(scene);
   return {
-    shot(ox, oz, hx, hz) {
-      const direction = new Vector3(hx-ox,0,hz-oz).normalize();
-      effects.fire(new Vector3(ox,1.25,oz).add(direction.scale(0.65)),new Vector3(hx,1.1,hz));
-    },
+    shot(ox, oz, hx, hz, oy = 1.25, hy = 1.1, fromPlayer = true) { pendingShots.push({ox,oz,hx,hz,oy,hy,fromPlayer}); },
+    weaponState() { const model=held[state.world.law.weapon],forward=model.getDirection(Vector3.Forward());return {parts:model.getChildMeshes().filter(m=>m.isEnabled()&&m.getTotalVertices()>0).map(m=>m.name),direction:forward.normalizeToNew().asArray(),length:forward.length()*LENGTH[state.world.law.weapon]}; },
     makePickup(weapon) {
       const n = instance(weapon, 'pick');
       n.scaling.setAll(1.6);
       return n;
     },
-    update(dt, onFoot) {
+    update(dt, onFoot, aimPoint) {
+      currentAim=aimPoint;
       const law = state.world.law, t = state.time;
       // Weapon only while on foot (hidden inside cars); fix up its scale once the skeleton has been posed.
       if (hand && !gunFixed && onFoot) {
         const s = new Vector3();
         hand.computeWorldMatrix(true).decompose(s);
-        if (s.x > 1e-4) { for (const id of WEAPON_ORDER) held[id].scaling.setAll(1 / s.x); gunFixed = true; }
+        if (Math.abs(s.x) > 1e-4) { for (const id of WEAPON_ORDER) held[id].scaling.setAll(1 / Math.abs(s.x)); gunFixed = true; }
       }
       for (const id of WEAPON_ORDER) held[id].setEnabled(onFoot && !!hand && law.weapon === id);
       effects.update(dt);

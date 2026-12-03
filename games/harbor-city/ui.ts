@@ -1,3 +1,6 @@
+import { TRAINING_YARD } from './training';
+import { QUAY_START } from './harbor';
+import { WORLD_LIMIT, Z_MIN } from './layout';
 import { BLOCK, BLOCKS, HALF, ROAD, blockCenter, type State } from './logic';
 import { JOB_INFO, rankOf } from './missions';
 import { clockText } from './daynight';
@@ -39,7 +42,7 @@ export interface Ui {
   touchEnabled: boolean;
 }
 
-export function createUi(parent: HTMLElement, state: State, onInteract: () => void, forceTouch: boolean, onBuy: (k: UpgradeKind) => void = () => {}, onWeapon: () => void = () => {}): Ui {
+export function createUi(parent: HTMLElement, state: State, onInteract: () => void, forceTouch: boolean, onBuy: (k: UpgradeKind) => void = () => {}, onWeapon: () => void = () => {}, onFire: () => void = () => {}): Ui {
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.append(style);
@@ -131,7 +134,7 @@ export function createUi(parent: HTMLElement, state: State, onInteract: () => vo
       touchRoot!.append(el);
     };
     button('ENTER', 22, 110, onInteract);
-    button('FIRE', 22, 200, () => { tc.fire = true; }, () => { tc.fire = false; });
+    button('FIRE', 22, 200, () => { tc.fire = true; onFire(); }, () => { tc.fire = false; });
     button('GUN', 108, 200, onWeapon);
     button('BRAKE', 108, 28, () => { tc.handbrake = true; }, () => { tc.handbrake = false; });
     touchRoot.append(stick);
@@ -156,6 +159,8 @@ export function createUi(parent: HTMLElement, state: State, onInteract: () => vo
       ctx.rotate(-f.heading);
       ctx.scale(k / SC, k / SC);
       ctx.translate(-toPx(f.x), -toPx(-f.z));
+      ctx.fillStyle='#3f494d';ctx.fillRect(toPx(-WORLD_LIMIT),toPx(-QUAY_START),WORLD_LIMIT*2*SC,(QUAY_START-Z_MIN)*SC);
+      ctx.fillStyle='#1d5873';ctx.fillRect(toPx(-WORLD_LIMIT),toPx(-Z_MIN),WORLD_LIMIT*2*SC,80*SC);
       ctx.drawImage(base, 0, 0);
       const dot = (x: number, z: number, r: number, color: string) => {
         ctx.fillStyle = color;
@@ -168,6 +173,9 @@ export function createUi(parent: HTMLElement, state: State, onInteract: () => vo
       for (const c of w.law.cops) dot(c.x, c.z, 2.4, c.hp <= 0 ? '#555' : blink ? '#ff3b3b' : '#4a7bff');
       for (const v of s.vehicles) if (!v.occupied) dot(v.x, v.z, 1.8, '#ffb347');
       for (const p of s.pickups) if (!p.taken) dot(p.x, p.z, 1.2, '#7dff8a');
+      const yardDx=TRAINING_YARD.x-f.x,yardDz=TRAINING_YARD.z-f.z,yardD=Math.hypot(yardDx,yardDz),yardScale=yardD>view/2-8?(view/2-8)/yardD:1;
+      const yardX=f.x+yardDx*yardScale,yardZ=f.z+yardDz*yardScale;
+      dot(yardX,yardZ,2,'#e6eeee');ctx.strokeStyle='#e6eeee';ctx.lineWidth=1.2*SC;ctx.beginPath();ctx.arc(toPx(yardX),toPx(-yardZ),5*SC,0,Math.PI*2);ctx.stroke();
       dot(STORES.weapons.x,STORES.weapons.z,3.8,'#e6b46b');
       dot(STORES.vehicles.x,STORES.vehicles.z,3.8,'#72d6bc');
       dot(w.shop.x, w.shop.z, 3.6, '#ff4fd8');
@@ -197,7 +205,7 @@ export function createUi(parent: HTMLElement, state: State, onInteract: () => vo
         job.innerHTML = `<b>${JOB_INFO[a.kind].label}${a.waypoints.length > 1 ? ` · stop ${a.index + 1}/${a.waypoints.length}` : ''}</b><span class="t${low ? ' low' : ''}">${Math.max(0, a.timeLeft).toFixed(0)}s</span> · ${d} m · $${a.payout}`;
       } else {
         job.hidden = false;
-        job.innerHTML = `<b>Rank ${rankOf(w.missions.deliveries)} courier · ${w.missions.deliveries} jobs</b>Drive to a <span style="color:#ffd166">yellow marker</span> for a job · <span style="color:#ff4fd8">pink</span> = paint ($60) · <span style="color:#4cc9f0">blue</span> = garage · Arms & Motors stores south of spawn`;
+        job.innerHTML = `<b>Rank ${rankOf(w.missions.deliveries)} courier · ${w.missions.deliveries} jobs</b>Drive to a <span style="color:#ffd166">yellow marker</span> for a job · <span style="color:#ff4fd8">pink</span> = paint ($60) · <span style="color:#4cc9f0">blue</span> = garage · Arms & Motors stores south of spawn<br>White bullseye: Harbor Training Yard · ${Math.round(Math.hypot(TRAINING_YARD.x-f.x,TRAINING_YARD.z-f.z))} m`;
       }
       // Garage panel: roll in slowly to buy upgrades (keys 1 / 2 or tap).
       const drv = s.mode === 'driving' ? s.vehicles.find((v) => v.id === s.vehicleId) : undefined;

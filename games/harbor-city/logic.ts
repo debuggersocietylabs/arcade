@@ -1,3 +1,4 @@
+import { TRAINING_COVER } from './training';
 import { bodyOf, bodyContact, circleBodyContact } from './collision';
 import { Rng } from '@shared/rng';
 import { MAX_ARMOR, MAX_HEALTH, addArmor, giveWeapon, heal, type WeaponId } from './law';
@@ -40,7 +41,7 @@ export const TURN_RATE = 1.9;
 export const MAX_EXIT_SPEED = 10;
 export const PICKUP_RADIUS = 2.4;
 
-export interface Building { x: number; z: number; w: number; d: number; h: number; tint: number; /** Collision-only or separately rendered (containers): not part of the merged facade mesh. */ prop?: boolean }
+export interface Building { x: number; z: number; y?: number; w: number; d: number; h: number; tint: number; /** Collision-only or separately rendered (containers): not part of the merged facade mesh. */ prop?: boolean }
 export type VehicleKind = 'sedan' | 'hatch' | 'wagon' | 'taxi' | 'truck' | 'bike';
 export interface VehicleSpec { maxSpeed: number; accel: number; turn: number; radius: number; label: string }
 /** Per-vehicle handling: the sports-ish hatch is quick, the truck heavy and slow to turn, the bike nimble. */
@@ -70,6 +71,7 @@ export interface State {
   player: Mover;
   vehicleId: number | null;
   vehicles: Vehicle[];
+  targetHits: number[];
   ownedVehicles: VehicleKind[];
   buildings: Building[];
   /** Block centres that are parks (no buildings). */
@@ -103,7 +105,7 @@ export function createState(seed = 1): State {
   const rng = new Rng(seed);
   const s: State = {
     rng, towers: [], time: 0, mode: 'foot', player: { x: 0, z: 0, heading: 0 }, vehicleId: null,
-    vehicles: [], ownedVehicles: [], buildings: [], parks: [], pickups: [], weaponPickups: [], supplies: [], cash: 0, upgrades: noUpgrades(), crashes: 0, nextId: 1,
+    vehicles: [], targetHits: [0, 0, 0], ownedVehicles: [], buildings: [], parks: [], pickups: [], weaponPickups: [], supplies: [], cash: 0, upgrades: noUpgrades(), crashes: 0, nextId: 1,
     world: undefined as unknown as WorldExtras,
   };
 
@@ -164,7 +166,7 @@ export function createState(seed = 1): State {
   }
   // Harbor district (separate RNG, so the street grid above is unchanged).
   const harbor = harborLayout(seed);
-  s.buildings.push(...harborColliders(harbor));
+  s.buildings.push(...harborColliders(harbor), ...TRAINING_COVER);
   for (const c of harbor.cash) s.pickups.push({ id: s.nextId++, x: c.x, z: c.z, value: c.value, taken: false });
   // Weapons lying on the pavement (they reappear after a while).
   const wp = (weapon: WeaponId, x: number, z: number) => s.weaponPickups.push({ id: s.nextId++, x, z, weapon, taken: false, respawn: 0 });

@@ -1,3 +1,4 @@
+import { overlapsTrainingYard } from './training';
 import { Rng } from '@shared/rng';
 import { HALF, ROAD, WORLD_LIMIT, Z_MIN } from './layout';
 import type { Building } from './logic';
@@ -49,7 +50,7 @@ export function harborLayout(seed: number): HarborLayout {
   const piers = [-150, -70, 40, 130].map((px) => ({ x: px, z: QUAY_Z }));
   const buoys = Array.from({ length: 10 }, () => ({ x: (rng.next() * 2 - 1) * 200, z: QUAY_Z - 30 - rng.next() * 120 }));
   const cash = Array.from({ length: 14 }, () => ({ x: (rng.next() * 2 - 1) * (WORLD_LIMIT - 20), z: QUAY_Z + 10 + rng.next() * 12, value: rng.int(8, 20) * 10 }));
-  return { warehouses, containers, cranes, piers, buoys, cash };
+  return { warehouses: warehouses.filter(b => !overlapsTrainingYard(b)), containers: containers.filter(b => !overlapsTrainingYard(b)), cranes, piers, buoys, cash };
 }
 
 /** Collision boxes for everything solid in the harbor. */

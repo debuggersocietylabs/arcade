@@ -4,7 +4,7 @@
   "description": "Explore an open-world harbor city in your browser. Drive through traffic, take paid delivery and taxi jobs, upgrade your car, and handle police pursuits as the city changes from day to night.",
   "type": "3d",
   "status": "playable",
-  "controls": "WASD / arrows move & drive \u00b7 Shift run \u00b7 E enter/exit \u00b7 Space fires on foot / handbrake driving \u00b7 Q or 1\u20134 select weapon \u00b7 R reload",
+  "controls": "WASD / arrows move & drive \u00b7 Shift run \u00b7 Hold mouse or V/AIM: aim \u00b7 Drag view: look \u00b7 Space/FIRE: shoot on foot \u00b7 Space: handbrake driving \u00b7 E enter/exit \u00b7 Q or 1\u20134 weapon \u00b7 R reload",
   "emoji": "\ud83d\ude97",
   "color": "#ff9f43",
   "added": "2026-11-26"

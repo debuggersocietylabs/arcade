@@ -1,3 +1,7 @@
+import { aimFromCamera } from './aim';
+import { createAimView } from './aim-view';
+import { createTrainingView, trainingBarrierPlacements } from './training-view';
+import { TRAINING_TARGETS, TRAINING_YARD } from './training';
 import { setLoadingMessage } from './loading';
 import { createStoresView } from './stores-view';
 import { purchase, deliverVehicle, STORES, type OfferId } from './stores';
@@ -392,6 +396,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   thinInstanceModel(libBench!, scene, props.bench);
   thinInstanceModel(libHydrant!, scene, props.hydrant);
   thinInstanceModel(libBox!, scene, props.box);
+  props.barrier.push(...trainingBarrierPlacements(libBarrier!));
   thinInstanceModel(libBarrier!, scene, props.barrier);
   thinInstanceModel(bush!, scene, props.bush);
   thinInstanceModel(libTrash!, scene, props.trash);
@@ -667,14 +672,15 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   canvas.parentElement!.append(muteBtn);
   const credits = addCreditsLink(canvas.parentElement!);
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.target instanceof HTMLElement && e.target.closest('button, input')) return;
+    if (e.target instanceof HTMLElement && e.target.closest('button, input, textarea, select, a, [contenteditable]')) return;
     startAudio();
     if (e.code === 'KeyH') hornHeld = true;
     else if ((e.code === 'Digit1' || e.code === 'Digit2') && !e.repeat && state.mode === 'driving') buy(e.code === 'Digit1' ? 'engine' : 'tires');
     else if (/^Digit[1-4]$/.test(e.code) && !e.repeat) switchWeapon(state.world.law, WEAPON_ORDER[Number(e.code.slice(5)) - 1]!);
     else if (e.code === 'KeyQ' && !e.repeat) cycleWeapon(state.world.law, 1);
-    else if (e.code === 'KeyX') fireHeld = true;
-    else if (e.code === 'Space') spaceHeld = true;
+    else if (e.code === 'KeyV' && !e.repeat) { toggleAim = !toggleAim; dismissIntro(); positionCamera(0,{throttle:0,steer:0}); }
+    else if (e.code === 'KeyX') { fireHeld = true; if(!e.repeat)triggerShot(); }
+    else if (e.code === 'Space') { spaceHeld = true; if(!e.repeat && !deathScreen)triggerShot(); }
     else if (e.code === 'KeyR' && !e.repeat) startReload(state.world.law);
     else if (e.code === 'KeyM' && !e.repeat) { audio.setMuted(!audio.muted()); refreshMute(); }
   };
@@ -695,7 +701,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   const onPointer = () => startAudio();
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
-  const onCombatBlur = () => { fireHeld = false; spaceHeld = false; };
+  const onCombatBlur = () => { fireHeld = false; spaceHeld = false; mouseAim = toggleAim = false; dragId = -1; aimView.update(false,false,false,null); };
   window.addEventListener('blur', onCombatBlur);
   window.addEventListener('pointerdown', onPointer);
   const ENGINE_BASE: Record<VehicleKind, number> = { sedan: 52, hatch: 62, wagon: 46, taxi: 50, truck: 34, bike: 88 };
@@ -720,7 +726,14 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   // ---------------- player ----------------
   const player = people.spawn(PLAYER_SKIN, 'player');
   const playerRoot = player.root;
-  const playAnim = (name: string) => player.play(name, name === 'walk' ? 1.25 : 1);
+  // Keep authored locomotion below the chest while retaining the compatible firearm hold above it.
+  const aimWalk = player.anims.walk!.clone('aim_walk', target => target, true)!;
+  const upper = /Spine|Neck|Head|Clavicle|UpperArm|Forearm|Hand|Finger/i;
+  for (const track of [...aimWalk.targetedAnimations]) if (upper.test(track.target.name)) aimWalk.removeTargetedAnimation(track.animation);
+  for (const track of player.anims.pistol_aim!.targetedAnimations) if (upper.test(track.target.name)) aimWalk.addTargetedAnimation(track.animation.clone(), track.target);
+  aimWalk.normalize(player.anims.walk!.from, player.anims.walk!.to); player.anims.aim_walk = aimWalk;
+  const trainingView = createTrainingView(scene, state);
+  const playAnim = (name: string) => player.play(name, name === 'walk' || name.startsWith('aim_walk') ? 1.25 : 1);
   playAnim('idle');
   const playerBlob = MeshBuilder.CreateDisc('pblob', { radius: 0.7, tessellation: 10 }, scene);
   playerBlob.rotation.x = Math.PI / 2;
@@ -730,7 +743,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   playerBlob.position.y = 0.04;
 
   const lawView = createLawView(scene, state, policeModel!, { pistol: pistolModel!, smg: smgModel!, shotgun: shotgunModel!, bat: batModel! }, player, (m) => glow?.addExcludedMesh(m));
-  let fireHeld = false, spaceHeld = false, sirenT = 0, lastStars = 0;
+  let fireHeld = false, spaceHeld = false, sirenT = 0, lastStars = 0, lastTargetPing = -1;
   let visualTime = 0;
   const collapseStarted = new WeakMap<Actor, number>();
   const collapse = (actor: Actor) => {
@@ -831,7 +844,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       state.world.missions.toast = { text: r.reason === 'max' ? `${UPGRADE_INFO[k].label} is maxed out` : 'Not enough cash', ok: false, at: state.time };
     }
   };
-  const ui = createUi(canvas.parentElement!, state, doInteract, params.get('touch') === '1', buy, () => cycleWeapon(state.world.law, 1));
+  const ui = createUi(canvas.parentElement!, state, doInteract, params.get('touch') === '1', buy, () => cycleWeapon(state.world.law, 1), () => triggerShot());
   const input = createInput(canvas, (cmd) => {
     if (cmd === 'interact') doInteract();
     else if (cmd === 'action' && deathScreen) { deathScreen = false; spaceHeld = false; fireHeld = false; hud.showOverlay(null); }
@@ -868,19 +881,50 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
 
   // ---------------- loop ----------------
   let camHeading = 0;
+  let mouseAim = false, toggleAim = false, aimPitch = 0.12;
+  const isAiming = () => (mouseAim || toggleAim) && state.mode === 'foot' && !deathScreen && state.world.law.weapon !== 'bat';
+  const aimView = createAimView(canvas.parentElement!, ui.touchEnabled, () => { toggleAim = !toggleAim; dismissIntro(); canvas.focus(); positionCamera(0,{throttle:0,steer:0}); });
+  const chest = playerRoot.getChildTransformNodes(false).find(n => /Spine2$/i.test(n.name));
+  let chestBase: Quaternion | undefined;
+  scene.onBeforeAnimationsObservable.add(() => { if(chestBase && chest?.rotationQuaternion)chest.rotationQuaternion.copyFrom(chestBase);chestBase=undefined; });
+  scene.onAfterAnimationsObservable.add(() => {
+    if(!isAiming() || !chest?.rotationQuaternion)return;
+    chestBase=chest.rotationQuaternion.clone();
+    const parentMatrix=(chest.parent as TransformNode).computeWorldMatrix(true);
+    const right=new Vector3(Math.cos(state.player.heading),0,-Math.sin(state.player.heading));
+    const localAxis=Vector3.TransformNormal(right,parentMatrix.clone().invert()).normalize();
+    const delta=Quaternion.RotationAxis(localAxis,aimPitch*(parentMatrix.determinant()<0?-1:1));
+    chest.rotationQuaternion.copyFrom(delta.multiply(chestBase));
+  });
+  let aimInfo: ReturnType<typeof aimFromCamera> | null = null;
+  let lastShot: {hit:string;point:number[]}|null = null;
+  const aimingPoint = () => {
+    camera.getViewMatrix(true);camera.getProjectionMatrix(true);
+    const ray = camera.getForwardRay(70);
+    return aimFromCamera(state,camera.position,ray.direction,WEAPONS[state.world.law.weapon].range);
+  };
   let debugCam: number[] | null = null; // test hook: 'dcam:x,y,z,tx,ty,tz' pins the camera for screenshots
+  function triggerShot() {
+    if(deathScreen || state.mode!=='foot')return;
+    dismissIntro();positionCamera(0,{throttle:0,steer:0});
+    const aim=isAiming()?aimingPoint():null;
+    if(!aim?.cameraBlocked)fire(state,state.player.heading,aim?.point);
+  }
   // Drag (mouse or finger) on the view to orbit the camera: persistent on foot, eases back behind the car when driving.
   let orbitYaw = 0, orbitLift = 0, orbitIdle = 99, dragId = -1, lastPX = 0, lastPY = 0;
-  const onDown = (e: PointerEvent) => { if (e.pointerType === 'mouse' && e.button !== 0) return; dragId = e.pointerId; lastPX = e.clientX; lastPY = e.clientY; };
+  const onDown = (e: PointerEvent) => {
+    if (e.pointerType !== 'touch' && e.button !== 0) return;
+    dragId = e.pointerId; lastPX = e.clientX; lastPY = e.clientY;
+    if (e.pointerType !== 'touch' && state.mode === 'foot' && !deathScreen) { mouseAim = true; dismissIntro(); canvas.focus(); positionCamera(0, {throttle:0,steer:0}); }
+  };
   const onMove = (e: PointerEvent) => {
     if (e.pointerId !== dragId) return;
-    const dx = e.clientX - lastPX, dy = e.clientY - lastPY;
-    lastPX = e.clientX; lastPY = e.clientY;
-    if (state.mode === 'foot') camHeading += dx * 0.008; else orbitYaw += dx * 0.008;
-    orbitLift = Math.max(-0.15, Math.min(0.55, orbitLift - dy * 0.006)); // mouse up = look up
-    orbitIdle = 0;
+    const dx=e.clientX-lastPX,dy=e.clientY-lastPY;lastPX=e.clientX;lastPY=e.clientY;
+    if (isAiming()) { camHeading += dx*0.0035; aimPitch = Math.max(-0.6,Math.min(0.65,aimPitch+dy*0.0035)); positionCamera(0,{throttle:0,steer:0}); }
+    else { if(state.mode==='foot')camHeading+=dx*0.008;else orbitYaw+=dx*0.008;orbitLift=Math.max(-0.15,Math.min(0.55,orbitLift-dy*0.006)); }
+    orbitIdle=0;
   };
-  const onUp = (e: PointerEvent) => { if (e.pointerId === dragId) dragId = -1; };
+  const onUp = (e: PointerEvent) => { if(e.pointerId===dragId){dragId=-1;mouseAim=false;} };
   canvas.addEventListener('pointerdown', onDown);
   window.addEventListener('pointermove', onMove);
   window.addEventListener('pointerup', onUp);
@@ -897,6 +941,46 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     if (Math.abs(speed) > 0.2) for (const w of view.wheels) spin(w, (speed * dt) / 0.35 / 4.5 * 1.0);
   };
 
+  function positionCamera(dt:number,c:{throttle:number;steer:number}) {
+    const driving=controlledVehicle(state), f=focus(state);
+    if(isAiming()) {
+      const forward={x:Math.sin(camHeading),z:Math.cos(camHeading)},right={x:Math.cos(camHeading),z:-Math.sin(camHeading)};
+      camXZ.x=f.x-forward.x*3+right.x*0.7;camXZ.z=f.z-forward.z*3+right.z*0.7;
+      resolveBuildings(state.buildings.filter(b=>(b.y??0)+b.h>1.55),camXZ,0.35);
+      camera.position.set(camXZ.x,1.9,camXZ.z);
+      camera.setTarget(camera.position.add(new Vector3(forward.x*Math.cos(aimPitch),-Math.sin(aimPitch),forward.z*Math.cos(aimPitch)).scale(100)));
+      camera.fov=0.78;camera.getViewMatrix(true);camera.getProjectionMatrix(true);
+      return;
+    }
+    // Chase camera, pushed out of buildings so it never sits inside a wall.
+    // In a car the camera trails the heading; on foot it only swings round when you walk straight ahead,
+    // so left/right/back move relative to the screen instead of spinning the view.
+    if (driving) camHeading = angleLerp(camHeading, f.heading, 1 - Math.exp(-dt * 3.5));
+    else if (c.throttle > 0.5 && Math.abs(c.steer) < 0.3) camHeading = angleLerp(camHeading, f.heading, 1 - Math.exp(-dt * 2.2));
+    const speed = driving ? Math.abs(driving.speed) : 0;
+    const dist = driving ? (driving.kind === 'truck' ? 12.5 : 10) + speed * 0.12 : 6.5;
+    const height = (driving ? 4.6 + speed * 0.04 : 3.2) + Math.max(0, orbitLift) * -1.5;
+    orbitIdle += dt;
+    if (driving && orbitIdle > 1.5 && dragId < 0) { orbitYaw *= Math.exp(-dt * 2); orbitLift *= Math.exp(-dt * 2); }
+    if (!driving) orbitYaw = 0;
+    const ch = camHeading + orbitYaw;
+    const wantedX = f.x - Math.sin(ch) * dist, wantedZ = f.z - Math.cos(ch) * dist;
+    camXZ.x = wantedX; camXZ.z = wantedZ;
+    if (resolveBuildings(state.buildings, camXZ, 1.6)) {
+      // Slide along the wall but stay within reach of the target.
+      const dx = camXZ.x - f.x, dz = camXZ.z - f.z, d = Math.hypot(dx, dz);
+      if (d > dist) { camXZ.x = f.x + (dx / d) * dist; camXZ.z = f.z + (dz / d) * dist; }
+    }
+    const k = 1 - Math.exp(-dt * 8);
+    camera.position.x += (camXZ.x - camera.position.x) * k;
+    camera.position.y += (height - camera.position.y) * k;
+    camera.position.z += (camXZ.z - camera.position.z) * k;
+    camera.setTarget(new Vector3(f.x + Math.sin(ch) * 3, (driving ? 1.4 : 1.6) + orbitLift * 20, f.z + Math.cos(ch) * 3));
+    camera.fov = 0.9 + Math.min(speed / 32, 1) * 0.2;
+    if (debugCam) { camera.position.set(debugCam[0]!, debugCam[1]!, debugCam[2]!); camera.setTarget(new Vector3(debugCam[3]!, debugCam[4]!, debugCam[5]!)); }
+
+  }
+
   engine.runRenderLoop(() => {
     const frameSeconds = Math.min(1, engine.getDeltaTime() / 1000);
     const dt = Math.min(frameSeconds, 0.05);
@@ -905,22 +989,32 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     storesView.update();
     const c = readControls();
     if (introVisible && (c.throttle !== 0 || c.steer !== 0)) dismissIntro();
+    if (isAiming()) c.run = false;
     const beforeStep = { ...state.player };
     if (!deathScreen) step(state, dt, c);
     else deathElapsed += frameSeconds;
+    if (state.mode !== 'foot' || deathScreen || state.world.law.weapon === 'bat') mouseAim = toggleAim = false;
+    positionCamera(dt,c);
+    aimInfo = isAiming() ? aimingPoint() : null;
+    if (aimInfo && !aimInfo.cameraBlocked) state.player.heading = Math.atan2(aimInfo.point.x-state.player.x,aimInfo.point.z-state.player.z);
     const w = state.world;
-    if (!deathScreen && (fireHeld || (state.mode === 'foot' && spaceHeld))) { dismissIntro(); fire(state, state.player.heading); }
+    const nearYard = Math.hypot(state.player.x-TRAINING_YARD.x,state.player.z-TRAINING_YARD.z)<35;
+    aimView.update(isAiming(),state.mode!=='foot'||deathScreen||w.law.weapon==='bat',!!aimInfo?.blocked,nearYard?state.targetHits.reduce((a,b)=>a+b,0):null);
+    trainingView.update(frameSeconds);
+    if (!deathScreen && !aimInfo?.cameraBlocked && (fireHeld || (state.mode === 'foot' && spaceHeld))) { dismissIntro(); fire(state, state.player.heading, aimInfo?.point); }
     for (const ev of w.law.events) {
       if (ev.t === 'shot') {
-        if (state.mode === 'foot' && ev.weapon === 'pistol') player.action('pistol_fire');
-        if (ev.weapon !== 'bat') lawView.shot(ev.ox, ev.oz, ev.hx, ev.hz);
+        lastShot = {hit:ev.hit,point:[ev.hx,ev.hy??1.1,ev.hz]};
+        if(ev.hit==='target'&&lastTargetPing!==state.time){lastTargetPing=state.time;audio.blip(1620,0.14,{type:'sine',slideTo:1260,gain:0.12});}
+        if (state.mode === 'foot' && (!isAiming() || Math.hypot(c.throttle,c.steer)<0.1)) { if(ev.weapon!=='bat')player.action('pistol_fire'); }
+        if (ev.weapon !== 'bat') lawView.shot(ev.ox, ev.oz, ev.hx, ev.hz, ev.oy, ev.hy);
         if (ev.weapon === 'bat') { audio.noise(0.08, 0.25, 700); if (ev.hit !== 'miss') audio.blip(140, 0.1, { type: 'square', slideTo: 60, gain: 0.2 }); }
         else if (ev.weapon === 'shotgun') { audio.noise(0.3, 0.8, 1500); audio.blip(110, 0.2, { type: 'square', slideTo: 40, gain: 0.3 }); }
         else if (ev.weapon === 'smg') { audio.noise(0.07, 0.4, 3200); audio.blip(260, 0.06, { type: 'square', slideTo: 80, gain: 0.16 }); }
         else { audio.noise(0.14, 0.55, 2600); audio.blip(190, 0.11, { type: 'square', slideTo: 55, gain: 0.22 }); }
       } else if (ev.t === 'click') audio.blip(900, 0.04, { type: 'square', gain: 0.1 });
-      else if (ev.t === 'reload') { if (state.mode === 'foot' && w.law.weapon === 'pistol') player.action('pistol_reload'); audio.blip(300, 0.06, { type: 'square', gain: 0.1 }); audio.blip(450, 0.08, { type: 'square', delay: 0.9, gain: 0.1 }); toast('Reloading…', true); }
-      else if (ev.t === 'copShot') { const index = [...w.law.officers,...w.patrol.officers].findIndex(o=>Math.hypot(o.x-ev.ox,o.z-ev.oz)<0.5); officerActors[index]?.action('pistol_fire'); lawView.shot(ev.ox, ev.oz, ev.hx, ev.hz); audio.noise(0.12, 0.4, 2400); }
+      else if (ev.t === 'reload') { if (state.mode === 'foot') player.action('pistol_reload'); audio.blip(300, 0.06, { type: 'square', gain: 0.1 }); audio.blip(450, 0.08, { type: 'square', delay: 0.9, gain: 0.1 }); toast('Reloading…', true); }
+      else if (ev.t === 'copShot') { const index = [...w.law.officers,...w.patrol.officers].findIndex(o=>Math.hypot(o.x-ev.ox,o.z-ev.oz)<0.5); officerActors[index]?.action('pistol_fire'); lawView.shot(ev.ox, ev.oz, ev.hx, ev.hz, undefined, undefined, false); audio.noise(0.12, 0.4, 2400); }
       else if (ev.t === 'officerDown') { toast('Officer down! +$60', true); audio.blip(200, 0.25, { type: 'sawtooth', slideTo: 90, gain: 0.12 }); }
       else if (ev.t === 'copDown') { toast('Cruiser disabled! +$120', true); audio.noise(0.5, 0.45, 500); }
       else if (ev.t === 'pedDown') audio.blip(200, 0.25, { type: 'sawtooth', slideTo: 90, gain: 0.12 });
@@ -936,7 +1030,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       else if (ev.t === 'hurt') audio.noise(0.1, 0.3, 900);
     }
     w.law.events.length = 0;
-    lawView.update(dt, state.mode === 'foot');
+    lawView.update(frameSeconds, state.mode === 'foot', aimInfo?.point);
     const wst = starsNow(w.law);
     sirenT -= dt;
     if (wst > 0 && sirenT <= 0 && w.law.cops.some((q) => q.hp > 0 && Math.hypot(q.x - state.player.x, q.z - state.player.z) < 110)) {
@@ -1048,6 +1142,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       playerRoot.rotation.y = deathPosition.heading;
       player.fall(deathElapsed);
     }
+    else if (isAiming()) playAnim(Math.hypot(c.throttle,c.steer)>0.1?'aim_walk':'pistol_aim');
     else playAnim(Math.hypot(c.throttle, c.steer) > 0.1 && !driving ? (c.run ? 'sprint_action' : 'walk') : state.world.law.weapon === 'bat' ? 'idle' : 'pistol_aim');
 
     // Officers on foot: run, stand and shoot, or lie where they fell.
@@ -1111,32 +1206,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       goalBeacon.scaling.x = goalBeacon.scaling.z = 1 + Math.sin(state.time * 4) * 0.08;
     } else goalBeacon.setEnabled(false);
 
-    // Chase camera, pushed out of buildings so it never sits inside a wall.
-    // In a car the camera trails the heading; on foot it only swings round when you walk straight ahead,
-    // so left/right/back move relative to the screen instead of spinning the view.
-    if (driving) camHeading = angleLerp(camHeading, f.heading, 1 - Math.exp(-dt * 3.5));
-    else if (c.throttle > 0.5 && Math.abs(c.steer) < 0.3) camHeading = angleLerp(camHeading, f.heading, 1 - Math.exp(-dt * 2.2));
     const speed = driving ? Math.abs(driving.speed) : 0;
-    const dist = driving ? (driving.kind === 'truck' ? 12.5 : 10) + speed * 0.12 : 6.5;
-    const height = (driving ? 4.6 + speed * 0.04 : 3.2) + Math.max(0, orbitLift) * -1.5;
-    orbitIdle += dt;
-    if (driving && orbitIdle > 1.5 && dragId < 0) { orbitYaw *= Math.exp(-dt * 2); orbitLift *= Math.exp(-dt * 2); }
-    if (!driving) orbitYaw = 0;
-    const ch = camHeading + orbitYaw;
-    const wantedX = f.x - Math.sin(ch) * dist, wantedZ = f.z - Math.cos(ch) * dist;
-    camXZ.x = wantedX; camXZ.z = wantedZ;
-    if (resolveBuildings(state.buildings, camXZ, 1.6)) {
-      // Slide along the wall but stay within reach of the target.
-      const dx = camXZ.x - f.x, dz = camXZ.z - f.z, d = Math.hypot(dx, dz);
-      if (d > dist) { camXZ.x = f.x + (dx / d) * dist; camXZ.z = f.z + (dz / d) * dist; }
-    }
-    const k = 1 - Math.exp(-dt * 8);
-    camera.position.x += (camXZ.x - camera.position.x) * k;
-    camera.position.y += (height - camera.position.y) * k;
-    camera.position.z += (camXZ.z - camera.position.z) * k;
-    camera.setTarget(new Vector3(f.x + Math.sin(ch) * 3, (driving ? 1.4 : 1.6) + orbitLift * 20, f.z + Math.cos(ch) * 3));
-    camera.fov = 0.9 + Math.min(speed / 32, 1) * 0.2;
-    if (debugCam) { camera.position.set(debugCam[0]!, debugCam[1]!, debugCam[2]!); camera.setTarget(new Vector3(debugCam[3]!, debugCam[4]!, debugCam[5]!)); }
 
     // Headlights for the player's vehicle after dark.
     if (driving && L.night > 0.25) {
@@ -1237,8 +1307,8 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   hud.showOverlay({
     title: 'HARBOR CITY',
     lines: ui.touchEnabled
-      ? ['Left stick: walk & drive · ENTER: get in/out of a car', 'Drive to a yellow marker to take a delivery job', 'Touch the stick to start']
-      : ['WASD / arrows: move & drive · Shift: run', 'E: enter / exit car · Space: fire on foot / handbrake driving · X: fire · Q or 1-4: weapon · R: reload', 'Drive to a yellow marker to take a job · X: fire · R: reload · Press any key'],
+      ? ['Left stick: walk & drive · ENTER: get in/out of a car', 'AIM: toggle sight · drag view: look · FIRE: shoot', 'Drive to a yellow marker to take a delivery job', 'Touch the stick to start']
+      : ['WASD / arrows: move & drive · Shift: run', 'Hold mouse / V: aim · Space: fire on foot / handbrake driving · E: enter / exit · Q or 1-4: weapon · R: reload', 'Harbor Training Yard: south quay, behind the warehouses · Press any key'],
   });
 
   setLoadingMessage('Preparing lighting and the first frame…');
@@ -1257,6 +1327,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
       window.removeEventListener('pagehide', flushSave);
+      aimView.dispose();
       muteBtn.remove();
       credits.remove();
       audio.dispose();
@@ -1270,6 +1341,8 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       const a = state.world.missions.active;
       const dv = controlledVehicle(state);
       return {
+        aim: {active:isAiming(),heading:camHeading,pitch:aimPitch,point:aimInfo?.point,blocked:aimInfo?.blocked,camera:camera.position.asArray(),direction:camera.getForwardRay().direction.asArray()},
+        training: { ...TRAINING_YARD, targets: TRAINING_TARGETS.map(t=>({...t,hits:state.targetHits[t.id]})) }, lastShot,
         patrol: {cars:state.world.patrol.cars.map(c=>({x:c.x,z:c.z})),officers:state.world.patrol.officers.map(o=>({x:o.x,z:o.z}))},
         stores: STORES, ownedVehicles:[...state.ownedVehicles],
         weaponPickups: state.weaponPickups.map(p => ({weapon:p.weapon,x:p.x,z:p.z,taken:p.taken})),
@@ -1285,8 +1358,9 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
         spots: state.world.missions.spots.map((s) => ({ x: s.x, z: s.z, kind: s.kind })),
         rain: state.world.rain, muted: audio.muted(), shop: { x: state.world.shop.x, z: state.world.shop.z },
         paintedCars: Object.keys(save.paint).length, upgrades: state.upgrades, garage: { x: state.world.garage.x, z: state.world.garage.z },
-        deathScreen, law: { heat: state.world.law.heat, stars: starsNow(state.world.law), health: state.world.law.health, armor: state.world.law.armor, weapon: state.world.law.weapon, owned: { ...state.world.law.owned }, ammo: state.world.law.ammo, reserve: state.world.law.reserve, cops: state.world.law.cops.map((q) => ({ x: q.x, z: q.z, hp: q.hp })), officers: state.world.law.officers.map((q) => ({ x: q.x, z: q.z, hp: q.hp })), kills: state.world.law.kills, busted: state.world.law.busted, wasted: state.world.law.wasted },
-        rider: { visible: playerRoot.isEnabled(), animation: player.current, hipHeight: playerRoot.getChildTransformNodes(false).find(n=>n.name==='Bip01_Pelvis')?.getAbsolutePosition().y, x: playerRoot.position.x, z: playerRoot.position.z },
+        deathScreen, law: { heat: state.world.law.heat, stars: starsNow(state.world.law), health: state.world.law.health, armor: state.world.law.armor, weapon: state.world.law.weapon, cooldown: state.world.law.cooldown, reload: state.world.law.reload, owned: { ...state.world.law.owned }, ammo: state.world.law.ammo, reserve: state.world.law.reserve, cops: state.world.law.cops.map((q) => ({ x: q.x, z: q.z, hp: q.hp })), officers: state.world.law.officers.map((q) => ({ x: q.x, z: q.z, hp: q.hp })), kills: state.world.law.kills, busted: state.world.law.busted, wasted: state.world.law.wasted },
+        heldWeapon: lawView.weaponState(),
+        rider: { calf: playerRoot.getChildTransformNodes(false).find(n=>n.name==='Bip01_R_Calf')?.rotationQuaternion?.asArray(), visible: playerRoot.isEnabled(), animation: player.current, hipHeight: playerRoot.getChildTransformNodes(false).find(n=>n.name==='Bip01_Pelvis')?.getAbsolutePosition().y, x: playerRoot.position.x, z: playerRoot.position.z },
         fallenPeds: state.world.peds.slice(0, peds.length).flatMap((q, i) => state.world.law.dead[q.id] === undefined ? [] : [{id:q.id,x:q.x,z:q.z,tilt:peds[i]!.root.rotation.x}]),
         peds3: state.world.peds.slice(0, 12).map((q) => ({ id: q.id, x: q.x, z: q.z })),
         signal: { x: signalFor('x', state.time), z: signalFor('z', state.time) }, orbit: orbitYaw, pitch: orbitLift, soundOn: engineV !== null,
