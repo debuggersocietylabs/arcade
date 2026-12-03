@@ -1,3 +1,4 @@
+import { panScopedAim, UNSCOPED_FOV, SCOPED_FOV } from './scope-aim';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Camera } from '@babylonjs/core/Cameras/camera';
 import { Vector3, Matrix } from '@babylonjs/core/Maths/math.vector';
@@ -35,7 +36,8 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
   const scene = createScene(engine, '#9fd0ff');
   const camera = new FreeCamera('rooftop', cameraSpot.clone(), scene);
   camera.fovMode = Camera.FOVMODE_HORIZONTAL_FIXED;
-  camera.fov = 1.18;
+  camera.fov = UNSCOPED_FOV;
+  camera.inertia = 0;
   camera.minZ = 0.15;
   camera.maxZ = 700;
   camera.setTarget(streetFocus);
@@ -120,9 +122,8 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     return scene.pickWithRay(ray, mesh => mesh.isPickable)?.pickedPoint ?? ray.origin.add(ray.direction.scale(80));
   }
   function pan(dx: number, dy: number) {
-    const ray = aimRay(0.5 + dx, 0.5 + dy);
-    camera.setTarget(camera.position.add(ray.direction.scale(100)));
-    camera.rotation.x = Math.max(-0.1, Math.min(1.35, camera.rotation.x));
+    const next = panScopedAim({yaw: camera.rotation.y, pitch: camera.rotation.x}, dx, dy, engine.getAspectRatio(camera));
+    camera.rotation.set(next.pitch, next.yaw, 0);
     camera.getViewMatrix(true);
   }
   function applyZoom() {
@@ -134,7 +135,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
       aim = { x: 0.5, y: 0.5 };
     }
     wasScoped = enabled;
-    camera.fov = enabled ? 0.48 : 1.18;
+    camera.fov = enabled ? SCOPED_FOV : UNSCOPED_FOV;
     camera.getViewMatrix(true);
     camera.getProjectionMatrix(true);
     zoomButton.setAttribute('aria-pressed', String(enabled));
@@ -315,7 +316,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     shotLife = Math.max(0, shotLife - dt);
     effects.update(dt);
     if (shotLife === 0) ui.classList.remove('ow-fired');
-    camera.fov = (wasScoped ? 0.48 : 1.18) + shotLife * 0.1;
+    camera.fov = (wasScoped ? SCOPED_FOV : UNSCOPED_FOV) + shotLife * 0.1;
     if (run?.phase === 'active') {
       movementTime += dt;
       const cooldown = run.cooldown;
@@ -383,7 +384,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
       hud.dispose();
     },
     getState() {
-      return { sightDirection: aimRay(aim.x, aim.y).direction.asArray(), aim: { ...aim }, camera: { pitch: camera.rotation.x, yaw: camera.rotation.y }, effects: effects.state(), zoomed: zoomed || zoomHeld, shotCount, shotVisible: shotLife > 0, fallen: actors.filter(a => a.downAt >= 0).map(a => ({kind:a.kind, x:a.actor.position.x,z:a.actor.position.z, tilt:a.actor.rotation.x, hipHeight:a.person.root.getChildTransformNodes(false).find(n=>n.name==='Bip01_Pelvis')?.getAbsolutePosition().y})), phase: run?.phase ?? 'menu', run: run && { ...run }, credits: profile.credits, equipped: profile.equipped,
+      return { sightDirection: aimRay(aim.x, aim.y).direction.asArray(), aim: { ...aim }, camera: { pitch: camera.rotation.x, yaw: camera.rotation.y, position: camera.position.asArray() }, effects: effects.state(), zoomed: zoomed || zoomHeld, shotCount, shotVisible: shotLife > 0, fallen: actors.filter(a => a.downAt >= 0).map(a => ({kind:a.kind, x:a.actor.position.x,z:a.actor.position.z, tilt:a.actor.rotation.x, hipHeight:a.person.root.getChildTransformNodes(false).find(n=>n.name==='Bip01_Pelvis')?.getAbsolutePosition().y})), phase: run?.phase ?? 'menu', run: run && { ...run }, credits: profile.credits, equipped: profile.equipped,
         actors: actors.filter(a => a.active).map(({ kind, x, y, actor, person }) => ({ kind, x, y, world: { x: actor.position.x, z: actor.position.z }, animation: person.current, pose: person.root.getChildTransformNodes(false).find(n => n.name === 'Bip01_R_Calf')?.rotationQuaternion?.asArray() })) };
     },
   };

@@ -12,7 +12,7 @@ This is the authoritative work queue for both Last Sightline scheduled runs. Rea
 
 ## Priority user requests — 2026-12-02
 
-- [ ] **[fix] Scoped mouse response.** Investigate the reported scope lag: compare mouse movement, camera direction and rendering, including zoom-dependent sensitivity, input batching, inertia and firing recoil. Keep cursor-directed scope entry and centred scope crosshairs, make scoped panning immediate and predictable, and test real pointer movement and firing against the current camera projection. Record the measured cause rather than assuming one.
+- [ ] **[fix] Scoped mouse response.** Investigate the reported scope lag: compare mouse movement, camera direction and rendering, including zoom-dependent sensitivity, input batching, inertia and firing recoil. Keep cursor-directed scope entry and centred scope crosshairs, make scoped panning immediate and predictable, and test real pointer movement and firing against the current camera projection. Record the measured cause rather than assuming one. 2026-12-03: reproduced 36.7% angular response when scoped (no delayed settling); direct FOV-independent angular input now measures 93.4%, with identical coarse/fine event endpoints. Focused tests pass; full suite and live verification pending before checking off.
 - [ ] **[fix] Animated loading feedback.** Show visible movement throughout asset loading and scene preparation. Use a percentage only for genuinely measurable progress; otherwise use an animated indeterminate indicator. Test delayed assets, successful completion and failure cleanup.
 - [ ] **[fix] Animation and shot quality.** Improve running/locomotion, authored falling, weapon grips and transitions using compatible imported animation files. Verify suspects visibly run and fallen civilians/suspects remain at their impact location. Refine brief muzzle flash, recoil and impact effects; avoid the previous long bullet line. Use the scope's own crosshairs, with no cursor dot; retain no laser unless a convincing beam is feasible.
 - [ ] **[fix] Longer mixed-input gameplay tests.** Exercise scope hold/toggle/release, repeated pointer changes, moving civilian/suspect discrimination, cover, hits/misses, suspect escape, falls and restart across deterministic seeds. Assert correct shots, stable bodies, finite state and no runtime errors; inspect screenshots/traces for visual regressions.
@@ -41,3 +41,7 @@ The proactive library expansion is committed in `debuggersocietylabs/arcade-asse
 - [x] Persistent authored skeletal collapse; bodies stop route movement.
 - [x] Replace line tracers/laser dot with brief muzzle bloom and impact debris.
 - [x] Cursor-directed scope entry, centred crosshairs, mouse panning and current-camera hit detection. The remaining reported lag is tracked above.
+
+## Test reliability follow-up — 2026-12-03
+
+- [ ] Investigate intermittent pursuit test misses under concurrent software WebGL: Pages run 47011209561 needed a retry of `last-sightline.e2e.ts:21` after a moving target's screen coordinates were sampled before mouse movement/firing. Determine whether projection age, target movement or hit rules cause the miss; compare unchanged main, preserve real pointer/Space input and exact hit assertions. New current-camera scoped-shot coverage supplements this test without weakening it.

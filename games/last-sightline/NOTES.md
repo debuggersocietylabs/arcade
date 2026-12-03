@@ -28,3 +28,11 @@ Z or holding the primary mouse button scopes onto the direction under the cursor
 ## 2026-12-02 · Deferred user requests
 
 See [BACKLOG.md](BACKLOG.md) for the authoritative scheduled-session queue. The user requested that the remaining loading, aiming, animation and gameplay changes be queued rather than implemented in this session. Existing behavior is unchanged; only previously verified work is checked off.
+
+## 2026-12-03 · Scoped input response
+
+Measured the reported scope lag in the running game. The previous per-event picking ray used the current zoomed FOV: a 100-pixel move changed the sight direction by 0.03822 rad versus 0.10424 rad unscoped (36.7%). There was no later yaw change after input stopped. Repeated projection/setTarget operations also made the endpoint depend on the number of mouse events.
+
+Scoped mouse and keyboard panning now use pure direct yaw/pitch deltas calibrated to the normal view, independent of zoom, recoil and frame rate. Vertical gain accounts for viewport aspect ratio; the existing pitch limits remain. Camera inertia is explicitly disabled. Scope entry still preserves the direction under the cursor, the reticle remains centred, and hit testing refreshes the current camera projection. The same 100-pixel move now produces 0.09736 rad (93.4% of the unscoped ray change, with normal yaw/pitch projection differences), with zero trailing yaw. No models, progression, saves or shared APIs changed.
+
+Seven focused unit cases and three browser regressions cover angular response, fine/coalesced events, aspect ratios, limits, current-crosshair shots, recoil, keyboard input, restart and saved credits. Existing touch and civilian/hostile tests remain required. Free Play, extra missions and weapon purchasing remain hidden in this single-scene prototype per current user direction; their retained rules/save compatibility are covered by unit tests. Loading feedback and broader animation work remain queued.
