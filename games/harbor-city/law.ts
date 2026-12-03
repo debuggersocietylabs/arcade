@@ -391,7 +391,7 @@ export function stepLaw(s: State, dt: number): void {
   const octx = {
     buildings: s.buildings, time: s.time, rng, tx: f.x, tz: f.z, inCar: !!drv, stars: st,
     solids:[...s.vehicles,...s.world.traffic,...l.cops].map(v=>bodyOf({...v,kind:('kind'in v?v.kind:'sedan')})),
-    clear:(ox:number,oz:number,tx:number,tz:number)=>{const d=Math.hypot(tx-ox,tz-oz)||1,origin={x:ox,y:1.4,z:oz},dir={x:(tx-ox)/d,y:0,z:(tz-oz)/d};if(s.buildings.some(b=>{const t=b.footprint?rayPrism(origin,dir,b.footprint,b.y??0,(b.y??0)+b.h):rayBox3(origin,dir,b);return t!==null&&t<d;}))return false;return ![...s.vehicles,...s.world.traffic,...l.cops].some(v=>{const body=bodyOf({...v,kind:'kind'in v?v.kind:'sedan'}),t=rayBox3(origin,dir,{...v,w:body.halfWidth*2,d:body.halfLength*2,h:'kind'in v&&v.kind==='truck'?2.8:1.6});return t!==null&&t<d;});},
+    clear:(ox:number,oz:number,tx:number,tz:number)=>{const d=Math.hypot(tx-ox,tz-oz)||1,origin={x:ox,y:1.4,z:oz},dir={x:(tx-ox)/d,y:0,z:(tz-oz)/d};if(s.buildings.some(b=>{const t=b.footprint?rayPrism(origin,dir,b.footprint,b.y??0,(b.y??0)+b.h):rayBox3(origin,dir,b);return t!==null&&t<d;}))return false;return ![...s.vehicles,...s.world.traffic,...l.cops].some(v=>{if(v===drv)return false;const body=bodyOf({...v,kind:'kind'in v?v.kind:'sedan'}),t=rayBox3(origin,dir,{...v,w:body.halfWidth*2,d:body.halfLength*2,h:'kind'in v&&v.kind==='truck'?2.8:1.6});return t!==null&&t<d;});},
     hurt: (dmg: number) => hurt(s, dmg),
     onShot: (ox: number, oz: number, hx: number, hz: number) => l.events.push({ t: 'copShot', ox, oz, hx, hz }),
     limit: { x: WORLD_LIMIT, zMin: Z_MIN, zMax: WORLD_LIMIT },
