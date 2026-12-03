@@ -12,9 +12,12 @@ import type { GameFactory } from '@shared/types';
 import { advance, begin, buy, fire, missions, pickTarget, readProfile, reward, weapons } from './logic';
 import type { Mode, Run, Target, Weapon } from './logic';
 import { createCity, cameraSpot, streetFocus } from './city';
-import { equipHand, loadPeople } from '../harbor-city/people';
+import { loadPeople } from '../harbor-city/people';
 import { along, escapeRoutes, escapeSpeed, sidewalkRoutes } from './street';
 import { createShotEffects } from '../harbor-city/shot-effects';
+import { newReaction, alertReaction, advanceReaction, coverIntersection, PURSUIT_COVER } from './reactions';
+import { equipSuspect } from './suspect-weapon';
+import {pickMarkerMemory, TOUCH_MARKER_SIZE, type MarkerStamp} from './touch-target';
 import './style.css';
 
 const slug = 'last-sightline';
@@ -32,7 +35,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
   const credits = addCreditsLink(root);
   const quality = new URLSearchParams(location.search).get('quality');
   const low = quality === 'low' || (quality !== 'high' && /swiftshader|llvmpipe|software/i.test(String(engine.getGlInfo().renderer)));
-  if (low) engine.setHardwareScalingLevel(Math.max(1.5, engine.getHardwareScalingLevel()));
+  if (low) engine.setHardwareScalingLevel(Math.max(2, engine.getHardwareScalingLevel()));
   const scene = createScene(engine, '#9fd0ff');
   const camera = new FreeCamera('rooftop', cameraSpot.clone(), scene);
   camera.fovMode = Camera.FOVMODE_HORIZONTAL_FIXED;
@@ -59,7 +62,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     <div class="ow-card">
       <p class="ow-kicker">HARBOR CITY · ROOFTOP</p>
       <h1>Last Sightline</h1>
-      <p>Two armed suspects are fleeing through the plaza. Stop both before they reach the alleys. Keep the crowd safe.</p>
+      <p>Two armed suspects are fleeing through the plaza. Stop both before they reach the alleys. Keep the crowd safe. Shots alert suspects to take cover and make nearby civilians flee.</p>
       <p class="ow-result" role="status"></p>
       <div class="ow-missions" aria-label="Missions"></div>
       <span class="ow-wallet" hidden></span>
@@ -94,7 +97,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     const person = people.spawn(skin, `pedestrian-${index}`);
     const actor = person.root;
     person.play(kind === 'hostile' ? 'run' : 'walk', kind === 'hostile' ? escapeSpeed / 2.9 : (0.85 + (index % 4) * 0.1) / 1.6);
-    if (kind === 'hostile') equipHand(person, pistol);
+    const weapon = kind === 'hostile' ? equipSuspect(person, pistol) : undefined;
     const shadow = city.shadow(`pedestrian-shadow-${index}`);
     const marker = document.createElement('button');
     marker.type = 'button';
@@ -103,12 +106,13 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     marker.setAttribute('aria-label', kind === 'hostile' ? 'Hostile target' : 'Civilian target');
     marker.textContent = markerText[kind];
     markers.append(marker);
-    return { actor, person, shadow, marker, kind, downAt: -1, x: 0, y: 0, top: 0, bottom: 0, cooldown: 0, respawns: 0, active: false };
+    return { actor, person, shadow, marker, kind, weapon, reaction:newReaction(kind==='hostile'?0:(index-2)*6.7), covered:false, trail:[] as MarkerStamp[], downAt: -1, x: 0, y: 0, top: 0, bottom: 0, cooldown: 0, respawns: 0, active: false };
   });
 
   let run: Run | undefined;
   let zoomed = false, zoomHeld = false;
   let shotLife = 0, shotCount = 0;
+  let lastShot: {blocked:boolean;point:number[];marked:boolean}|undefined;
   const effects = createShotEffects(scene);
   let wasScoped = false;
   let pointerPosition = { x: 0.5, y: 0.5 };
@@ -119,7 +123,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
   }
   function aimPoint() {
     const ray = aimRay(aim.x, aim.y);
-    return scene.pickWithRay(ray, mesh => mesh.isPickable)?.pickedPoint ?? ray.origin.add(ray.direction.scale(80));
+    return scene.pickWithRay(ray, mesh => mesh.isPickable && mesh.isEnabled() && mesh.isVisible)?.pickedPoint ?? ray.origin.add(ray.direction.scale(80));
   }
   function pan(dx: number, dy: number) {
     const next = panScopedAim({yaw: camera.rotation.y, pitch: camera.rotation.x}, dx, dy, engine.getAspectRatio(camera));
@@ -145,7 +149,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
   let statusClock = 0;
   let aim = { x: 0.5, y: 0.5 };
   let idle = 0;
-  let movementTime = 0;
+  let movementTime = 0, frameSeconds=0, renderFrame=0;
   const keys = new Set<string>();
   const dispose = new AbortController();
   const events = { signal: dispose.signal };
@@ -188,13 +192,14 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     run = begin(mode, profile.equipped);
     city.lighting(16.4);
     aim = { x: 0.5, y: 0.5 };
-    movementTime = 0;
+    movementTime = 0;lastShot=undefined;
     camera.setTarget(streetFocus);
     pointerPosition = { x: 0.5, y: 0.5 };
     wasScoped = false;
     for (const actor of actors) {
       actor.cooldown = 0; actor.downAt = -1; actor.person.play(actor.kind === 'hostile' ? 'run' : 'walk', actor.kind === 'hostile' ? escapeSpeed / 2.9 : (0.85 + (actors.indexOf(actor) % 4) * 0.1) / 1.6);
       actor.respawns = 0;
+      actor.reaction=newReaction(actor.kind==='hostile'?0:(actors.indexOf(actor)-2)*6.7);actor.covered=false;actor.trail=[];
     }
     zoomed = false; zoomHeld = false; applyZoom();
     statusClock = 1;
@@ -234,7 +239,9 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
 
   function projectBounds(a: (typeof actors)[number], transform: Matrix) {
     const project = (y: number) => Vector3.Project(a.actor.position.add(new Vector3(0, y, 0)), identity, transform, viewport);
-    const head = project(1.85);
+    const headHeight=a.reaction.coverTime>0?1.05:1.85;
+    const head = project(headHeight);
+    a.covered=!!coverIntersection(camera.position,a.actor.position.add(new Vector3(0,headHeight,0)));
     const feet = project(0);
     a.x = (feet.x + head.x) / 2;
     a.y = (feet.y + head.y) / 2;
@@ -248,7 +255,14 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     // Input may pan or zoom between render frames. Hit tests must use the current camera.
     const transform = camera.getViewMatrix(true).multiply(camera.getProjectionMatrix(true));
     for (const a of actors) if (a.downAt < 0) projectBounds(a, transform);
-    const hit = marked?.active ? marked : pickTarget(actors, aim, canvas.clientWidth, canvas.clientHeight, touch);
+    const intent=marked??(touch?pickMarkerMemory(actors.filter(a=>a.kind==='hostile'&&a.downAt<0),aim,canvas.clientWidth,canvas.clientHeight,renderFrame,performance.now()):undefined);
+    // A marker tap that left the viewport must not fall through to a civilian underneath it.
+    const candidate = intent ? (intent.active?intent:undefined) : pickTarget(actors, aim, canvas.clientWidth, canvas.clientHeight, touch);
+    const ray=intent?aimRay(intent.x,intent.top+(intent.bottom-intent.top)*.15):aimRay(aim.x,aim.y);
+    const depth=candidate&&Math.abs(ray.direction.z)>1e-6?(candidate.actor.position.z-ray.origin.z)/ray.direction.z:80;
+    const endpoint=candidate?ray.origin.add(ray.direction.scale(Math.max(0,depth))):aimPoint();
+    const cover=coverIntersection(ray.origin,endpoint);
+    const hit=cover?undefined:candidate;
     const outcome = fire(run, hit?.kind);
     if (outcome === 'cooldown') return;
     if (hit) {
@@ -256,7 +270,9 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
       hit.cooldown = Infinity;
       hit.downAt = idle;
     }
-    const destination = hit ? hit.actor.position.add(new Vector3(0, 1, 0)) : aimPoint();
+    const destination = cover ? new Vector3(cover.x,cover.y,cover.z) : endpoint;
+    lastShot={blocked:!!cover,point:destination.asArray(),marked:!!intent};
+    for(const a of actors)if(a.downAt<0)alertReaction(a.reaction,a.kind,Math.hypot(a.actor.position.x-destination.x,a.actor.position.z-destination.z));
     const direction = destination.subtract(camera.position).normalize();
     const origin = camera.position.add(direction.scale(1.4)).add(camera.getDirection(Vector3.Right()).scale(0.18)).add(new Vector3(0, -0.14, 0));
     effects.fire(origin, destination);
@@ -266,7 +282,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     void ui.offsetWidth;
     ui.classList.add('ow-fired');
     audio.unlock(); audio.noise(0.15, 0.4, 2000); audio.blip(95, 0.12, { slideTo: 35, gain: 0.18 });
-    feedback.textContent = outcome === 'hostile' ? 'Hostile stopped · +40' : outcome === 'civilian' ? 'Civilian hit · −50' : 'Miss · −5';
+    feedback.textContent = cover ? 'Concrete blocks the shot · wait for a clear sightline' : outcome === 'hostile' ? 'Hostile stopped · +40' : outcome === 'civilian' ? 'Civilian hit · −50' : 'Miss · −5';
     statusClock = 1;
     if (run.phase !== 'active') finish();
   }
@@ -312,15 +328,16 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
   engine.runRenderLoop(() => {
     const elapsed = document.hidden ? 0 : Math.min(1, engine.getDeltaTime() / 1000);
     const dt = Math.min(0.1, elapsed);
+    frameSeconds=elapsed;renderFrame++;
     idle += elapsed;
     shotLife = Math.max(0, shotLife - dt);
     effects.update(dt);
     if (shotLife === 0) ui.classList.remove('ow-fired');
     camera.fov = (wasScoped ? SCOPED_FOV : UNSCOPED_FOV) + shotLife * 0.1;
     if (run?.phase === 'active') {
-      movementTime += dt;
+      movementTime += elapsed;
       const cooldown = run.cooldown;
-      advance(run, dt);
+      advance(run, elapsed);
       run.cooldown = Math.max(0, cooldown - elapsed);
       if (run.phase !== 'active') finish();
     }
@@ -348,26 +365,36 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
         continue;
       }
       const path = a.kind === 'hostile' ? escapeRoutes[i]! : sidewalkRoutes[(i - 2) % sidewalkRoutes.length]!;
-      const distance = a.kind === 'hostile' ? time * escapeSpeed : ((i - 2) * 6.7 + time * (0.85 + (i % 4) * 0.1));
+      const speed=a.kind==='hostile'?escapeSpeed:0.85+(i%4)*.1;
+      if(active)advanceReaction(a.reaction,elapsed,speed,a.kind==='hostile'?PURSUIT_COVER[i]!.at:undefined);
+      const distance=run?a.reaction.distance:(a.kind==='hostile'?time*speed:(i-2)*6.7+time*speed);
       const position = along(path, distance);
+      const crouched=a.reaction.coverTime>0;
+      const fleeing=a.kind==='hostile'||a.reaction.panic>0;
+      a.person.play(crouched?'crouch_idle':fleeing?'run':'walk',crouched?1:fleeing?(a.kind==='hostile'?speed:speed*3)/2.9:speed/1.6);
       if (active && a.kind === 'hostile' && a.cooldown === 0 && position.escaped) {
         run!.phase = 'failed';
         finish();
       }
       a.actor.position.set(position.x, 0.12, position.z);
-      a.actor.rotation.y = position.yaw;
+      a.actor.rotation.y = crouched ? Math.atan2(camera.position.x-position.x,camera.position.z-position.z) : position.yaw;
       a.shadow.position.set(position.x, 0.14, position.z);
       a.shadow.setEnabled(a.cooldown <= 0);
       projectBounds(a, transform);
-      a.marker.hidden = !active || !a.active || a.kind === 'civilian';
+      a.marker.hidden = !active || !a.active || a.covered || a.kind === 'civilian';
       a.marker.style.left = `${a.x * 100}%`;
       a.marker.style.top = `${a.top * 100}%`;
+      if(!a.marker.hidden){
+        // The coarse-pointer icon is translated up by 74% of its height; retain its painted centre.
+        a.trail.push({x:a.x,y:a.top-(.74-.5)*TOUCH_MARKER_SIZE/canvas.clientHeight,frame:renderFrame,time:performance.now()});
+      }
+      a.trail=a.trail.filter(p=>p.frame>=renderFrame-2&&performance.now()-p.time<=1500);
     }
-    if (active && (statusClock += dt) > 0.18) {
+    if (active && (statusClock += elapsed) > 0.18) {
       const { mode, score, casualties, hits, cooldown, time } = run!;
       const mission = missions[mode];
       hud.setStats({ Score: score, Hostiles: mode === 'free' ? hits : `${hits}/${mission.goal}`, Civilians: `${casualties}/3`,
-        Time: mode === 'free' ? '∞' : Math.max(0, Math.ceil(mission.seconds - time)), Status: cooldown > 0 ? 'Wait' : 'Ready' });
+        Time: mode === 'free' ? '∞' : Math.max(0, Math.ceil(mission.seconds - time)), Status: cooldown > 0 ? 'Wait' : actors.some(a=>a.downAt<0&&a.reaction.coverTime>0)?'In cover':'Ready' });
       statusClock = 0;
     }
     scene.render();
@@ -384,8 +411,8 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
       hud.dispose();
     },
     getState() {
-      return { sightDirection: aimRay(aim.x, aim.y).direction.asArray(), aim: { ...aim }, camera: { pitch: camera.rotation.x, yaw: camera.rotation.y, position: camera.position.asArray() }, effects: effects.state(), zoomed: zoomed || zoomHeld, shotCount, shotVisible: shotLife > 0, fallen: actors.filter(a => a.downAt >= 0).map(a => ({kind:a.kind, x:a.actor.position.x,z:a.actor.position.z, tilt:a.actor.rotation.x, hipHeight:a.person.root.getChildTransformNodes(false).find(n=>n.name==='Bip01_Pelvis')?.getAbsolutePosition().y})), phase: run?.phase ?? 'menu', run: run && { ...run }, credits: profile.credits, equipped: profile.equipped,
-        actors: actors.filter(a => a.active).map(({ kind, x, y, actor, person }) => ({ kind, x, y, world: { x: actor.position.x, z: actor.position.z }, animation: person.current, pose: person.root.getChildTransformNodes(false).find(n => n.name === 'Bip01_R_Calf')?.rotationQuaternion?.asArray() })) };
+      return { frameSeconds, lastShot, crowd:actors.map((a,id)=>({id,kind:a.kind,down:a.downAt>=0,covered:a.covered,animation:a.person.current,world:{x:a.actor.position.x,z:a.actor.position.z},reaction:{...a.reaction},weapon:a.weapon?.state()})), sightDirection: aimRay(aim.x, aim.y).direction.asArray(), aim: { ...aim }, camera: { pitch: camera.rotation.x, yaw: camera.rotation.y, position: camera.position.asArray() }, effects: effects.state(), zoomed: zoomed || zoomHeld, shotCount, shotVisible: shotLife > 0, fallen: actors.filter(a => a.downAt >= 0).map(a => ({kind:a.kind, x:a.actor.position.x,z:a.actor.position.z, tilt:a.actor.rotation.x, hipHeight:a.person.root.getChildTransformNodes(false).find(n=>n.name==='Bip01_Pelvis')?.getAbsolutePosition().y})), phase: run?.phase ?? 'menu', run: run && { ...run }, credits: profile.credits, equipped: profile.equipped,
+        actors: actors.filter(a => a.active).map(({ kind, x, y, top, bottom, covered, actor, person }) => ({ kind, x, y, top, bottom, covered, world: { x: actor.position.x, z: actor.position.z }, animation: person.current, pose: person.root.getChildTransformNodes(false).find(n => n.name === 'Bip01_R_Calf')?.rotationQuaternion?.asArray() })) };
     },
   };
 };

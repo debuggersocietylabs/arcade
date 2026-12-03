@@ -1,6 +1,6 @@
 # Last Sightline
 
-Single-scene rooftop pursuit in Harbor City. Two armed adult suspects run along plaza escape routes while 22 adult civilians walk on the sidewalks. Stop both before either reaches an alley. Existing progression logic is retained for save compatibility, with the armory hidden during this visual prototype.
+Single-scene rooftop pursuit in Harbor City. Two armed adult suspects run along plaza escape routes while 22 adult civilians walk on the sidewalks and flee nearby impacts. Stop both before either reaches an alley. Existing progression logic is retained for save compatibility, with the armory hidden during this visual prototype.
 
 ## Controls
 
@@ -38,3 +38,21 @@ Scoped mouse and keyboard panning now use pure direct yaw/pitch deltas calibrate
 Seven focused unit cases and three browser regressions cover angular response, fine/coalesced events, aspect ratios, limits, current-crosshair shots, recoil, keyboard input, restart and saved credits. Existing touch and civilian/hostile tests remain required. Free Play, extra missions and weapon purchasing remain hidden in this single-scene prototype per current user direction; their retained rules/save compatibility are covered by unit tests. Loading feedback and broader animation work remain queued.
 
 Release verified: `d2dee90b0123133a400704267fd97437e7d05340`, auto-merge run `47019352830`, Pages run `47020823041` (successful). Live script `games/last-sightline-Bx7q-gyg.js` matched the tested build. Real mouse/Space aiming hit a suspect, saved credits survived reload, and no runtime errors occurred. Live response ratio was 0.93397 with no trailing yaw. Local full suite: 272 unit/42 browser tests, no retries; Pages gate: all 42 browser tests passed without retries. Branch CI needed one retry of the unchanged Harbor City weapon-timing test, already tracked in that game's backlog. Loading and animation queue items remain open.
+
+
+## 2026-12-03 · Reactive rooftop pursuit (validation pending)
+
+Rifle reports alert both suspects. Each uses its next concrete shelter once, crouches for four simulation seconds, then resumes the existing escape route; shots cannot extend that pause indefinitely. Civilians within 16 metres of the impact flee for five seconds using the existing authored jog. Per-actor distance integration prevents speed changes from teleporting actors or moving them backwards. Bodies remain at their impact locations. Restart clears reactions; profile version 1 is unchanged.
+
+Two instanced Poly Haven Concrete Road Barrier 02 props (CC0, Amal Kumar, already credited in the library) extend the single plaza scene. Matching metre-sized collision boxes stop bullets; exposed heads can still be hit. Hidden suspect markers disappear behind cover, including on touch. One civilian route moves clear of the shelter. The hostage scenario stays blocked by missing paired adult clips; new missions, armory and progression remain hidden.
+
+Miss impact picking now excludes invisible/disabled source models. Suspect pistols select one assembled variant, exclude spare kit pieces and compensate for mirrored rig units. Dedicated finger grips and transition blending still need work. The existing native crouch clip is reused; no new animation files or library publication are needed for this milestone.
+
+A long unattended escape regression exposed frame-based slow motion: about nine game seconds elapsed in 85 real seconds at very low software-WebGL frame rates. Movement, reactions and the mission timer now advance by elapsed time (capped at one second for a single stall, paused in hidden tabs), rather than discarding everything above 0.1 seconds each frame. Optical input sensitivity and save format remain unchanged. Touch-marker intent now tolerates at most two painted frames / 1.5 seconds of input delivery delay, within a 56-pixel icon area; it still checks current cover/visibility and clears on restart. Focused checks passed (16 new pure cases, real blocked shot/emergence/hit/fall, native marker intent with zero civilian casualties, escape and saves). Full checks and live verification pending; keep the milestone unchecked.
+
+Software-rendering follow-up: an instrumented 1280×720 SwiftShader sample showed about 1.0 warm FPS, ~315k triangles and 273 draws/frame. Low mode now uses the existing CC0 Island Tree 02 LOD (269 KB / 2,547 triangles instead of 2.7 MB / 30,319 triangles), a 640×360 internal buffer, static building matrices and a cheaper distant-scenery selection. The short follow-up sample measured ~1.8 warm FPS, ~191k triangles and 274 draws/frame. This is a limited sequential measurement, not a guarantee of playable no-GPU performance; more optimization remains open. Normal/high rendering retains the original full tree and resolution.
+
+Precision browser flows use Playwright's frame clock while still issuing native mouse/keyboard inputs, preserving exact hit, civilian, cover, movement, falling, save and reward assertions. They advance the scene along a prescribed timeline between inputs instead of estimating a changing software-GPU delay. Real-time scope response/coalescing, touch-marker input and the final unattended escape regression still run on the normal clock. The first full check exposed three unstable aiming samples; all other 43 browser cases passed. No actor/projectile hitbox was expanded, target motion slowed, hit assertion weakened or shot shortcut introduced to obtain a pass. Full final validation and live release remain pending.
+
+
+Final local validation: `npm run check` passed typecheck, all 303 unit tests, production build and all 46 browser tests (13.6 minutes, no retries). The older hold-zoom/falling-body precision flow now uses the same deterministic frame timing, retaining all its pose, control, shot and body assertions. Merge, Pages and live verification remain pending. Keep the new milestone unchecked until that proof.

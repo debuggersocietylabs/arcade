@@ -27,7 +27,7 @@ export function along(path: Route, travelled: number): Point & { yaw: number; es
 export const sidewalkRoutes = [
   route([[-23, -2], [23, -2], [23, -4], [-23, -4]]),
   route([[23, 15], [-23, 15], [-23, 18], [23, 18]]),
-  route([[-13, 21], [12, 21], [12, 25], [-13, 25]]),
+  route([[-13, 20.3], [12, 20.3], [12, 25], [-13, 25]]),
   route([[15, 15], [15, 25], [-14, 25], [-14, 17]]),
 ] as const;
 

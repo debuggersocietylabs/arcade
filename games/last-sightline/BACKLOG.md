@@ -19,10 +19,14 @@ This is the authoritative work queue for both Last Sightline scheduled runs. Rea
 
 ## Scene realism and next additions
 
+- [ ] **[add] Reactive rooftop pursuit milestone:** nearby civilians flee from impacts, alerted suspects briefly crouch behind real concrete cover before resuming escape, cover blocks shots and hidden markers cannot be used through it. Maintain continuous routes and correct deadlines at low frame rates. Implemented 2026-12-03; full local check passed (303 unit/46 browser tests, no retries), merge and live verification pending. This is a feasible single-scene addition while paired hostage motions remain unavailable.
+
+- [ ] **[fix] Smooth stand/crouch and walk/run transitions** with compatible authored entry/exit clips; current native crouch and run loops switch directly. Add calm/alert anticipation and avoidance without sliding.
 - [ ] **[fix] Crowd separation** at busy path crossings without sliding, overlap or implausible motion.
+- [ ] **[add] Coherent distant skyline/plaza backdrop**: the right-hand horizon is still bare. Improve the rooftop surroundings without undoing low-quality rendering savings.
 - [ ] **[fix] Dedicated aiming/two-handed weapon grips**, correct finger placement, weapon orientation and animation blending.
 - [ ] **[add] Authored hostage scenario**, gated on suitable paired adult animations and coherent civilian/suspect behavior. No placeholder standing-and-sliding actors.
-- [ ] **[fix] Profile desktop and software-rendered low-quality performance**, load time, memory and draw calls; use instancing and LOD without loading the whole library.
+- [ ] **[fix] Profile desktop and software-rendered low-quality performance**, load time, memory and draw calls; use instancing and LOD without loading the whole library. 2026-12-03 partial work: low-detail trees, a smaller render buffer and static building matrices reduced a short SwiftShader sample from ~315k to ~191k triangles and ~1.0 to ~1.8 warm FPS. Software rendering remains too slow; do not mark this complete.
 - [ ] **[fix, lower priority] Physical-phone performance/touch validation** after desktop quality work; no mobile redesign is currently requested.
 
 ## Later roadmap — gated on rooftop quality

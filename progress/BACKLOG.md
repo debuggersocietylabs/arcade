@@ -87,3 +87,6 @@ Only Harbor City and Last Sightline have game-development schedules; do not use 
 
 ## 2026-12-03 · Harbor City aimed combat and training yard
 - [x] [game:harbor-city] Third-person mouse/trackpad/V/touch aiming, immediate trigger taps, physical 3D cover and reactive Harbor Training Yard shipped in 39b8deb. Pages 47074981907 succeeded; live hash, plate/cover inputs and saved ammo verified. Dedicated strafe/backward/long-gun poses and legacy assisted-fire cover remain in the game queue.
+
+## 2026-12-03 · Last Sightline reactive pursuit
+- [ ] [game:last-sightline] Reactive civilian flight and finite suspect cover, two licensed concrete shelters, physical shot blocking, corrected mirrored pistol kit and low-frame-rate pursuit clocks. Implementation/focused checks complete; full validation and live deployment pending. Retain the single-rooftop quality gate and paired-hostage-animation dependency.

@@ -46,7 +46,7 @@ body:has(.overwatch) .hud-stats span { padding: 4px 8px; font-size: 16px; backgr
 .overwatch .ow-marker.ow-hostile { color: #ffac83; }
 .overwatch .ow-marker.ow-civilian { color: #a5f0ff; }
 @media (pointer: coarse) {
-  .overwatch .ow-marker { pointer-events: auto; width: 42px; height: 42px; transform: translate(-50%, -74%); touch-action: manipulation; }
+  .overwatch .ow-marker { pointer-events: auto; width: 56px; height: 56px; transform: translate(-50%, -74%); touch-action: manipulation; }
   .overwatch .ow-marker:not(:disabled):hover { background: #131c2440; }
 }
 .overwatch [hidden] { display: none !important; }

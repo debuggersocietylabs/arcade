@@ -11,7 +11,8 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { litMaterial } from '@shared/engine';
 import { assetUrl } from '@shared/library';
 import { loadModel } from '@shared/models';
-import { thinInstanceModel } from '../harbor-city/art';
+import { PURSUIT_COVER } from './reactions';
+import { modelBounds, thinInstanceModel } from '../harbor-city/art';
 import { createSkyDome } from '../harbor-city/skydome';
 import { lightingAt } from '../harbor-city/daynight';
 
@@ -93,9 +94,9 @@ export async function createCity(scene: Scene, low: boolean) {
   slab('rooftop access', -9.5, 12.04, -23.3, 4.4, 2.8, 3.7, stucco);
   parapet.isPickable = false;
 
-  const [pack, trees, lamp, traffic, bench, bin, sedan, taxi, roof] = await Promise.all([
+  const [pack, trees, lamp, traffic, bench, bin, sedan, taxi, roof, barrier] = await Promise.all([
     loadModel(scene, assetUrl('buildings/downtown-towers.glb')),
-    loadModel(scene, assetUrl('nature/island-tree-01.glb')),
+    loadModel(scene, assetUrl(low?'nature/island-tree-02.lod.glb':'nature/island-tree-01.glb')),
     loadModel(scene, assetUrl('props/street-lamp-01.glb')),
     loadModel(scene, trafficLightUrl),
     loadModel(scene, assetUrl('props/painted-wooden-bench.glb')),
@@ -103,11 +104,13 @@ export async function createCity(scene: Scene, low: boolean) {
     loadModel(scene, assetUrl(`vehicles/fairheaven-sedan${low ? '.lod' : ''}.glb`)),
     loadModel(scene, assetUrl(`vehicles/fairheaven-taxi${low ? '.lod' : ''}.glb`)),
     loadModel(scene, towerUrl),
+    loadModel(scene, assetUrl('props/concrete-road-barrier-02.glb')),
   ]);
   pack.addAllToScene();
   const roots = new Map(pack.transformNodes.filter(n => n.name.startsWith('tower-')).map(n => [n.name.slice(6), n]));
   for (const node of roots.values()) node.setEnabled(false);
   for (const [model, x, z, scale, yaw] of buildings) {
+    if(low&&Math.hypot(x-cameraSpot.x,z-cameraSpot.z)>90)continue;
     const copy = roots.get(model)?.clone(`rooftop-${model}-${x}`, null);
     if (!copy) continue;
     copy.setEnabled(true);
@@ -116,9 +119,18 @@ export async function createCity(scene: Scene, low: boolean) {
     copy.rotationQuaternion = null;
     copy.rotation.set(0, yaw, 0);
     copy.scaling.setAll(scale);
+    copy.freezeWorldMatrix();copy.getChildMeshes().forEach(mesh=>mesh.freezeWorldMatrix());
   }
   const placements = (xs: number[], z: number, y = 0.11) => xs.map(x => Matrix.Translation(x, y, z));
-  thinInstanceModel(trees, scene, [-13, -4, 9, 16].map(x => Matrix.Scaling(1, 1, 1).multiply(Matrix.Translation(x, 0.12, 26))));
+  // Match visual metre bounds to the same boxes used by bullet rules; instance this source once.
+  const bounds=modelBounds(barrier);
+  thinInstanceModel(barrier,scene,PURSUIT_COVER.map(c=>Matrix.Translation(
+    -(bounds.min[0]+bounds.max[0])/2,-bounds.min[1],-(bounds.min[2]+bounds.max[2])/2)
+    .multiply(Matrix.Scaling(c.w/(bounds.max[0]-bounds.min[0]),c.h/(bounds.max[1]-bounds.min[1]),c.d/(bounds.max[2]-bounds.min[2])))
+    .multiply(Matrix.Translation(c.x,c.y,c.z))));
+
+  const treeBounds=modelBounds(trees),treeScale=low?5.02/(treeBounds.max[1]-treeBounds.min[1]):1;
+  thinInstanceModel(trees, scene, [-13, -4, 9, 16].map(x => Matrix.Translation(0,-treeBounds.min[1],0).multiply(Matrix.Scaling(treeScale,treeScale,treeScale)).multiply(Matrix.Translation(x, 0.12, 26))));
   thinInstanceModel(lamp, scene, [...placements([-16, 8, 22], 13.4), ...placements([-7, 14], -0.65)]);
   thinInstanceModel(traffic, scene, placements([-1.6, 7.0], -0.45));
   thinInstanceModel(bench, scene, placements([-10, 5, 14], 25.5));
