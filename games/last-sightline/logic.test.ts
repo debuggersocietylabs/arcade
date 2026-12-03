@@ -78,3 +78,8 @@ it('moves along city routes without crossing blocks and reaches the escape point
     expect(escape.distance / escapeSpeed).toBeGreaterThan(15);
   }
 });
+
+it('configures larger finite objectives while endless keeps accepting hits',()=>{
+ const finite=begin('shift','scout',4);fire(finite,'hostile');advance(finite,1);fire(finite,'hostile');expect(finite.phase).toBe('active');advance(finite,1);fire(finite,'hostile');advance(finite,1);fire(finite,'hostile');expect(finite.phase).toBe('cleared');
+ const endless=begin('free','scout',Infinity);for(let i=0;i<25;i++){advance(endless,1);fire(endless,'hostile');}expect(endless.hits).toBe(25);expect(endless.phase).toBe('active');advance(endless,10000);expect(endless.phase).toBe('active');
+});

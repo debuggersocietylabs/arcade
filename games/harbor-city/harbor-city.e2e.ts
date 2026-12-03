@@ -63,7 +63,8 @@ test('harbor-city: day/night clock runs and night renders without errors', async
   const h0 = (await world(page)).hour;
   expect(h0).toBeGreaterThan(21.9);
   await page.waitForTimeout(500);
-  await expect(page.locator('.hud-stats')).toContainText(':');
+  await expect(page.locator('.hc-status-time')).toBeVisible();
+  await expect(page.locator('.hc-status-time')).toContainText(':');
   expect(await page.evaluate(() => window.__arcade!.errors)).toEqual([]);
 });
 
@@ -93,7 +94,8 @@ test('harbor-city: rain, paint shop, saved cash and the mute toggle', async ({ p
   await page.waitForFunction(() => window.__arcade?.ready === true);
   await cmd(page, 'hide-intro');
   await cmd(page, 'rain:1');
-  await expect(page.locator('.hud-stats')).toContainText('Rain');
+  await expect(page.locator('.hc-status-time')).toBeVisible();
+  await expect(page.locator('.hc-status-time')).toContainText('RAIN');
   await cmd(page, 'cash:300');
   await page.keyboard.press('KeyE'); // also starts the audio engine
   await expect.poll(async () => (await world(page)).mode).toBe('driving');
@@ -241,9 +243,8 @@ test('harbor-city: desktop pickup and Space firing, visible motorcycle rider and
   await page.keyboard.press('KeyE');
   await cmd(page,'hp:0');
   await expect.poll(async()=>(await desktop()).deathScreen).toBe(true);
-  await expect(page.getByRole('heading',{name:'Wasted',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'WASTED',exact:true})).toBeVisible();
   await expect.poll(async()=>(await desktop()).rider.hipHeight,{timeout:20000}).toBeLessThan(0.6);
-  await page.keyboard.press('Enter');
-  await expect.poll(async()=>(await desktop()).deathScreen).toBe(false);
+  await expect.poll(async()=>(await desktop()).deathScreen,{timeout:15000}).toBe(false);
   expect(await page.evaluate(()=>window.__arcade!.errors)).toEqual([]);
 });

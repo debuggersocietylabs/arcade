@@ -5,10 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, follow" />
     <meta name="description" content="Play Last Sightline. Spot marked hostiles and protect civilians in a browser sniper game." />
+    <link rel="stylesheet" href="./loading.css" />
     <title>Play Last Sightline | Arcade</title>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app" aria-busy="true"></div>
+    <section id="ls-loading" class="ls-loading" aria-labelledby="ls-loading-title"><a class="ls-loading-back" href="../../">← Arcade</a><div class="ls-loading-panel"><span class="ls-loading-ring" aria-hidden="true"></span><p class="ls-loading-eyebrow">HARBOR CITY · ROOFTOP</p><h1 id="ls-loading-title">LAST SIGHTLINE</h1><p id="ls-loading-stage" role="status">Preparing your sightline…</p><div class="ls-loading-track" aria-hidden="true"><span></span></div><p class="ls-loading-detail">Loading the city, people and animations.</p><noscript>Enable JavaScript to play Last Sightline.</noscript></div></section>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>

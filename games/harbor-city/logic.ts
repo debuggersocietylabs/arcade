@@ -26,7 +26,7 @@ export const blockCenter = (i: number) => (i - (BLOCKS - 1) / 2) * PITCH;
 
 // ---- tuning ----
 export const WALK_SPEED = 2;
-export const RUN_SPEED = 5.5;
+export const RUN_SPEED = 10;
 export const FOOT_TURN = 2.8;
 export const PLAYER_RADIUS = 0.5;
 export const CAR_RADIUS = 1.8;
@@ -313,6 +313,7 @@ function stepVehicle(s: State, v: Vehicle, dt: number, c: Controls): void {
 }
 
 export function step(s: State, dt: number, c: Controls = NO_CONTROLS): void {
+  if(s.world.law.defeated)return;
   dt = Math.min(dt, 0.05);
   s.time += dt;
 

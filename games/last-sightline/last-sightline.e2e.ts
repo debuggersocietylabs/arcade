@@ -39,6 +39,7 @@ test('touch player can stop suspects using visible markers', async ({ browser })
   const context = await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
   const page = await context.newPage();
   await page.goto('/games/last-sightline/');
+  await page.getByRole('combobox',{name:'Pursuit length'}).selectOption('2');
   await page.getByRole('button',{name:/Start pursuit/}).tap();
   await page.getByRole('button',{name:/Zoom/}).tap();
   const frame = await page.evaluate(()=>window.__arcade!.frames);
@@ -95,6 +96,7 @@ test('desktop hold zoom, Z toggle, Space shot feedback and persistent falling bo
 test('scope centres the off-centre cursor direction, follows mouse motion and keeps crosshairs fixed', async ({page}) => {
   test.setTimeout(120_000);
   await page.goto('/games/last-sightline/');
+  await page.getByRole('combobox',{name:'Pursuit length'}).selectOption('2');
   await page.getByRole('button',{name:/Start pursuit/}).click();
   const snapshot=()=>page.evaluate(()=>window.__arcade!.game!.getState!() as {sightDirection:number[];zoomed:boolean;aim:{x:number;y:number};camera:{yaw:number;pitch:number};shotCount:number;effects:{count:number;debris:number}});
   await page.mouse.move(850,380);

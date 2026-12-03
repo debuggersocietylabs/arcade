@@ -78,9 +78,9 @@ test('free roam: patrols, shops, persistent ownership, mixed driving, combat and
   // Simulation changes are applied on the next rendered frame, which can be slow under software WebGL.
   await page.waitForFunction(frame=>window.__arcade!.frames>frame,beforeDeathFrame);
   await expect.poll(async()=>(await state(page)).deathScreen,{timeout:15000}).toBe(true);
-  await expect(page.locator('.hud-stats span').filter({hasText:'HP'})).toHaveText('HP0');
-  await page.keyboard.press('Enter');
-  await expect.poll(async()=>(await state(page)).deathScreen).toBe(false);
+  await expect(page.getByRole('progressbar',{name:'Health',exact:true})).toHaveAttribute('aria-valuenow','0');
+  await expect.poll(async()=>(await state(page)).deathScreen,{timeout:15000}).toBe(false);
+  expect((await state(page)).law.health).toBe(100);
   await page.reload();
   await page.waitForFunction(()=>window.__arcade?.ready);
   expect((await state(page)).law.owned.shotgun).toBe(true);

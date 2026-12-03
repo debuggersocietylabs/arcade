@@ -2,6 +2,14 @@
 
 **Type:** 3D · **Status:** playable · **Created:** 2026-11-26
 
+## Current desktop update — 2026-12-03 (local full checks passed; publication pending)
+
+- Plain primary drag looks around; hold **Shift** or toggle **V** to aim. **Space** fires on foot and remains the vehicle handbrake. Touch AIM is preserved.
+- Double-tap **W / Up** within 280 ms toggles **autorun**; it continues after release and follows the dragged view. **S / Down**, another double-tap, blur, entering a vehicle or defeat stops it. Run speed is 10 m/s versus walking 2 m/s; Shift now exclusively controls aiming. Rules live in `desktop-controls.ts` with unit and actual-input browser tests.
+- Police proximity never arrests. Actual damage depletes health; `Law.defeated` holds health at zero and prevents repeated defeat events. The view shows the authored fall and **WASTED** for 3.5 seconds, then `restartAfterDeath` applies the existing hospital fee/recovery once. Enter/Space cannot skip it. Persistent save schema and legacy bust statistics are unchanged.
+- `status-view.ts` / `status.css` replace only this game's stat boxes with accessible health/armour bars, cash, wanted stars, clock/weather and weapon/speed. New native-input tests exercise police gunfire through defeat/recovery and camera-directed autorun.
+- Known limitation: simulation still caps each rendered physics step at 50 ms, so very low-FPS software rendering can slow travel. This session does not claim to solve the broader software-rendering performance backlog.
+
 ## Vision
 A realistic, GTA-style open-world game that keeps growing in complexity and map size. Original names and no real
 brands; no child characters. Realistic assets come from the shared library (CLAUDE.md "Assets"). See BACKLOG.md.

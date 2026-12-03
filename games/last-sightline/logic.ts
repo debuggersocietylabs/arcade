@@ -34,6 +34,8 @@ export interface Run {
   time: number;
   cooldown: number;
   weapon: Weapon;
+  goal:number;
+  limit:number;
 }
 
 export function readProfile(value: unknown): Profile {
@@ -68,15 +70,17 @@ export function buy(profile: Profile, item: Weapon | 'optic'): boolean {
   return true;
 }
 
-export function begin(mode: Mode, weapon: Weapon): Run {
-  return { mode, phase: 'active', score: 0, hits: 0, casualties: 0, time: 0, cooldown: 0, weapon };
+export function begin(mode: Mode, weapon: Weapon,goal?:number): Run {
+  const desired=goal??missions[mode].goal;
+  const target=Number.isFinite(desired)?Math.max(2,Math.min(20,Math.floor(desired))):Infinity;
+  return { mode, phase: 'active', score: 0, hits: 0, casualties: 0, time: 0, cooldown: 0, weapon,goal:target,limit:mode==='free'?Infinity:goal===undefined?missions[mode].seconds:Math.max(missions[mode].seconds,target*10) };
 }
 
 export function advance(run: Run, seconds: number): void {
   if (run.phase !== 'active') return;
   run.time += seconds;
   run.cooldown = Math.max(0, run.cooldown - seconds);
-  if (run.time >= missions[run.mode].seconds) run.phase = 'failed';
+  if (run.time >= run.limit) run.phase = 'failed';
 }
 
 export function fire(run: Run, target?: Target): Outcome {
@@ -85,7 +89,7 @@ export function fire(run: Run, target?: Target): Outcome {
   switch (target) {
     case 'hostile':
       run.score += 40;
-      if (++run.hits >= missions[run.mode].goal) run.phase = 'cleared';
+      if (++run.hits >= run.goal) run.phase = 'cleared';
       return target;
     case 'civilian':
       run.score = Math.max(0, run.score - 50);

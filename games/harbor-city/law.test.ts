@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createState, step, NO_CONTROLS } from './logic';
-import { addHeat, aimAt, copTarget, fire, starsOf, steerTarget, stepLaw, MAG_SIZE, WEAPONS, cycleWeapon, giveWeapon, switchWeapon, applyArmor, createLaw, heal, addArmor } from './law';
+import { addHeat, aimAt, copTarget, fire, starsOf, steerTarget, stepLaw, MAG_SIZE, WEAPONS, cycleWeapon, giveWeapon, switchWeapon, applyArmor, createLaw, heal, addArmor, restartAfterDeath } from './law';
 import { roadLine } from './logic';
 
 const fresh = () => {
@@ -40,16 +40,10 @@ describe('wanted level', () => {
     for (let i = 0; i < 400; i++) { s.world.law.cops = []; s.world.law.officers = []; stepLaw(s, 0.05); }
     expect(s.world.law.heat).toBe(0);
   });
-  it('busts a player on foot when a cruiser sits next to them', () => {
-    const s = fresh();
-    s.cash = 1000;
-    addHeat(s.world.law, 3);
-    s.world.law.cops.push({ id: 1, x: 3, z: 0, heading: 0, speed: 0, hp: 100, wreck: 0, cooldown: 0 });
-    for (let i = 0; i < 80; i++) { s.world.law.cops.forEach((c) => { c.x = 3; c.z = 0; c.speed = 0; }); step(s, 0.05); if (s.world.law.busted) break; }
-    expect(s.world.law.busted).toBe(1);
-    expect(s.cash).toBeLessThan(1000);
-    expect(s.world.law.heat).toBe(0);
-    expect(s.world.law.cops.length).toBe(0);
+  it('does not arrest or respawn merely because police are nearby', () => {
+    const s=fresh();s.cash=1000;addHeat(s.world.law,3);s.world.law.cops.push({id:1,x:3,z:0,heading:0,speed:0,hp:100,wreck:0,cooldown:0});
+    for(let i=0;i<200;i++){s.world.law.cops.forEach(c=>{c.x=3;c.z=0;c.speed=0;});s.world.law.officers=[];step(s,.05);}
+    expect(s.world.law.busted).toBe(0);expect(s.cash).toBe(1000);expect(s.world.law.heat).toBeGreaterThan(0);expect(s.world.law.cops.length).toBeGreaterThan(0);
   });
   it('wasted when health runs out', () => {
     const s = fresh();
@@ -57,8 +51,9 @@ describe('wanted level', () => {
     s.world.law.health = 0;
     stepLaw(s, 0.05);
     expect(s.world.law.wasted).toBe(1);
-    expect(s.world.law.health).toBeGreaterThan(50);
-    expect(s.cash).toBeLessThan(500);
+    expect(s.world.law.health).toBe(0);expect(s.world.law.defeated).toBe(true);expect(s.cash).toBe(500);
+    stepLaw(s,.05);expect(s.world.law.wasted).toBe(1);
+    expect(restartAfterDeath(s)).toBe(true);expect(s.world.law.health).toBe(100);expect(s.cash).toBeLessThan(500);expect(restartAfterDeath(s)).toBe(false);
   });
 });
 
@@ -219,4 +214,11 @@ it('a new crime after a long peaceful session retains wanted status through disp
     stepLaw(s,0.05);
     expect(starsOf(s.world.law.heat)).toBe(1);
   }
+});
+
+it('officer gunfire drains health and triggers one defeat, never a proximity arrest',()=>{
+ const s=fresh();s.vehicles=[];s.player={x:0,z:0,heading:0};s.world.law.health=14;addHeat(s.world.law,2);
+ s.world.law.officers.push({id:777,x:0,z:5,heading:Math.PI,hp:60,cooldown:0,moving:false,female:false,downAt:0});
+ for(let i=0;i<1000&&!s.world.law.defeated;i++)step(s,.05);
+ expect(s.world.law.wasted).toBe(1);expect(s.world.law.busted).toBe(0);expect(s.world.law.health).toBe(0);expect(s.world.law.events.some(e=>e.t==='copShot')).toBe(true);
 });

@@ -7,7 +7,8 @@ export async function pauseReady(page:Page){
  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+5000));
 }
 export const step=(page:Page,ms:number)=>page.clock.fastForward(ms);
-export async function startReplay(page:Page){
+export async function startReplay(page:Page,goal='2'){
+ await page.getByRole('combobox',{name:'Pursuit length'}).selectOption(goal);
  const start=page.getByRole('button',{name:/Start pursuit/});await expect(start).toBeVisible();await expect(start).toBeEnabled();
  // A paused RAF cannot satisfy Playwright's stability wait. This is a real click on the visible static menu.
  await start.click({force:true});await step(page,20);

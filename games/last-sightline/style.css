@@ -65,3 +65,5 @@ body:has(.overwatch) .hud-stats span { padding: 4px 8px; font-size: 16px; backgr
 @keyframes rifle-kick { from { transform: translateY(7px); filter: blur(1px); } to { transform: translateY(0); filter: none; } }
 .ow-card, .ow-actions { z-index: 2; }
 body:has(.overwatch) .hud-stats { z-index: 2; }
+
+.ow-setting{display:flex;gap:12px;align-items:center;margin:16px 0 10px;font-weight:700}.ow-setting select{flex:1;min-width:0;padding:10px;border:1px solid #788e9c;border-radius:7px;background:#243543;color:#fff;font:inherit;pointer-events:auto}.ow-mode-help{font-size:13px;color:#c4d2db}

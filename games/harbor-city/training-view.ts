@@ -32,7 +32,7 @@ export function createTrainingView(scene:Scene,state:State) {
   }
   const line=MeshBuilder.CreateBox('range firing line',{width:20,height:0.015,depth:0.12},scene);line.position.set(0,0.215,TRAINING_YARD.lineZ);line.material=paint;
   const signs=new DynamicTexture('yard sign',{width:1024,height:256},scene,false);
-  const ctx=signs.getContext() as CanvasRenderingContext2D;ctx.fillStyle='#1c2a30';ctx.fillRect(0,0,1024,256);ctx.fillStyle='#efc775';ctx.font='bold 64px sans-serif';ctx.textAlign='center';ctx.fillText('HARBOR TRAINING YARD',512,88);ctx.fillStyle='#e2e7df';ctx.font='30px sans-serif';ctx.fillText('HOLD MOUSE / V: AIM     SPACE: FIRE',512,150);ctx.fillText('STEEL PLATES  •  STAY BEHIND THE LINE',512,205);signs.update();
+  const ctx=signs.getContext() as CanvasRenderingContext2D;ctx.fillStyle='#1c2a30';ctx.fillRect(0,0,1024,256);ctx.fillStyle='#efc775';ctx.font='bold 64px sans-serif';ctx.textAlign='center';ctx.fillText('HARBOR TRAINING YARD',512,88);ctx.fillStyle='#e2e7df';ctx.font='30px sans-serif';ctx.fillText('HOLD SHIFT / V: AIM     SPACE: FIRE',512,150);ctx.fillText('STEEL PLATES  •  STAY BEHIND THE LINE',512,205);signs.update();
   const signMat=litMaterial(scene,'yard sign','#ffffff',0);signMat.diffuseTexture=signs;signMat.emissiveColor.setAll(0.12);signMat.backFaceCulling=false;
   const sign=MeshBuilder.CreatePlane('training yard sign',{width:11,height:2.75},scene);sign.position.set(0,4.8,-284.4);sign.rotation.y=Math.PI;sign.material=signMat;
   const plates=TRAINING_TARGETS.map(t=>{

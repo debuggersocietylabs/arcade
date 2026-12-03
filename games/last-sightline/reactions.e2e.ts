@@ -61,7 +61,8 @@ test('rifle report scatters civilians, suspects use real cover, then emerge; res
  await startReplay(page);await frame(page);
  expect((await view(page)).crowd.every(a=>!a.down&&!a.reaction.coverUsed&&a.reaction.coverTime===0&&a.reaction.panic===0)).toBe(true);
  expect((await view(page)).fallen).toHaveLength(0);
- await page.clock.resume();await page.reload();await page.getByRole('button',{name:/Start pursuit/}).click();expect((await view(page)).credits).toBe(credits);
+ await page.clock.resume();await page.reload();await page.getByRole('combobox',{name:'Pursuit length'}).selectOption('2');
+  await page.getByRole('button',{name:/Start pursuit/}).click();expect((await view(page)).credits).toBe(credits);
  // An unattended suspect must still reach an exit: cover cannot remove the failure condition.
  await expect.poll(async()=>(await view(page)).phase,{timeout:85_000}).toBe('failed');
  expect(await page.evaluate(()=>window.__arcade!.errors)).toEqual([]);

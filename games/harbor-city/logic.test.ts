@@ -52,7 +52,7 @@ describe('on foot', () => {
     go(a, 1, { throttle: 1 });
     go(b, 1, { throttle: 1, run: true });
     expect(a.player.z).toBeCloseTo(2, 1);
-    expect(b.player.z).toBeCloseTo(5.5, 1);
+    expect(b.player.z).toBeCloseTo(10, 1);
     expect(b.player.z).toBeGreaterThan(a.player.z);
     go(a, 0.5, { steer: 1 });
     expect(a.player.heading).toBeGreaterThan(0.5);

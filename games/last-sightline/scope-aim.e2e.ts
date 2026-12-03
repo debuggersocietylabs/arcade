@@ -9,6 +9,7 @@ const angle = (a: number[], b: number[]) => Math.acos(Math.max(-1, Math.min(1, a
 test('scoped mouse movement retains angular response and has no settling delay', async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto('/games/last-sightline/?quality=low&seed=1');
+  await page.getByRole('combobox',{name:'Pursuit length'}).selectOption('2');
   await page.getByRole('button', {name: /Start pursuit/}).click();
   const width = page.viewportSize()!.width, height = page.viewportSize()!.height;
   await page.mouse.move(width / 2, height / 2);
@@ -36,7 +37,8 @@ test('coalesced and fine pointer movements produce the same scoped direction', a
   test.setTimeout(120_000);
   await page.goto('/games/last-sightline/?quality=low&seed=2');
   const turn = async (steps: number) => {
-    await page.getByRole('button', {name: /Start pursuit/}).click();
+    await page.getByRole('combobox',{name:'Pursuit length'}).selectOption('2');
+  await page.getByRole('button', {name: /Start pursuit/}).click();
     await page.mouse.move(640, 360);
     await page.keyboard.press('KeyZ');
     await page.mouse.move(800, 420, {steps});

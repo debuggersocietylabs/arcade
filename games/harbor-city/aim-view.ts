@@ -1,4 +1,4 @@
-/** Accessible, scope-free third-person sight. Mouse hold, keyboard V and touch toggle share one mode. */
+/** Accessible, scope-free third-person sight. Shift hold, keyboard V and touch toggle share one mode. */
 export function createAimView(parent:HTMLElement,touch:boolean,onToggle:()=>void) {
   const style=document.createElement('style');style.textContent=`
 .hc-reticle{position:absolute;left:50%;top:50%;width:24px;height:24px;transform:translate(-50%,-50%);pointer-events:none;z-index:4;color:#fff;filter:drop-shadow(0 1px 2px #000)}

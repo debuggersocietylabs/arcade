@@ -1,6 +1,6 @@
 # Last Sightline backlog
 
-This is the authoritative work queue for both Last Sightline scheduled runs. Read this file and `NOTES.md` before choosing work, then play the current deployed game. Prioritize the quality of the single Harbor City rooftop pursuit: moving adult civilians, one or two armed suspects, and a deadline before escape. Do not expand levels, weapons or progression until the scene is visually acceptable.
+This is the authoritative work queue for both Last Sightline scheduled runs. Read this file and `NOTES.md` before choosing work, then play the current deployed game. Prioritize the quality of the single Harbor City rooftop pursuit: moving adult civilians, armed suspects, and a deadline before escape. The user explicitly requested configurable suspect counts and endless replenishment on 2026-12-03; this is allowed within the existing rooftop scene. Do not expand levels, weapons or progression until the scene is visually acceptable.
 
 ## Queue rules
 
@@ -9,6 +9,10 @@ This is the authoritative work queue for both Last Sightline scheduled runs. Rea
 - Mark complete only after actual gameplay works, focused unit and browser tests pass, the full required suite passes, and the change is merged and verified on the live site. Never weaken tests to obtain a pass. Preserve saves and credits.
 - New ideas requested by the user are added here for future scheduled runs. Selection depends on priority, session type and dependencies; inclusion does not promise a particular run or completion date.
 - Desktop/laptop browser controls and performance take priority; preserve working touch support where practical. Native/Unity ports are hypothetical, outside this queue.
+
+## New user request — 2026-12-03
+
+- [ ] **[add] Configurable rooftop pursuits.** Initial setup offers 2, 4 (default), 6 or 10 suspects and Endless. Stagger arrivals, keep a bounded four-slot suspect pool, retain fallen actors for four seconds before reuse, replenish escaped suspects in Endless and preserve credits/restart. Unit and native-input browser coverage implemented; pending full checks and live proof. This request does not open additional levels or weapon progression.
 
 ## Priority user requests — 2026-12-02
 

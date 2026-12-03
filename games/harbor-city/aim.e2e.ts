@@ -5,7 +5,7 @@ const cmd=(p:Page,c:string)=>p.evaluate(c=>window.__arcade!.game!.command!(c),c)
 async function boot(p:Page,url='?seed=1&quality=low'){await p.goto('/games/harbor-city/'+url);await p.waitForFunction(()=>window.__arcade?.ready);await cmd(p,'hide-intro');}
 async function pointAt(p:Page,target:{x:number;y:number;z:number}|(()=>Promise<{x:number;y:number;z:number}>)) {
   const {width,height}=p.viewportSize()!;const cx=width/2,cy=height/2,segment=Math.min(width/3,250);
-  await p.mouse.move(cx,cy);await p.mouse.down();
+  await p.keyboard.down('Shift');await p.mouse.move(cx,cy);await p.mouse.down();
   for(let i=0;i<4;i++){
     const a=(await current(p)).aim,cam=a.camera,t=typeof target==='function'?await target():target;
     const yaw=Math.atan2(t.x-cam[0]!,t.z-cam[2]!);
@@ -17,7 +17,7 @@ async function pointAt(p:Page,target:{x:number;y:number;z:number}|(()=>Promise<{
   }
 }
 
-test('hold mouse aims directly, a short Space tap hits the steel plate and release exits aim',async({page})=>{
+test('hold Shift aims directly, a short Space tap hits the steel plate and release exits aim',async({page})=>{
  test.setTimeout(180_000);await boot(page);await cmd(page,'tp:0,-264');
  const target=(await current(page)).training.targets[1]!;await pointAt(page,target);
  await expect(page.locator('[data-aim]')).toBeVisible();
@@ -43,7 +43,7 @@ test('hold mouse aims directly, a short Space tap hits the steel plate and relea
  await expect.poll(async()=>JSON.stringify((await current(page)).rider.calf),{timeout:30000}).not.toBe(JSON.stringify(calf));
  await page.keyboard.up('KeyA');
  expect((await current(page)).aim.active).toBe(true);
- await page.mouse.up();await expect(page.locator('[data-aim]')).toBeHidden();
+ await page.mouse.up();expect((await current(page)).aim.active).toBe(true);await page.keyboard.up('Shift');await expect(page.locator('[data-aim]')).toBeHidden();
  await page.keyboard.press('KeyV');await expect(page.locator('[data-aim]')).toBeVisible();
  await page.evaluate(()=>window.dispatchEvent(new Event('blur')));await expect(page.locator('[data-aim]')).toBeHidden();
  const pedestrian=(await current(page)).peds3[0]!;

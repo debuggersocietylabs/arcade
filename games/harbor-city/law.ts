@@ -59,6 +59,7 @@ export type LawEvent =
 export interface Law {
   heat: number;
   health: number;
+  defeated: boolean;
   armor: number;
   ammo: number;
   reserve: number;
@@ -86,7 +87,7 @@ export interface Law {
 
 export function createLaw(): Law {
   return {
-    heat: 0, health: MAX_HEALTH, armor: 0, ammo: MAG_SIZE, reserve: START_RESERVE, reload: 0, cooldown: 0, cops: [], officers: [], nextCopId: 50_000,
+    heat: 0, health: MAX_HEALTH, defeated:false, armor: 0, ammo: MAG_SIZE, reserve: START_RESERVE, reload: 0, cooldown: 0, cops: [], officers: [], nextCopId: 50_000,
     bustT: 0, hiddenT: 0, dead: {}, kills: 0, lastCrashes: 0, busted: 0, wasted: 0, lastStars: 0, hurtCooldown: 0, events: [],
     weapon: 'pistol', owned: { pistol: true, smg: false, shotgun: false, bat: true },
     stash: { pistol: { ammo: 0, reserve: 0 }, smg: { ammo: 0, reserve: 0 }, shotgun: { ammo: 0, reserve: 0 }, bat: { ammo: 0, reserve: 0 } },
@@ -325,11 +326,17 @@ function respawn(s: State, penalty: number): void {
   s.vehicleId = null; s.mode = 'foot';
   s.player.x = 0; s.player.z = -6; s.player.heading = 0;
   s.cash -= Math.min(s.cash, penalty);
-  l.cops = []; l.officers = []; l.heat = 0; l.health = MAX_HEALTH; l.armor = 0; l.reload = 0; l.bustT = 0; l.hiddenT = 0; l.lastStars = 0;
+  l.cops = []; l.officers = []; l.heat = 0; l.health = MAX_HEALTH; l.armor = 0; l.reload = 0; l.bustT = 0; l.defeated=false; l.hiddenT = 0; l.lastStars = 0;
 }
+
+/** Recover only after the view has shown the full defeat sequence. Save schema is unchanged. */
+export function restartAfterDeath(s:State):boolean {if(!s.world.law.defeated)return false;respawn(s,50+Math.floor(s.cash*.08));return true;}
+function defeat(s:State){const l=s.world.law;if(l.defeated)return;l.health=0;l.defeated=true;l.wasted++;l.events.push({t:'wasted'});const v=s.vehicles.find(v=>v.id===s.vehicleId);if(v)v.speed=0;}
 
 export function stepLaw(s: State, dt: number): void {
   const l = s.world.law, rng = s.world.rng;
+  if(l.defeated)return;
+  if(l.health<=0){defeat(s);return;}
   l.cooldown = Math.max(0, l.cooldown - dt);
   l.hurtCooldown = Math.max(0, l.hurtCooldown - dt);
   if (l.reload > 0) {
@@ -406,26 +413,14 @@ export function stepLaw(s: State, dt: number): void {
   };
   if (aliveOff < officerTarget(st) && rng.next() < dt * 0.8) { if (spawnOfficer(l.officers, l.nextCopId, octx)) l.nextCopId++; }
   stepOfficers(l.officers, dt, octx);
-  let officerClose = false;
-  for (const o of l.officers) if (o.hp > 0) { const d = Math.hypot(o.x - f.x, o.z - f.z); nearest = Math.min(nearest, d); if (d < 2.6) officerClose = true; }
+  for (const o of l.officers) if (o.hp > 0) { const d = Math.hypot(o.x - f.x, o.z - f.z); nearest = Math.min(nearest, d);  }
 
   // Heat cools after an uninterrupted search grace outside the response range.
   l.hiddenT = l.heat > 0 && nearest > 70 ? l.hiddenT + dt : 0;
   if (l.heat > 0 && l.hiddenT > SEARCH_GRACE) addHeat(l, -0.4 * dt);
 
-  // Arrest: a cruiser right beside you while you are on foot or stopped.
-  const still = !drv || Math.abs(drv.speed) < 3;
-  const boxed = st > 0 && (nearest < 5.2 || officerClose) && still;
-  l.bustT = boxed ? l.bustT + dt : Math.max(0, l.bustT - dt * 2);
-  if (l.bustT >= BUST_TIME) {
-    l.busted++; l.events.push({ t: 'busted' });
-    respawn(s, 100 + Math.floor(s.cash * 0.1));
-    return;
-  }
-  if (l.health <= 0) {
-    l.wasted++; l.events.push({ t: 'wasted' });
-    respawn(s, 50 + Math.floor(s.cash * 0.08));
-    return;
-  }
+  // Proximity never arrests the player. Only actual damage can end a pursuit.
+  l.bustT=0;
+  if(l.health<=0){defeat(s);return;}
   if (st === 0 && l.health < MAX_HEALTH) l.health = Math.min(MAX_HEALTH, l.health + 2 * dt);
 }
