@@ -1,3 +1,4 @@
+import { setLoadingMessage } from './loading';
 import { createStoresView } from './stores-view';
 import { purchase, deliverVehicle, STORES, type OfferId } from './stores';
 import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
@@ -122,7 +123,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   const forceRain = params.get('rain');
   if (forceRain !== null && Number.isFinite(Number(forceRain))) state.world.rainOverride = Math.max(0, Math.min(1, Number(forceRain)));
 
-  hud.showOverlay({ title: 'HARBOR CITY', lines: ['Loading the city…'] });
+  setLoadingMessage('Loading people, vehicles and street details…');
 
   // ---------------- models ----------------
   const kinds = Object.keys(CAR_MODEL) as VehicleKind[];
@@ -229,7 +230,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   city.material = facade.material;
   const towerMats: PBRMaterial[] = [];
   if (!lowQuality) {
-    hud.showOverlay({ title: 'HARBOR CITY', lines: ['Raising the downtown towers…'] });
+    setLoadingMessage('Raising the downtown towers…');
     const pack = await loadModel(scene, assetUrl('buildings/downtown-towers.glb'));
     pack.addAllToScene();
     const roots = new Map(pack.transformNodes.filter((n) => n.name.startsWith('tower-')).map((n) => [n.name.slice(6), n]));
@@ -1239,6 +1240,10 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       ? ['Left stick: walk & drive · ENTER: get in/out of a car', 'Drive to a yellow marker to take a delivery job', 'Touch the stick to start']
       : ['WASD / arrows: move & drive · Shift: run', 'E: enter / exit car · Space: fire on foot / handbrake driving · X: fire · Q or 1-4: weapon · R: reload', 'Drive to a yellow marker to take a job · X: fire · R: reload · Press any key'],
   });
+
+  setLoadingMessage('Preparing lighting and the first frame…');
+  await scene.whenReadyAsync();
+  await new Promise<void>((resolve) => scene.onAfterRenderObservable.addOnce(() => resolve()));
 
   return {
     dispose() {

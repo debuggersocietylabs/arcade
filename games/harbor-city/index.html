@@ -4,10 +4,23 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
     <meta name="description" content="Harbor City: an open-world sandbox. Explore on foot, hop into cars and drive." />
+    <link rel="stylesheet" href="./loading.css" />
     <title>Harbor City · Arcade</title>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app" aria-busy="true"></div>
+    <section id="hc-loading" class="hc-loading" aria-labelledby="hc-loading-title">
+      <a class="hc-loading-back" href="../../">← Arcade</a>
+      <div class="hc-loading-panel">
+        <span class="hc-loading-ring" aria-hidden="true"></span>
+        <p class="hc-loading-eyebrow">WELCOME TO</p>
+        <h1 id="hc-loading-title">HARBOR CITY</h1>
+        <p id="hc-loading-stage" role="status">Starting the city…</p>
+        <div class="hc-loading-track" aria-hidden="true"><span></span></div>
+        <p class="hc-loading-detail">Preparing your streets, people and vehicles.</p>
+        <noscript>Enable JavaScript to play Harbor City.</noscript>
+      </div>
+    </section>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>

@@ -100,3 +100,9 @@ Remaining: dedicated motorcycle lean/handlebar and finger-grip poses, two-handed
 ## 2026-12-02 · Deferred user requests
 
 See [BACKLOG.md](BACKLOG.md) for the authoritative scheduled-session queue. The user requested that the remaining loading, aiming, animation and gameplay changes be queued rather than implemented in this session. Existing behavior is unchanged; only previously verified work is checked off.
+
+## 2026-12-03 · Loading feedback repair
+
+The initial HTML now shows an animated ring/activity bar before JavaScript executes. Stage messages cover model loading, high-quality towers and lighting/first-frame preparation. This is deliberately indeterminate: model download bytes cannot measure GPU and scene preparation. Reduced-motion users get static status feedback. The loader clears on successful first render or startup failure; failed initialization disposes the engine and exposes the existing fatal message and Arcade link. No game rules, assets or saves changed.
+
+New browser coverage delays scripts, models and textures independently, checks actual animation, verifies first-frame readiness and keyboard/touch play, and aborts models to check error cleanup. The longer mixed-action and single-crime wanted regressions remain required. Remaining queue: run/animation verification, third-person aiming (adding session), vehicle damage (adding session), and police navigation around the harbor.

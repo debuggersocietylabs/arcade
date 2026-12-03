@@ -73,3 +73,6 @@ Only Harbor City and Last Sightline have game-development schedules; do not use 
 
 - [ ] [game:harbor-city] Work from [the game backlog](../games/harbor-city/BACKLOG.md): animated loading, third-person aiming, run verification, vehicle smoke/explosions and gameplay/animation regressions.
 - [ ] [game:last-sightline] Work from [the game backlog](../games/last-sightline/BACKLOG.md): scoped input lag, animated loading, animation/firing quality and extended gameplay tests, then gated rooftop additions.
+
+## 2026-12-03 · Harbor City startup feedback
+- [ ] [bug] [game:harbor-city] HTML-first animated loading, first-frame readiness, reduced motion and startup error cleanup implemented; finish live verification before checking off the game backlog.
