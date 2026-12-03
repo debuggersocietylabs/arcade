@@ -78,5 +78,5 @@ Only Harbor City and Last Sightline have game-development schedules; do not use 
 - [x] [bug] [game:harbor-city] HTML-first animated loading, first-frame readiness, reduced motion and startup error cleanup shipped at 73f038e; Pages 47011209561 succeeded, live script hash and keyboard driving verified.
 
 ## 2026-12-03 · Last Sightline scoped input
-- [ ] [bug] [game:last-sightline] Direct scoped angular response implemented; complete full-suite and live verification before closing the game backlog item.
+- [x] [bug] [game:last-sightline] Direct scoped angular response shipped in d2dee90; Pages 47020823041 succeeded. Live script hash, sensitivity, scoped shot, restart and saved credits verified.
 - [ ] [bug] [game:last-sightline] Investigate intermittent moving-target pursuit browser-test miss under software WebGL (Pages 47011209561); preserve real inputs and exact hit assertions.
