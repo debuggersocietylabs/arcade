@@ -79,7 +79,7 @@ Only Harbor City and Last Sightline have game-development schedules; do not use 
 
 ## 2026-12-03 · Last Sightline scoped input
 - [x] [bug] [game:last-sightline] Direct scoped angular response shipped in d2dee90; Pages 47020823041 succeeded. Live script hash, sensitivity, scoped shot, restart and saved credits verified.
-- [ ] [bug] [game:last-sightline] Investigate intermittent moving-target pursuit browser-test miss under software WebGL (Pages 47011209561); preserve real inputs and exact hit assertions.
+- [x] [bug] [game:last-sightline] Investigate intermittent moving-target pursuit browser-test miss under software WebGL (Pages 47011209561); preserve real inputs and exact hit assertions.
 
 ## 2026-12-03 · Harbor City additions
 - [ ] [game:harbor-city] Third-person aiming and Harbor Training Yard implemented; finish full-suite and live verification before closing the game backlog milestones.
@@ -89,4 +89,4 @@ Only Harbor City and Last Sightline have game-development schedules; do not use 
 - [x] [game:harbor-city] Third-person mouse/trackpad/V/touch aiming, immediate trigger taps, physical 3D cover and reactive Harbor Training Yard shipped in 39b8deb. Pages 47074981907 succeeded; live hash, plate/cover inputs and saved ammo verified. Dedicated strafe/backward/long-gun poses and legacy assisted-fire cover remain in the game queue.
 
 ## 2026-12-03 · Last Sightline reactive pursuit
-- [ ] [game:last-sightline] Reactive civilian flight and finite suspect cover, two licensed concrete shelters, physical shot blocking, corrected mirrored pistol kit and low-frame-rate pursuit clocks. Implementation/focused checks complete; full validation and live deployment pending. Retain the single-rooftop quality gate and paired-hostage-animation dependency.
+- [x] [game:last-sightline] Reactive civilian flight and finite suspect cover, two licensed concrete shelters, physical shot blocking, corrected mirrored pistol kit and low-frame-rate pursuit clocks. Shipped ff0d6aa; Pages 47090914060 and live hash/native input/save verification succeeded. Local and Pages gates passed all 303 unit/46 browser cases without retries. Retain the single-rooftop quality gate and paired-hostage-animation dependency.

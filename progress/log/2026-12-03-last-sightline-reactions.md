@@ -14,7 +14,7 @@
 - Moved the shelters farther along the route after play showed early cover was passed before ordinary first-shot timing. The new mixed flow checks blocked fire before waiting for emergence. A ten-second software-rendered screenshot capture initially let a correctly fleeing suspect leave its cover; moved capture after gameplay assertions instead of extending its four-second gameplay pause. Failure traces retained locally.
 
 ## State left behind
-- Focused checks passed: 16 new pure unit cases and real mouse/Space/touch gameplay, blocked shots and emergence, falls, restart, escape and saved rewards. Full npm run check, merge, Pages and live verification pending. No backlog milestone is checked before live verification.
+- Focused checks passed: 16 new pure unit cases and real mouse/Space/touch gameplay, blocked shots and emergence, falls, restart, escape and saved rewards. Final complete check, merge, Pages and public verification passed as recorded below. The milestone was checked only after live verification.
 - Adds functional world content in the existing rooftop scene; no separate district/mission is added. Next additions may focus on scene behavior/quality; record the next world-growth requirement in that log. The rooftop quality gate remains active.
 
 ## Suggested next session
@@ -33,4 +33,13 @@
 
 ## Final local gate
 - Full `npm run check` exited 0: typecheck, 303 unit tests, production build and all 46 browser tests (13.6 minutes), with no retries. `git diff --check` passed. This complete passing run supersedes the two explicitly recorded failed runs; their traces/logs remain preserved.
-- Merge, Pages and live hash/input verification remain pending. The reactive-pursuit milestone is still unchecked.
+- Merge, Pages and live hash/input verification subsequently passed; release proof is recorded below.
+
+
+## Merge, deployment and public proof
+- Merged gameplay commit [ff0d6aa11feef09c2104b9989b61f769a48f53fa](https://github.com/debuggersocietylabs/arcade/commit/ff0d6aa11feef09c2104b9989b61f769a48f53fa) through auto-merge run [47089396232](https://github.com/debuggersocietylabs/arcade/actions/runs/47089396232). Initial required wait exited 2 at its nine-minute limit; repeated `npm run wait-merge` exited 0 and confirmed main. The branch was deleted automatically.
+- Branch gate: 303 unit tests; 44 first-pass browser successes and retries of the existing Harbor City weapon-timing and Hue Hush cases. All Last Sightline cases passed first try. No unrelated game code or test assertions were changed for those retries.
+- [Pages 47090914060](https://github.com/debuggersocietylabs/arcade/actions/runs/47090914060) succeeded, with all 303 unit and 46 browser tests passing without retries (7.7-minute browser gate). Reconnected a status watcher after one GitHub API 503; no deployment failure or workflow rerun occurred.
+- [Public game](https://debuggersocietylabs.github.io/arcade/games/last-sightline/) served script `../../assets/games/last-sightline-C_-wiMbP.js`, matching the tested build. Native mouse/Space inputs with deterministic precision frames verified a blocked cover shot, an exposed-target hit, a persistent authored fall (hip ~0.19 m), correct visible 0.24 m pistol components and 10 credits preserved across reload. Resumed wall-time pointer panning measured 0.104618 rad per 100 px, exactly the expected gain; no runtime errors. Inspected live scoped cover screenshot.
+- Harbor City's built script remains `games/harbor-city-BGUVoJZ-.js`, identical to its previously verified live release. No new shared asset files or publication were required; both selected library models' public URLs were validated before code publication.
+- Checked off only the delivered reactive-pursuit milestone and investigated precision-test reliability item after public verification. Loading, broader mixed-play coverage, crowd separation, transition/finger-grip quality, sparse skyline, paired hostage animations and poor software-rendered performance remain open. This completion commit updates documentation only; executable content is identical to the verified release.
