@@ -84,3 +84,6 @@ Only Harbor City and Last Sightline have game-development schedules; do not use 
 ## 2026-12-03 · Harbor City additions
 - [ ] [game:harbor-city] Third-person aiming and Harbor Training Yard implemented; finish full-suite and live verification before closing the game backlog milestones.
 - [ ] [game:harbor-city] Dedicated aimed strafe/backward and long-gun grips, NPC pistol-kit/scale audit, unified hip-fire cover geometry, decorative-prop collision and broader low-end profiling remain in the game backlog.
+
+## 2026-12-03 · Harbor City aimed combat and training yard
+- [x] [game:harbor-city] Third-person mouse/trackpad/V/touch aiming, immediate trigger taps, physical 3D cover and reactive Harbor Training Yard shipped in 39b8deb. Pages 47074981907 succeeded; live hash, plate/cover inputs and saved ammo verified. Dedicated strafe/backward/long-gun poses and legacy assisted-fire cover remain in the game queue.
