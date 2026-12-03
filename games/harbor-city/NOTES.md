@@ -2,13 +2,17 @@
 
 **Type:** 3D · **Status:** playable · **Created:** 2026-11-26
 
-## Current desktop update — 2026-12-03 (local full checks passed; publication pending)
+## Current desktop update — 2026-12-03 (deployed and verified)
 
 - Plain primary drag looks around; hold **Shift** or toggle **V** to aim. **Space** fires on foot and remains the vehicle handbrake. Touch AIM is preserved.
 - Double-tap **W / Up** within 280 ms toggles **autorun**; it continues after release and follows the dragged view. **S / Down**, another double-tap, blur, entering a vehicle or defeat stops it. Run speed is 10 m/s versus walking 2 m/s; Shift now exclusively controls aiming. Rules live in `desktop-controls.ts` with unit and actual-input browser tests.
 - Police proximity never arrests. Actual damage depletes health; `Law.defeated` holds health at zero and prevents repeated defeat events. The view shows the authored fall and **WASTED** for 3.5 seconds, then `restartAfterDeath` applies the existing hospital fee/recovery once. Enter/Space cannot skip it. Persistent save schema and legacy bust statistics are unchanged.
 - `status-view.ts` / `status.css` replace only this game's stat boxes with accessible health/armour bars, cash, wanted stars, clock/weather and weapon/speed. New native-input tests exercise police gunfire through defeat/recovery and camera-directed autorun.
 - `frame.ts` now consumes elapsed time with bounded <=50 ms physics substeps (at most one second of catch-up), so slow rendering does not slow travel, weapon cooldowns or police response. Event queues survive substeps and defeat stops remaining steps. Three pure regressions compare full state with ordinary small steps, check 10 m/s travel/walls, cooldowns, invalid time and bounded defeat. Browser input coverage asserts a one-second frame advances one simulation second. Rendering FPS itself remains a separate performance backlog item.
+
+Public release: Shipped in 5b9374d; full local check passed 317 unit / 52 browser tests without retries. Pages run 47148738701 succeeded. Both public game script hashes matched the intended release and native-input live flows passed without runtime errors.
+
+CI reliability follow-up: the branch check needed one Playwright clock-handoff retry; the Pages check needed one garage-timeout retry. These are recorded in BACKLOG.md.
 
 ## Vision
 A realistic, GTA-style open-world game that keeps growing in complexity and map size. Original names and no real

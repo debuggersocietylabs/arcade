@@ -2,13 +2,15 @@
 
 Single-scene rooftop pursuit in Harbor City. Choose 2, 4 (default), 6 or 10 armed adult suspects on the existing plaza escape routes, or Endless replenishment, while 22 adult civilians walk and flee nearby impacts. Finite pursuits fail if a suspect escapes; Endless escapes cost five points and replenish after one second. Existing progression logic is retained for save compatibility, with the armory hidden during this visual prototype.
 
-## 2026-12-03 · Configurable rooftop pursuits and loading (local full checks passed; publication pending)
+## 2026-12-03 · Configurable rooftop pursuits and loading (deployed and verified)
 
 - Setup now offers finite lengths and Endless, explicitly requested by the user despite the earlier two-suspect quality gate. All remain in the existing rooftop scene; no new weapons, levels or visible armory.
 - Pure `encounter.ts` controls a bounded four-slot suspect pool: two arrive immediately, two after three seconds, fallen suspects remain at impact for at least four seconds before slot reuse, escapes replenish after one second in Endless. Finite goals cap total arrivals; exact hit and civilian penalties are unchanged. `Run.goal/limit` supports configurable goals while preserving legacy mission defaults and profile v1 saves.
 - HTML-first animated loading feedback stays visible before JavaScript and through assets/first render, with stage text, reduced-motion support and failure cleanup. It uses indeterminate motion rather than a guessed percentage.
 - Focused tests cover default-four completion/rewards/reload, endless fall/replenishment/escapes/restart without actor-pool growth, delayed loading and reduced-motion startup failure. Existing two-suspect regressions explicitly choose Classic and retain their exact hit, score, cover, scope and touch assertions.
 - Remaining scene-quality work (crowd separation, animation blends/grips and software-rendered performance) remains in BACKLOG.md.
+
+Public release: Shipped in 5b9374d; full local check passed 317 unit / 52 browser tests without retries. Pages run 47148738701 succeeded. Both public game script hashes matched the intended release and native-input live flows passed without runtime errors.
 
 ## Controls
 

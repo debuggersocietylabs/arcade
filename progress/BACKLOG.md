@@ -40,8 +40,8 @@ Tags: `[idea]` new game idea · `[game:<slug>]` work on an existing game · `[bu
 
 ## Current user-requested release — 2026-12-03
 
-- [ ] [game:harbor-city] Ship and publicly verify plain drag/Shift-or-V aim, view-directed fast double-W autorun, damage-only police defeat, delayed WASTED recovery and health-bar status panel. Implemented with focused rule and native-input regressions; pending full checks/deployment.
-- [ ] [game:last-sightline] Ship and publicly verify configurable finite/endless rooftop pursuits and HTML-first animated loading feedback. Preserve exact legacy two-suspect regressions by explicitly choosing Classic; pending full checks/deployment.
+- [x] [game:harbor-city] Ship and publicly verify plain drag/Shift-or-V aim, view-directed fast double-W autorun, damage-only police defeat, delayed WASTED recovery and health-bar status panel. Implemented with focused rule and native-input regressions; deployed and verified in 5b9374d.
+- [x] [game:last-sightline] Ship and publicly verify configurable finite/endless rooftop pursuits and HTML-first animated loading feedback. Preserve exact legacy two-suspect regressions by explicitly choosing Classic; deployed and verified in 5b9374d.
 
 ## Existing games
 - [ ] [game:neon-runner] Add WebAudio blips (coin / jump / crash) with a mute toggle.
@@ -52,6 +52,7 @@ Tags: `[idea]` new game idea · `[game:<slug>]` work on an existing game · `[bu
 - [ ] [game:harbor-city] Harbor/water district, sky gradient dome, weather 2.0 (fog, puddle splashes, wipers).
 
 ## Bugs
+- [ ] [bug] [game:long-exposure] Pages run 47148738701 needed a retry of the unchanged 150-second meteor/headlight flow; retry passed in 24 seconds. Investigate browser/render timing without loosening gameplay assertions. No Long Exposure source was changed in this session.
 - [ ] [bug] [game:hue-hush] Investigate intermittent full-suite damage wait: browser test timed out at two hearts on 2026-12-03 after Harbor City checks. Game/shared source unchanged; three isolated repetitions on main ddf864e passed. Preserve exact damage assertions; failure trace retained in session evidence.
 <!-- Add `- [ ] [bug] [game:<slug>] what happens / how to reproduce`. -->
 
