@@ -15,6 +15,8 @@ This file is the work queue for every Harbor City session. Read it first, tick w
 
 ## Desktop controls and defeat — 2026-12-03
 
+- [ ] **[fix] Slow-render simulation timing.** Discarding elapsed time made running, cooldowns and police gunfire slow down under software rendering. Added bounded safe physics substeps and rule/native-input clock regressions. Focused controls, police defeat, mixed free roam, weapon switching and sustained-wanted flows pass; pending full revalidation and public release. Rendering FPS remains a separate issue.
+
 - [ ] **[fix] Restore plain drag look; hold Shift or toggle V for shoulder aiming.** Space fires on foot; driving handbrake and touch AIM remain. Implemented locally; pending full checks and public deployment proof.
 - [ ] **[fix] Fast double-W autorun directed by the view.** Double-tap W/Up within 280 ms toggles forward running at 10 m/s (walking 2 m/s); release W to keep running, S/Down or another double-tap stops. Reset on blur, vehicle entry and death. This supersedes the old Shift-to-run request. Native-input tests cover view-directed travel and aimed drag sensitivity; pending release verification.
 - [ ] **[fix] Damage-based police defeat and health-bar HUD.** Remove proximity arrests. Officer shots deplete health; zero health holds the authored fall and WASTED overlay for 3.5 seconds before hospital recovery. Show health/armour bars, wanted stars, cash and weapon/speed in an original upper-right status panel. Focused unit and native-input police-gunfire regressions pass; pending full checks and deployment.

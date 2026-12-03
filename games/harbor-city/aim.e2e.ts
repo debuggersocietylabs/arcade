@@ -18,7 +18,7 @@ async function pointAt(p:Page,target:{x:number;y:number;z:number}|(()=>Promise<{
 }
 
 test('hold Shift aims directly, a short Space tap hits the steel plate and release exits aim',async({page})=>{
- test.setTimeout(180_000);await boot(page);await cmd(page,'tp:0,-264');
+ test.setTimeout(180_000);await page.clock.install();await boot(page);await cmd(page,'tp:0,-264');
  const target=(await current(page)).training.targets[1]!;await pointAt(page,target);
  await expect(page.locator('[data-aim]')).toBeVisible();
  await expect.poll(async()=>Math.hypot((await current(page)).aim.point.x-target.x,(await current(page)).aim.point.y-target.y,(await current(page)).aim.point.z-target.z),{timeout:30000}).toBeLessThan(0.1);
@@ -46,16 +46,21 @@ test('hold Shift aims directly, a short Space tap hits the steel plate and relea
  await page.mouse.up();expect((await current(page)).aim.active).toBe(true);await page.keyboard.up('Shift');await expect(page.locator('[data-aim]')).toBeHidden();
  await page.keyboard.press('KeyV');await expect(page.locator('[data-aim]')).toBeVisible();
  await page.evaluate(()=>window.dispatchEvent(new Event('blur')));await expect(page.locator('[data-aim]')).toBeHidden();
+ // Keep the precision shot independent of software-render input delays. The earlier phases use real time.
+ await page.clock.pauseAt(await page.evaluate(()=>Date.now()+5000));
  const pedestrian=(await current(page)).peds3[0]!;
- await cmd(page,`tp:${pedestrian.x},${pedestrian.z-8}`);
+ // Stand on the nearest road centre, rather than eight metres into a building behind the sidewalk.
+ const roadX=Math.round(pedestrian.x/52)*52,roadZ=Math.round(pedestrian.z/52)*52;
+ const spot=Math.abs(pedestrian.x-roadX)<Math.abs(pedestrian.z-roadZ)?{x:roadX,z:pedestrian.z}:{x:pedestrian.x,z:roadZ};
+ await cmd(page,`tp:${spot.x},${spot.z}`);await page.clock.fastForward(50);
  await expect.poll(async()=>(await current(page)).law.cooldown,{timeout:30000}).toBe(0);
  await pointAt(page,async()=>{const p=(await current(page)).peds3.find(p=>p.id===pedestrian.id)!;return {...p,y:1.2};});
- await page.keyboard.press('Space');
+ await page.keyboard.press('Space');await page.clock.fastForward(50);
  await expect.poll(async()=>(await current(page)).law.kills,{timeout:30000}).toBe(1);
  expect((await current(page)).law.heat).toBeGreaterThan(0.6);
  await expect.poll(async()=>(await current(page)).fallenPeds.some(p=>p.id===pedestrian.id),{timeout:30000}).toBe(true);
  await page.mouse.up();const savedAmmo=(await current(page)).law.ammo;
- await page.reload();await page.waitForFunction(()=>window.__arcade?.ready);
+ await page.clock.resume();await page.reload();await page.waitForFunction(()=>window.__arcade?.ready);
  expect((await current(page)).law.ammo).toBe(savedAmmo);expect((await current(page)).aim.active).toBe(false);
  expect(await page.evaluate(()=>window.__arcade!.errors)).toEqual([]);
 });

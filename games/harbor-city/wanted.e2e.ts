@@ -8,7 +8,7 @@ test('wanted level persists after a peaceful wait and police dispatch without re
   type Snapshot={time:number;law:{heat:number;stars:number;cops:unknown[];officers:unknown[];busted:number;wasted:number}};
   const current=()=>page.evaluate(()=>window.__arcade!.game!.getState!() as Snapshot);
   // Reproduce accumulated peaceful search time, followed by exactly one threshold-level crime.
-  // Software WebGL may need over a minute for five capped simulation seconds on a busy CI runner.
+  // Slow rendering must still advance the actual elapsed simulation time.
   await expect.poll(async()=>(await current()).time,{timeout:120000}).toBeGreaterThan(5);
   await page.evaluate(()=>window.__arcade!.game!.command!('heat:0.6'));
   const start=(await current()).time;

@@ -1,3 +1,4 @@
+import {advanceFrame} from './frame';
 import {newFootInput,pressFootKey,releaseFootKey,aimHeld,resetFootInput} from './desktop-controls';
 import {restartAfterDeath} from './law';
 import {createStatusView} from './status-view';
@@ -34,7 +35,7 @@ import { getHighScore, submitHighScore } from '@shared/storage';
 import type { GameContext, GameFactory, GameInstance } from '@shared/types';
 import {
   BLOCK, BLOCKS, HALF, PITCH, ROAD, VEHICLE_SPECS, WORLD_LIMIT, blockCenter, controlledVehicle, createState, focus, interact,
-  nearestEnterable, resolveBuildings, roadLine, step, type Controls, type VehicleKind,
+  nearestEnterable, resolveBuildings, roadLine, type Controls, type VehicleKind,
 } from './logic';
 import { clockText, lightingAt } from './daynight';
 import { JOB_INFO } from './missions';
@@ -998,8 +999,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     const c = readControls();
     if (introVisible && (c.throttle !== 0 || c.steer !== 0)) dismissIntro();
     if (isAiming()) c.run = false;
-    const beforeStep = { ...focus(state) };
-    if (!deathScreen) step(state, dt, c);
+    if (!deathScreen) advanceFrame(state, frameSeconds, c);
     else {deathElapsed += frameSeconds;if(deathElapsed>=3.5){restartAfterDeath(state);deathScreen=false;spaceHeld=fireHeld=false;resetFootInput(footInput);camHeading=state.player.heading;statusView.setWasted(false);hud.showOverlay(null);}}
     if (state.mode !== 'foot' || deathScreen) resetFootInput(footInput);
     positionCamera(dt,c);
@@ -1028,7 +1028,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       else if (ev.t === 'pedDown') audio.blip(200, 0.25, { type: 'sawtooth', slideTo: 90, gain: 0.12 });
       else if (ev.t === 'busted') { toast('BUSTED! You paid the fine and walked free', false); audio.blip(220, 0.5, { type: 'sawtooth', slideTo: 90, gain: 0.2 }); }
       else if (ev.t === 'wasted') {
-        deathScreen = true; deathElapsed = 0; deathPosition = beforeStep;
+        deathScreen = true; deathElapsed = 0; deathPosition = { ...focus(state) };
         resetFootInput(footInput);spaceHeld=fireHeld=false;statusView.setWasted(true);
         toast('WASTED! Hospital bills paid', false); audio.blip(160, 0.8, { type: 'sawtooth', slideTo: 50, gain: 0.22 }); }
       else if (ev.t === 'stars') { if (ev.stars > lastStars) { toast(`Wanted level ${ev.stars}!`, false); audio.blip(880, 0.12, { type: 'square', gain: 0.12 }); audio.blip(660, 0.18, { type: 'square', delay: 0.12, gain: 0.12 }); } else if (ev.stars === 0) toast('Wanted level cleared', true); lastStars = ev.stars; }
