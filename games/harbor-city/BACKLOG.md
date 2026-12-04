@@ -1,14 +1,14 @@
 # Harbor City backlog
 
-## Active combat and world corrections — 2026-12-03
+## Verified combat and world corrections — 2026-12-03
 
-Implementation is local and under validation; keep these unchecked until the release is verified publicly.
+Verified on the public deployment at `93cb901e5f3aad6dc4cdf13708df27c5683a113c`; Pages run 47248842459 succeeded. Full validation passed 335 unit tests and 55 Chromium cases. Live HTML module hashes matched the tested build, and native-input flows passed without runtime errors.
 
-- [ ] **[fix] Hold gestures:** double-W sprints only while W remains down; release stops sprint. Double-click and hold the second press aims; release exits. Shift has no aim binding. Keep V/touch AIM, plain view dragging and camera-directed movement. Default armed third-person crosshair and shots share camera sight geometry.
-- [ ] **[fix] Visible police response and damage:** cruisers stop and deploy adult crew before shooting. Render every simulated officer and cruiser (including wrecks beyond the former seven-car pool), block gunfire through intervening vehicles while allowing shots through the pursued driver’s windows, show a fading red screen-edge pulse on damage, preserve health/WASTED/restart.
-- [ ] **[fix] Match visible world boundaries:** preserve glTF handedness, model-centering offsets and every root; fit vehicles to physical dimensions. Use actual convex tower base hulls for walking, driving, sight lines and low-quality facades. Generate visible street furniture and tight trunk/base/rotated furniture colliders from one table. Verify high/low scenes and mixed driving.
-- [ ] **[add] Shootable vehicles:** material hit flash, smoke below 45 HP, one pooled explosion and an immobile/non-enterable wreck. Keep smoke and blast cores above the opaque bodywork, verify them against the actual rendered roof, and reset pooled spark scale before every shot. Preserve pickup/save/inventory behavior and police rewards.
-- [ ] **[fix] Impact and tree quality:** published CC0 Kenney muzzle/dust/spark/scorch/flame/smoke masks; bounded effects and persistent fading surface marks, no bullet lines. Replace tree-kit tiles with individually grounded Poly Haven trees; full geometry in normal quality, light LODs in low quality.
+- [x] **[fix] Hold gestures:** double-W sprints only while W remains down; release stops sprint. Double-click and hold the second press aims; release exits. Shift has no aim binding. Keep V/touch AIM, plain view dragging and camera-directed movement. Default armed third-person crosshair and shots share camera sight geometry.
+- [x] **[fix] Visible police response and damage:** cruisers stop and deploy adult crew before shooting. Render every simulated officer and cruiser (including wrecks beyond the former seven-car pool), block gunfire through intervening vehicles while allowing shots through the pursued driver’s windows, show a fading red screen-edge pulse on damage, preserve health/WASTED/restart.
+- [x] **[fix] Match visible world boundaries:** preserve glTF handedness, model-centering offsets and every root; fit vehicles to physical dimensions. Use actual convex tower base hulls for walking, driving, sight lines and low-quality facades. Generate visible street furniture and tight trunk/base/rotated furniture colliders from one table. Verify high/low scenes and mixed driving.
+- [x] **[add] Shootable vehicles:** material hit flash, smoke below 45 HP, one pooled explosion and an immobile/non-enterable wreck. Keep smoke and blast cores above the opaque bodywork, verify them against the actual rendered roof, and reset pooled spark scale before every shot. Preserve pickup/save/inventory behavior and police rewards.
+- [x] **[fix] Impact and tree quality:** published CC0 Kenney muzzle/dust/spark/scorch/flame/smoke masks; bounded effects and persistent fading surface marks, no bullet lines. Replace tree-kit tiles with individually grounded Poly Haven trees; full geometry in normal quality, light LODs in low quality.
 
 Remaining visual limitations: low-detail foliage remains sparse; preserve low-quality software-rendering viability rather than marking performance complete. Convex building footprints approximate concave courtyards; dedicated collision meshes and authored door-opening/exit transitions remain follow-up work. Dedicated motorcycle/hostage clips are still missing.
 
@@ -16,6 +16,10 @@ Remaining visual limitations: low-detail foliage remains sparse; preserve low-qu
 The closer it gets to that, the better.
 
 This file is the work queue for every Harbor City session. Read it first, tick what you finish, add what you discover.
+
+- [ ] **[fix] Harden long mixed-action replay timing.** Pages 47205247233 attempt 1 had free-roam ammo/death waits fail under concurrent software rendering; the unchanged source passed all tests on a fresh runner. Retain purchase, inventory, ammo, health, save/reload and actual-input assertions. Investigate deterministic frame-clock timing and genuine in-play deaths; also instrument focus, aim state and rendered frames for the V-toggle visibility failure in aim.e2e.ts:47 seen in duplicate CI 47242018393. Keep that visibility assertion; never loosen expectations to hide failures.
+
+- [ ] **[fix] Audit low-quality cruiser front bodywork.** The live driver-damage screenshot has a dark/coarse front silhouette. Compare the normal model, LOD geometry and material alpha from several angles before attributing it to missing geometry; retain the corrected glTF roots and physical footprint.
 
 ## How to use it
 - Work from **Priority now** until it is empty, then pick from the feature list, lowest-coverage areas first.
@@ -25,7 +29,9 @@ This file is the work queue for every Harbor City session. Read it first, tick w
 - Big items: split into sub-items here before starting.
 - You may reorder and add items. Do not delete unticked items.
 
-## Desktop controls and defeat — 2026-12-03
+## Previous desktop controls and defeat — 2026-12-03
+
+The aim and sprint bindings below are historical; the verified combat corrections above supersede them.
 
 Shipped in 5b9374d; full local check passed 317 unit / 52 browser tests without retries. Pages run 47148738701 succeeded. Both public game script hashes matched the intended release and native-input live flows passed without runtime errors.
 
@@ -47,7 +53,7 @@ These requests are queued for scheduled sessions, not implemented by this backlo
 - [x] **[fix] Animated loading feedback.** Replace static loading text with visible motion through model loading and scene preparation. Show a percentage only when backed by measurable progress; use an indeterminate indicator otherwise. Test slow asset responses and completion/error cleanup. 2026-12-03: shipped HTML-first animated feedback, stage text, reduced-motion support and startup error cleanup. All 265 unit/39 browser tests passed locally; Pages run 47011209561 succeeded. Live script hash matched commit 73f038e, and real keyboard driving/exit plus animated loading were verified without runtime errors.
 - [x] **[add] Third-person aiming.** Hold the primary mouse/trackpad button to aim with basic third-person crosshairs; Space fires toward the crosshairs. Keep camera response immediate, respect cover, align weapon/pose, and preserve Space as the driving handbrake. Add rule tests and real mouse/keyboard browser coverage. 2026-12-03: implemented shoulder camera, 3D crosshair/muzzle traces, mouse hold, V/touch toggle, torso pitch and aimed locomotion. Shipped 39b8deb; all 287 unit/45 browser tests passed locally and branch CI. Pages 47074981907 succeeded (one unrelated Hue Hush retry). Live script hash, real mouse/Space plate hit, cover obstruction, reticle release and saved ammo verified without runtime errors.
 - [ ] **[fix] Verify walking and running.** The 2026-12-03 release verifies 10 m/s versus 2 m/s, camera-directed double-W movement, instructions and stop/blur behavior. Remaining: visually tune authored sprint cadence, transitions, turns and foot planting; keep this animation review open.
-- [ ] **[add] Vehicle damage, smoke and explosions.** Repeated shots damage civilian, owned and police vehicles; smoke appears before destruction, followed by a visible explosion and an immobile wreck. Prevent repeated explosions and entering destroyed vehicles. Unit-test damage thresholds/state transitions and browser-test shooting a vehicle through smoke to destruction; preserve old saves and low-quality performance.
+- [x] **[add] Vehicle damage, smoke and explosions.** Repeated shots damage civilian, owned and police vehicles; smoke appears before destruction, followed by a visible explosion and an immobile wreck. Prevent repeated explosions and entering destroyed vehicles. Unit-test damage thresholds/state transitions and browser-test shooting a vehicle through smoke to destruction; preserve old saves and low-quality performance.
 - [ ] **[fix] Animation and firing quality.** Visually review running, falling, muzzle/impact effects and weapon handling; improve blends, grips and motorcycle riding using compatible authored clips. Do not restore long bullet lines or artificial laser dots. Test moving/fallen actors and actual firing behavior.
 - [ ] **[fix] Open-ended gameplay regressions.** Extend deterministic mixed-input sessions across walking/running, aiming/shooting, collisions, stores, patrols, sustained wanted pursuits, vehicle destruction, death/restart and save/reload. Assert finite state, collision clearance, stable fallen bodies, ownership and absence of runtime errors. Retain the immediate-wanted-clear regression.
 

@@ -1,20 +1,20 @@
 # Harbor City
 
-## Active combat and world corrections — 2026-12-03
+## Verified combat and world corrections — 2026-12-03
 
-Implementation is local and under validation; keep these unchecked until the release is verified publicly.
+Verified on the public deployment at `93cb901e5f3aad6dc4cdf13708df27c5683a113c`; Pages run 47248842459 succeeded. Full validation passed 335 unit tests and 55 Chromium cases. Live HTML module hashes matched the tested build, and native-input flows passed without runtime errors.
 
-- [ ] **[fix] Hold gestures:** double-W sprints only while W remains down; release stops sprint. Double-click and hold the second press aims; release exits. Shift has no aim binding. Keep V/touch AIM, plain view dragging and camera-directed movement. Default armed third-person crosshair and shots share camera sight geometry.
-- [ ] **[fix] Visible police response and damage:** cruisers stop and deploy adult crew before shooting. Render every simulated officer and cruiser (including wrecks beyond the former seven-car pool), block gunfire through intervening vehicles while allowing shots through the pursued driver’s windows, show a fading red screen-edge pulse on damage, preserve health/WASTED/restart.
-- [ ] **[fix] Match visible world boundaries:** preserve glTF handedness, model-centering offsets and every root; fit vehicles to physical dimensions. Use actual convex tower base hulls for walking, driving, sight lines and low-quality facades. Generate visible street furniture and tight trunk/base/rotated furniture colliders from one table. Verify high/low scenes and mixed driving.
-- [ ] **[add] Shootable vehicles:** material hit flash, smoke below 45 HP, one pooled explosion and an immobile/non-enterable wreck. Keep smoke and blast cores above the opaque bodywork, verify them against the actual rendered roof, and reset pooled spark scale before every shot. Preserve pickup/save/inventory behavior and police rewards.
-- [ ] **[fix] Impact and tree quality:** published CC0 Kenney muzzle/dust/spark/scorch/flame/smoke masks; bounded effects and persistent fading surface marks, no bullet lines. Replace tree-kit tiles with individually grounded Poly Haven trees; full geometry in normal quality, light LODs in low quality.
+- [x] **[fix] Hold gestures:** double-W sprints only while W remains down; release stops sprint. Double-click and hold the second press aims; release exits. Shift has no aim binding. Keep V/touch AIM, plain view dragging and camera-directed movement. Default armed third-person crosshair and shots share camera sight geometry.
+- [x] **[fix] Visible police response and damage:** cruisers stop and deploy adult crew before shooting. Render every simulated officer and cruiser (including wrecks beyond the former seven-car pool), block gunfire through intervening vehicles while allowing shots through the pursued driver’s windows, show a fading red screen-edge pulse on damage, preserve health/WASTED/restart.
+- [x] **[fix] Match visible world boundaries:** preserve glTF handedness, model-centering offsets and every root; fit vehicles to physical dimensions. Use actual convex tower base hulls for walking, driving, sight lines and low-quality facades. Generate visible street furniture and tight trunk/base/rotated furniture colliders from one table. Verify high/low scenes and mixed driving.
+- [x] **[add] Shootable vehicles:** material hit flash, smoke below 45 HP, one pooled explosion and an immobile/non-enterable wreck. Keep smoke and blast cores above the opaque bodywork, verify them against the actual rendered roof, and reset pooled spark scale before every shot. Preserve pickup/save/inventory behavior and police rewards.
+- [x] **[fix] Impact and tree quality:** published CC0 Kenney muzzle/dust/spark/scorch/flame/smoke masks; bounded effects and persistent fading surface marks, no bullet lines. Replace tree-kit tiles with individually grounded Poly Haven trees; full geometry in normal quality, light LODs in low quality.
 
 Remaining visual limitations: low-detail foliage remains sparse; preserve low-quality software-rendering viability rather than marking performance complete. Convex building footprints approximate concave courtyards; dedicated collision meshes and authored door-opening/exit transitions remain follow-up work. Dedicated motorcycle/hostage clips are still missing.
 
 **Type:** 3D · **Status:** playable · **Created:** 2026-11-26
 
-## Current desktop update — 2026-12-03 (deployed and verified)
+## Previous desktop update — 2026-12-03 (superseded controls)
 
 - Plain primary drag looks around; hold **Shift** or toggle **V** to aim. **Space** fires on foot and remains the vehicle handbrake. Touch AIM is preserved.
 - Double-tap **W / Up** within 280 ms toggles **autorun**; it continues after release and follows the dragged view. **S / Down**, another double-tap, blur, entering a vehicle or defeat stops it. Run speed is 10 m/s versus walking 2 m/s; Shift now exclusively controls aiming. Rules live in `desktop-controls.ts` with unit and actual-input browser tests.

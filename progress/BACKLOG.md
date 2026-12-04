@@ -6,9 +6,11 @@ session, update it before you finish. Keep items small enough to finish in one s
 Format: `- [ ] [tag] description` → mark done with `- [x]` and move to **Done** (keep the last ~20 there).
 Tags: `[idea]` new game idea · `[game:<slug>]` work on an existing game · `[bug]` defect · `[infra]` shell/tooling/CI.
 
-## Current combat/world release — 2026-12-03
-- [ ] [game:harbor-city] Verify and publish gesture, vehicle damage, visible cruiser crew, world collision/model placement and particle/tree corrections. Detailed milestones and remaining limitations are in the game backlog.
-- [ ] [game:last-sightline] Verify and publish scope-required firing and licensed ground-impact effects. Audit inherited background tower source offsets separately before moving rooftop scene geometry.
+- [ ] [bug] [game:snowdrift-shift] Duplicate CI 47241731979 observed the unchanged startup-position assertion at -2.23783344 versus > -2. Reproduce with deterministic input timing before altering rules or expectations.
+
+## Delivered combat/world release — 2026-12-04
+- [x] [game:harbor-city] Verify and publish gesture, vehicle damage, visible cruiser crew, world collision/model placement and particle/tree corrections. Detailed milestones and remaining limitations are in the game backlog.
+- [x] [game:last-sightline] Verify and publish scope-required firing and licensed ground-impact effects. Audit inherited background tower source offsets separately before moving rooftop scene geometry.
 
 ## Ideas for new games
 - [x] [idea] **Plaza Rinse** (3D): pressure-wash a snowy plaza before the lamps come on, never soaking passers-by. Built 2026-12-02 → games/plaza-rinse. Spec: progress/ideas/2026-12-02-plaza-rinse.md
@@ -57,11 +59,11 @@ Tags: `[idea]` new game idea · `[game:<slug>]` work on an existing game · `[bu
 
 ## Bugs
 - [ ] [bug] [game:long-exposure] Pages run 47148738701 needed a retry of the unchanged 150-second meteor/headlight flow; retry passed in 24 seconds. Investigate browser/render timing without loosening gameplay assertions. No Long Exposure source was changed in this session.
-- [ ] [bug] [game:hue-hush] Investigate intermittent full-suite damage wait: browser test timed out at two hearts on 2026-12-03 after Harbor City checks. Game/shared source unchanged; three isolated repetitions on main ddf864e passed. Preserve exact damage assertions; failure trace retained in session evidence.
+- [ ] [bug] [game:hue-hush] Investigate intermittent full-suite damage wait: browser test timed out at two hearts on 2026-12-03 after Harbor City checks. Game/shared source unchanged; three isolated repetitions on main ddf864e passed. Recurred in Pages 47205247233 attempt 1; source/test were still identical to pre-session ae4aa10. Preserve this independent issue rather than editing unrelated game code. Preserve exact damage assertions; failure trace retained in session evidence.
 <!-- Add `- [ ] [bug] [game:<slug>] what happens / how to reproduce`. -->
 
 ## Infra
-- [ ] [infra] E2e time grows with every daily game: keep per-game tests short; shard or parallelise before CI nears its 15-minute timeout.
+- [ ] [infra] E2e time grows with every daily game: keep per-game tests short and plan isolation/sharding before the 15-minute CI limit. The 2026-12-04 recovery serializes SwiftShader scenes (335 unit/55 browser cases passed; browser stage 11.4 minutes). Preserve this graphics-resource isolation when adding safe parallelism; timing diagnostics remain open.
 - [ ] [infra] Promote Harbor City's touch overlay (`games/harbor-city/ui.ts`) into a shared module.
 
 ## Done
@@ -93,7 +95,7 @@ Only Harbor City and Last Sightline have game-development schedules; do not use 
 - [x] [bug] [game:last-sightline] Investigate intermittent moving-target pursuit browser-test miss under software WebGL (Pages 47011209561); preserve real inputs and exact hit assertions.
 
 ## 2026-12-03 · Harbor City additions
-- [ ] [game:harbor-city] Third-person aiming and Harbor Training Yard implemented; finish full-suite and live verification before closing the game backlog milestones.
+- [x] [game:harbor-city] Third-person aiming and Harbor Training Yard: full-suite and live verification completed in the 2026-12-04 recovery; current bindings are recorded in the game backlog.
 - [ ] [game:harbor-city] Dedicated aimed strafe/backward and long-gun grips, NPC pistol-kit/scale audit, unified hip-fire cover geometry, decorative-prop collision and broader low-end profiling remain in the game backlog.
 
 ## 2026-12-03 · Harbor City aimed combat and training yard

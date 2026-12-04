@@ -1,11 +1,11 @@
 # Last Sightline backlog
 
-## Active scope and impact corrections — 2026-12-03
+## Verified scope and impact corrections — 2026-12-03
 
-Implementation is local and under validation; keep these unchecked until the release is verified publicly.
+Verified on the public deployment at `93cb901e5f3aad6dc4cdf13708df27c5683a113c`; Pages run 47248842459 succeeded. Full validation passed 335 unit tests and 55 Chromium cases. Live HTML module hashes matched the tested build, and native-input flows passed without runtime errors.
 
-- [ ] **[fix] Require aim before firing:** desktop Space and touch firing must not expend a shot, alter rewards, start reactions or emit effects while unscoped. A first unscoped touch can enter scope; a scoped shot uses the existing crosshairs. Preserve hold/Z/touch controls.
-- [ ] **[fix] Ground impact feedback:** use licensed CC0 particle masks for short muzzle flash, dust, metal-only sparks, small debris and surface-oriented fading scars; no long bullet line. Reset reused metal-spark scale so the first frame cannot become a giant streak. Test actual scoped paving shots, decay and unchanged scores for ignored unscoped attempts.
+- [x] **[fix] Require aim before firing:** desktop Space and touch firing must not expend a shot, alter rewards, start reactions or emit effects while unscoped. A first unscoped touch can enter scope; a scoped shot uses the existing crosshairs. Preserve hold/Z/touch controls.
+- [x] **[fix] Ground impact feedback:** use licensed CC0 particle masks for short muzzle flash, dust, metal-only sparks, small debris and surface-oriented fading scars; no long bullet line. Reset reused metal-spark scale so the first frame cannot become a giant streak. Test actual scoped paving shots, decay and unchanged scores for ignored unscoped attempts.
 
 Discovered follow-up: Last Sightline background tower cloning uses the older source-offset placement pattern. Audit this separately with scene routes/occlusion before moving background geometry; Harbor City's collision/placement correction does not silently alter rooftop routes.
 
