@@ -2,16 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { advance, begin, buy, fire, missions, pickTarget, readProfile, reward, weapons } from './logic';
 
 describe('Last Sightline rules', () => {
-  it('scores correct shots, enforces cooldown and fails on the third civilian', () => {
+  it('scores correct shots, enforces cooldown and fails on the first civilian', () => {
     const run = begin('free', 'scout');
     expect(fire(run, 'hostile')).toBe('hostile');
     expect(run.score).toBe(40);
     expect(fire(run, 'civilian')).toBe('cooldown');
-    for (let i = 0; i < 3; i++) {
-      advance(run, weapons.scout.cooldown);
-      expect(fire(run, 'civilian')).toBe('civilian');
-    }
-    expect(run).toMatchObject({ phase: 'failed', score: 0, hits: 1, casualties: 3 });
+    advance(run, weapons.scout.cooldown);
+    expect(fire(run, 'civilian')).toBe('civilian');
+    expect(run).toMatchObject({ phase: 'failed', score: 0, hits: 1, casualties: 1 });
     expect(fire(run, 'hostile')).toBe('cooldown');
   });
 

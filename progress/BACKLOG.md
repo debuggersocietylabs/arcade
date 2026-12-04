@@ -10,7 +10,7 @@ Tags: `[idea]` new game idea · `[game:<slug>]` work on an existing game · `[bu
 
 ## Active follow-ups — 2026-12-04
 - [ ] [game:harbor-city] Publish the user-requested pedestrian-equivalent officer run-over fix with stationary authored falls.
-- [ ] [game:last-sightline] Publish adaptive escape alleys, coherent plaza/model placement and invisible waiting-target rejection; preserve the single-scene quality gate.
+- [ ] [game:last-sightline] Publish adaptive escape alleys, coherent plaza/model placement, invisible waiting-target rejection and the latest one-button Endless rules (one civilian / three escapes, persisted best); preserve the single-scene quality gate.
 - [ ] [infra] Pages 47302993739 attempt 1 exceeded the unchanged five-second Echo Bat traversability test budget; source was unchanged. Failed-job retry succeeded (345 units; 56 first-try browser cases plus one existing rain/paint/save retry). Deployment succeeded; retain timing-flake investigation without weakening another game’s test.
 
 ## Harbor City additions — 2026-12-04

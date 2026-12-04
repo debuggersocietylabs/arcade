@@ -12,5 +12,5 @@ export function advanceEncounter(s:Encounter,seconds:number):number[]{
  return spawned;
 }
 export function downSuspect(s:Encounter,id:number){const slot=s.slots[id];if(slot?.phase==='active'){slot.phase='fallen';slot.availableAt=s.time+4;}}
-/** Returns whether this escape ends a finite pursuit. Endless escapes cost points and refill after one second. */
-export function escapeSuspect(s:Encounter,id:number):boolean{const slot=s.slots[id];if(!slot||slot.phase!=='active')return false;s.escaped++;slot.phase='waiting';slot.availableAt=s.time+1;return s.goal!==null;}
+/** Returns whether this escape ends a finite pursuit. Endless refills after one second; the third escape ends the run. */
+export function escapeSuspect(s:Encounter,id:number):boolean{const slot=s.slots[id];if(!slot||slot.phase!=='active')return false;s.escaped++;slot.phase='waiting';slot.availableAt=s.time+1;return s.goal!==null||s.escaped>=3;}

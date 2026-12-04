@@ -93,3 +93,12 @@ Fixed a confirmed invisible-target bug: waiting, disabled pooled suspects were p
 Nine new pure cases and three native-input browser regressions pass, covering finite routes, continuity, cover/reset semantics, clear facade footprints, ghost-hit rejection, real hit/fall, credits, grounded model centres and actual vehicle dimensions. Inspected the new plaza and alternate-route screenshots. Full combined validation and public verification remain pending. This session grows functional world content within the existing scene; no new levels, purchases or progression.
 
 Full combined `CI=1 npm run check` passed: typecheck, 358 unit cases, production build and 61 browser cases (19.2 minutes, no retries). Public verification remains pending.
+
+
+## 2026-12-04 · Single Endless Play mode (user direction)
+
+The later user request supersedes the finite-length selector. The menu has one Play button; every run uses the bounded, replenishing four-slot Endless pool. One civilian death or three escaped suspects ends the run. HUD counters show both limits; the result names the cause and shows score, saved best and credits. Existing high-score/profile keys and owned equipment remain compatible. Finite mission/equipment rule helpers remain tested for compatibility but are not exposed.
+
+Terminal processing is latched once per run, including simultaneous escapes; the third escape stops the actor loop, so later exits cannot increment the count or award credits twice. Restart resets counters/plans; later lower scores retain the saved best. Update prior finite-menu tests intentionally while retaining real shots, four-hit continuation, falls/pool reuse, restart, credits, scope and touch assertions. Two new pure boundary cases failed on unchanged rules before implementation; focused tests and the full suite/public verification are pending. Game descriptions and landing instructions are updated to match.
+
+Final one-button Endless validation: `CI=1 npm run check` completed with exit 0, 360 unit tests and 61 browser tests, no retries. The two native game-over flows passed again within the full run. Publication and public verification remain pending.

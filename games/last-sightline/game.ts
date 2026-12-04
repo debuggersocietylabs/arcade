@@ -13,7 +13,7 @@ import { loadModel } from '@shared/models';
 import { getHighScore, submitHighScore } from '@shared/storage';
 import type { GameFactory } from '@shared/types';
 import { advance, begin, buy, fire, pickTarget, readProfile, reward, weapons } from './logic';
-import type { Mode, Run, Target, Weapon } from './logic';
+import type { Run, Target, Weapon } from './logic';
 import { createCity, cameraSpot, streetFocus } from './city';
 import { loadPeople } from '../harbor-city/people';
 import { along, escapeRoutes, escapeSpeed, sidewalkRoutes } from './street';
@@ -66,9 +66,9 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     <div class="ow-card">
       <p class="ow-kicker">HARBOR CITY · ROOFTOP</p>
       <h1>Last Sightline</h1>
-      <p>Armed suspects are fleeing through the plaza. Stop them before they reach the alleys, or play an endless pursuit. Keep the crowd safe. Shots alert suspects to take cover and make nearby civilians flee. Nearby impacts can make a suspect switch escape alleys after cover.</p>
+      <p>An endless stream of armed suspects is fleeing through the plaza. Stop them and beat your high score. One civilian killed or three suspects escaped ends the game. Shots alert the crowd; nearby impacts can change a suspect’s escape alley after cover.</p>
       <p class="ow-result" role="status"></p>
-      <label class="ow-setting">Pursuit length <select aria-label="Pursuit length"><option value="2">2 suspects · classic</option><option value="4" selected>4 suspects</option><option value="6">6 suspects</option><option value="10">10 suspects</option><option value="endless">Endless · keep spawning</option></select></label><p class="ow-mode-help">Four suspects in staggered groups. Three civilian casualties end a run.</p><div class="ow-missions" aria-label="Missions"></div>
+      <div class="ow-missions" aria-label="Play"></div>
       <span class="ow-wallet" hidden></span>
       <div hidden class="ow-shop" aria-label="Armory"></div>
       <p class="ow-keys">Mouse or arrows aim · Hold mouse to scope · Space fires while aiming · Z toggles scope</p>
@@ -115,8 +115,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
 
   let run: Run | undefined;
   let encounter:Encounter|undefined;
-  const settings=ui.querySelector<HTMLSelectElement>('select')!;
-  settings.addEventListener('change',()=>{ui.querySelector('.ow-mode-help')!.textContent=settings.value==='endless'?'Endless suspects respawn after falling or escaping. Three civilian casualties end the run.':`${settings.value} suspects in staggered groups. Stop them before escape; protect civilians.`;});
+  let settled=false;
   let zoomed = false, zoomHeld = false;
   let shotLife = 0, shotCount = 0;
   let lastShot: {blocked:boolean;point:number[];marked:boolean}|undefined;
@@ -195,10 +194,10 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     applyZoom();
   }
 
-  function start(mode: Mode) {
-    const goal=settings.value==='endless'?null:Number(settings.value);
-    encounter=createEncounter(goal);
-    run = begin(goal===null?'free':mode, profile.equipped,goal??Infinity);
+  function start() {
+    encounter=createEncounter(null);
+    run = begin('free', profile.equipped);
+    settled=false;
     city.lighting(16.4);
     aim = { x: 0.5, y: 0.5 };
     movementTime = 0;lastShot=undefined;
@@ -219,12 +218,13 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
   }
 
   function finish() {
-    if (!run) return;
+    if (!run || settled) return;
+    settled=true;
     const payout = reward(run);
     profile.credits = Math.min(Number.MAX_SAFE_INTEGER, profile.credits + payout);
     persist();
     const best = submitHighScore(slug, run.score);
-    result.textContent = `${run.phase === 'cleared' ? 'Mission cleared' : run.phase === 'failed' ? 'Run failed' : 'Run ended'}. Score ${run.score} · Best ${best} · +${payout} credits`;
+    result.textContent = `${run.phase === 'failed' ? run.casualties ? 'Game over · civilian killed' : 'Game over · 3 suspects escaped' : 'Run ended'}. Score ${run.score} · Best ${best} · +${payout} credits`;
     actions.hidden = cross.hidden = true;
     zoomed = zoomHeld = false; applyZoom();
     hud.setStats({});
@@ -233,7 +233,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     missionList.querySelector('button')?.focus();
   }
 
-  button('Start pursuit', () => start('shift'), missionList, 'Choose a length · protect civilians');
+  button('Play', start, missionList);
   armory();
   result.textContent = `Best score ${getHighScore(slug)}`;
   zoomButton.addEventListener('click', () => {
@@ -392,8 +392,8 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
       const fleeing=a.kind==='hostile'||a.reaction.panic>0;
       a.person.play(crouched?'crouch_idle':fleeing?'run':'walk',crouched?1:fleeing?(a.kind==='hostile'?speed:speed*3)/2.9:speed/1.6);
       if (active && a.kind === 'hostile' && a.cooldown === 0 && position.escaped) {
-        if(escapeSuspect(encounter!,i)){run!.phase='failed';finish();}
-        else{run!.score=Math.max(0,run!.score-5);a.active=false;a.actor.setEnabled(false);a.shadow.setEnabled(false);a.marker.hidden=true;feedback.textContent='Suspect escaped · −5 · more incoming';continue;}
+        if(escapeSuspect(encounter!,i)){run!.score=Math.max(0,run!.score-5);run!.phase='failed';finish();break;}
+        else{run!.score=Math.max(0,run!.score-5);a.active=false;a.actor.setEnabled(false);a.shadow.setEnabled(false);a.marker.hidden=true;feedback.textContent=`Suspect escaped · ${encounter!.escaped}/3 · −5`;continue;}
       }
       a.actor.position.set(position.x, 0.12, position.z);
       a.actor.rotation.y = crouched ? Math.atan2(camera.position.x-position.x,camera.position.z-position.z) : position.yaw;
@@ -410,9 +410,8 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
       a.trail=a.trail.filter(p=>p.frame>=renderFrame-2&&performance.now()-p.time<=1500);
     }
     if (active && (statusClock += elapsed) > 0.18) {
-      const { mode, score, casualties, hits, cooldown, time } = run!;
-      hud.setStats({ Score: score, Hostiles: mode === 'free' ? `${hits} · ${encounter!.escaped} escaped` : `${hits}/${run!.goal}`, Civilians: `${casualties}/3`,
-        Time: mode === 'free' ? `∞ · ${Math.floor(time)}s` : Math.max(0, Math.ceil(run!.limit - time)), Status: cooldown > 0 ? 'Wait' : actors.some(a=>a.downAt<0&&a.reaction.coverTime>0)?'In cover':'Ready' });
+      const { score, casualties, hits, time } = run!;
+      if(run!.phase==='active')hud.setStats({ Score:score, Best:getHighScore(slug), Stopped:hits, Escapes:`${encounter!.escaped}/3`, Civilians:`${casualties}/1`, Time:`${Math.floor(time)}s` });
       statusClock = 0;
     }
     scene.render();
@@ -432,7 +431,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
       hud.dispose();
     },
     getState() {
-      return { city:params.has('inspect')?city.bounds():undefined,encounter:encounter&&{goal:encounter.goal,spawned:encounter.spawned,escaped:encounter.escaped,slots:encounter.slots.map(s=>({...s}))}, frameSeconds, lastShot, crowd:actors.map((a,id)=>({id,kind:a.kind,down:a.downAt>=0,covered:a.covered,animation:a.person.current,world:{x:a.actor.position.x,z:a.actor.position.z},reaction:{...a.reaction},escape:a.kind==='hostile'?{...a.escape}:undefined,weapon:a.weapon?.state()})), sightDirection: aimRay(aim.x, aim.y).direction.asArray(), aim: { ...aim }, camera: { pitch: camera.rotation.x, yaw: camera.rotation.y, position: camera.position.asArray() }, effects: effects.state(), zoomed: zoomed || zoomHeld, shotCount, shotVisible: shotLife > 0, fallen: actors.filter(a => a.downAt >= 0).map(a => ({kind:a.kind, x:a.actor.position.x,z:a.actor.position.z, tilt:a.actor.rotation.x, hipHeight:a.person.root.getChildTransformNodes(false).find(n=>n.name==='Bip01_Pelvis')?.getAbsolutePosition().y})), phase: run?.phase ?? 'menu', run: run && { ...run }, credits: profile.credits, equipped: profile.equipped,
+      return { best:getHighScore(slug),city:params.has('inspect')?city.bounds():undefined,encounter:encounter&&{goal:encounter.goal,spawned:encounter.spawned,escaped:encounter.escaped,slots:encounter.slots.map(s=>({...s}))}, frameSeconds, lastShot, crowd:actors.map((a,id)=>({id,kind:a.kind,down:a.downAt>=0,covered:a.covered,animation:a.person.current,world:{x:a.actor.position.x,z:a.actor.position.z},reaction:{...a.reaction},escape:a.kind==='hostile'?{...a.escape}:undefined,weapon:a.weapon?.state()})), sightDirection: aimRay(aim.x, aim.y).direction.asArray(), aim: { ...aim }, camera: { pitch: camera.rotation.x, yaw: camera.rotation.y, position: camera.position.asArray() }, effects: effects.state(), zoomed: zoomed || zoomHeld, shotCount, shotVisible: shotLife > 0, fallen: actors.filter(a => a.downAt >= 0).map(a => ({kind:a.kind, x:a.actor.position.x,z:a.actor.position.z, tilt:a.actor.rotation.x, hipHeight:a.person.root.getChildTransformNodes(false).find(n=>n.name==='Bip01_Pelvis')?.getAbsolutePosition().y})), phase: run?.phase ?? 'menu', run: run && { ...run }, credits: profile.credits, equipped: profile.equipped,
         actors: actors.filter(a => a.active).map(({ kind, x, y, top, bottom, covered, actor, person }) => ({ kind, x, y, top, bottom, covered, world: { x: actor.position.x, z: actor.position.z }, animation: person.current, pose: person.root.getChildTransformNodes(false).find(n => n.name === 'Bip01_R_Calf')?.rotationQuaternion?.asArray() })) };
     },
   };

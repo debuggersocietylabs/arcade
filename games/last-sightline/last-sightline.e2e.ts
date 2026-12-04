@@ -30,7 +30,9 @@ test('rooftop pursuit animates the crowd and lets the player stop both suspects'
     await page.mouse.move(target.x*viewport.width,(target.top+(target.bottom-target.top)*.15)*viewport.height);await page.mouse.down();await page.keyboard.press('Space');await page.mouse.up();
     await expect.poll(async () => (await snapshot()).run.hits).toBe(hits);
   }
-  await expect(page.getByText(/Mission cleared/)).toBeVisible();
+  expect((await snapshot()).phase).toBe('active');
+  await page.getByRole('button',{name:'End run',exact:true}).click({force:true});
+  await expect(page.getByText(/Run ended.*Score 80.*Best 80/)).toBeVisible();
   expect(await page.evaluate(() => window.__arcade!.errors)).toEqual([]);
 });
 
@@ -39,8 +41,8 @@ test('touch player can stop suspects using visible markers', async ({ browser })
   const context = await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
   const page = await context.newPage();
   await page.goto('/games/last-sightline/');
-  await page.getByRole('combobox',{name:'Pursuit length'}).selectOption('2');
-  await page.getByRole('button',{name:/Start pursuit/}).tap();
+
+  await page.getByRole('button',{name:'Play',exact:true}).tap();
   await page.getByRole('button',{name:/Zoom/}).tap();
   const frame = await page.evaluate(()=>window.__arcade!.frames);
   await page.waitForFunction(f=>window.__arcade!.frames>f+2,frame);
@@ -96,8 +98,8 @@ test('desktop hold zoom, Z toggle, Space shot feedback and persistent falling bo
 test('scope centres the off-centre cursor direction, follows mouse motion and keeps crosshairs fixed', async ({page}) => {
   test.setTimeout(120_000);
   await page.goto('/games/last-sightline/');
-  await page.getByRole('combobox',{name:'Pursuit length'}).selectOption('2');
-  await page.getByRole('button',{name:/Start pursuit/}).click();
+
+  await page.getByRole('button',{name:'Play',exact:true}).click();
   const snapshot=()=>page.evaluate(()=>window.__arcade!.game!.getState!() as {sightDirection:number[];zoomed:boolean;aim:{x:number;y:number};camera:{yaw:number;pitch:number};shotCount:number;effects:{count:number;debris:number}});
   await page.mouse.move(850,380);
   const before=await snapshot();

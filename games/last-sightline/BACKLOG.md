@@ -1,5 +1,12 @@
 # Last Sightline backlog
 
+## Latest user direction — 2026-12-04
+
+This supersedes the earlier configurable finite-pursuit menu: expose only **Play**, always Endless. One civilian death or three escaped suspects ends the game; show and persist high scores. Keep the four-slot actor pool, staggered arrivals, authored falls, credits and old saved profiles.
+
+- [ ] **[add/fix] Single Endless Play mode:** remove the selector, enforce both terminal thresholds, prevent duplicate end-of-run rewards, retain best scores across lower runs/reloads and update actual-input regressions and instructions. Implemented; full validation and public proof pending.
+
+
 ## Current additions milestone — 2026-12-04
 
 - [ ] **[add] Adaptive escape alleys:** nearby impacts can change a suspect’s exit after its existing finite cover pause. Join paths continuously, retain hittable moving actors/falls, reset on restart and pooled arrivals, and add two labelled functional alleys within the current rooftop scene. Implemented; full validation and public release pending.

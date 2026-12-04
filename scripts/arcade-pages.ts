@@ -10,11 +10,11 @@ const featured = ['harbor-city', 'last-sightline'];
 const howTo: Record<string, [string, string]> = {
   'harbor-city': [
     'Walk to a nearby vehicle and press E to get in. Find jobs marked around the city, then follow the destination marker to get paid. Use your earnings for garage upgrades.',
-    'On foot, hold Shift to run. Press Space on foot to fire, Q or 1–4 to select a weapon, and R to reload. While driving, hold Space to brake before getting out. The touch overlay replaces the movement keys and vehicle controls.',
+    'On foot, double-tap W and keep it held to sprint. Double-click and hold to aim, or toggle aiming with V. Press Space on foot to fire, Q or 1–4 to select a weapon, and R to reload. While driving, hold Space to brake before getting out. The touch overlay replaces the movement keys and vehicle controls.',
   ],
   'last-sightline': [
-    'Start the rooftop pursuit. Two armed suspects are fleeing through a crowded Harbor City plaza. Stop them before they escape, and protect the moving civilians around them.',
-    'Move the reticle with your mouse or arrow keys. Hold the mouse or trackpad button to scope, or toggle the scope with Z. Press Space to fire. On touch, tap a suspect or the diamond above them.',
+    'Press Play for an endless rooftop pursuit. Stop armed suspects fleeing through a crowded Harbor City plaza and beat your saved high score. One civilian killed or three suspects escaped ends the game.',
+    'Move the reticle with your mouse or arrow keys. Hold the mouse or trackpad button to scope, or toggle the scope with Z. Press Space to fire while scoped. On touch, tap a suspect or the diamond above them while scoped.',
   ],
   'detour-duty': [
     'Place cones in lanes approaching sinkholes to divert cars. Move the cones when a new hole opens, and always leave a clear route for ambulances.',
