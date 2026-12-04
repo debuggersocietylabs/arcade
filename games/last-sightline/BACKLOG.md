@@ -5,7 +5,7 @@
 Implementation is local and under validation; keep these unchecked until the release is verified publicly.
 
 - [ ] **[fix] Require aim before firing:** desktop Space and touch firing must not expend a shot, alter rewards, start reactions or emit effects while unscoped. A first unscoped touch can enter scope; a scoped shot uses the existing crosshairs. Preserve hold/Z/touch controls.
-- [ ] **[fix] Ground impact feedback:** use licensed CC0 particle masks for short muzzle flash, dust, metal-only sparks, small debris and surface-oriented fading scars; no long bullet line. Test actual scoped paving shots, decay and unchanged scores for ignored unscoped attempts.
+- [ ] **[fix] Ground impact feedback:** use licensed CC0 particle masks for short muzzle flash, dust, metal-only sparks, small debris and surface-oriented fading scars; no long bullet line. Reset reused metal-spark scale so the first frame cannot become a giant streak. Test actual scoped paving shots, decay and unchanged scores for ignored unscoped attempts.
 
 Discovered follow-up: Last Sightline background tower cloning uses the older source-offset placement pattern. Audit this separately with scene routes/occlusion before moving background geometry; Harbor City's collision/placement correction does not silently alter rooftop routes.
 
