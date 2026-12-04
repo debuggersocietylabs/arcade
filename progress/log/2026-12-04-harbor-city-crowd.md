@@ -35,3 +35,10 @@ The first optimized full check passed 345 unit cases and 51 browser cases before
 ## Merge and deployment recovery
 
 Optimized commit 803fefaefb49063f06031d67ca530d97d49a7e5e passed branch verification (47301070528), fast-forwarded main and deployed in Pages 47302993739 at 09:21:48 UTC. Pages attempt 1 timed out in the unchanged Echo Bat five-second traversability unit case; the failed-job retry passed 345 units and all 57 browser cases, with one existing rain/paint/save browser retry (56 first-try, one flaky). No tests were weakened. Public native gameplay/hash proof is still pending and will be recorded with the immediately following officer-impact release, which preserves this change.
+
+
+## Live civilian reaction proof before the next release
+
+Public 803fefa (Pages 47302993739) matched local module harbor-city-DAkBghFu.js. The initial ad hoc probe combined driving first and then selected civilian 20000 near a corner pole; its straight-line displacement assertion failed. A 100 ms trace confirmed six 0.46 m steps, with the last step reversing at x≈96.5: 2.76 m travelled, but only 1.84 m net displacement. Screenshot confirms real street furniture at that corner. This is the intended bounded solid-avoidance path, not lost simulation time; abrupt reversal remains an explicit navigation/turn-blending follow-up. Keep the failed probe and trace in the workspace.
+
+Using the same fresh foot/shot setup as the repository regression (retaining its >2 m straight-line assertion) passed publicly: 2.76 m displacement in 0.6 simulation seconds, authored run/calf change, fear expiry to walking, ammunition saved through reload and no runtime errors. The live flight screenshot was inspected. The original combined probe was not represented as passing or used to weaken any test. Native driving was already exercised before its failure; the upcoming live officer-impact flow independently verifies driving on the final release.

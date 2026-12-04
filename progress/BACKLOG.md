@@ -112,3 +112,5 @@ Only Harbor City and Last Sightline have game-development schedules; do not use 
 
 ## 2026-12-03 · Last Sightline reactive pursuit
 - [x] [game:last-sightline] Reactive civilian flight and finite suspect cover, two licensed concrete shelters, physical shot blocking, corrected mirrored pistol kit and low-frame-rate pursuit clocks. Shipped ff0d6aa; Pages 47090914060 and live hash/native input/save verification succeeded. Local and Pages gates passed all 303 unit/46 browser cases without retries. Retain the single-rooftop quality gate and paired-hostage-animation dependency.
+
+- [ ] [infra] The complete 360-unit/61-browser suite exceeded Pages verification’s 15-minute job allowance in 47311709552 attempt1 (all new behavior cases passed; unrelated Hue Hush needed a retry). Retry unchanged first, then repair the verification budget if reproducible; retain every test and assertion.

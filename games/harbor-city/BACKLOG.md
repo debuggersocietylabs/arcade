@@ -8,7 +8,7 @@
 
 - [ ] **[add] Reactive civilian crowd.** Nearby survivors flee player/police gunfire, deaths and vehicle blasts, stay on their existing sidewalk routes, try the opposite direction around solids, wait for cars and recover after 8–12 seconds. Fear is transient and never changes saved progress or invents crime heat. Verify rule, desktop/touch and mixed-play regressions, then publish.
 - [ ] **[realism] Match authored gait to actual movement.** Use the existing licensed adult jog while fleeing, walking at ordinary speed and idle when blocked. Verify changing leg pose, visible displacement, recovery and stable bodies.
-- [ ] **[follow-up] Broader pedestrian navigation.** Reactions use bounded sidewalk loops, not district navigation or personal-space avoidance. Add crowd separation, richer turns/transition blends and alternate routes around larger obstacles. Witness reports and calm phone/conversation activities remain unimplemented.
+- [ ] **[follow-up] Broader pedestrian navigation.** Reactions use bounded sidewalk loops, not district navigation or personal-space avoidance. Add crowd separation, richer turns/transition blends and alternate routes around larger obstacles. Witness reports and calm phone/conversation activities remain unimplemented. Live follow-up: a fleeing civilian at the street-corner pole near (96.5, -162.8) reverses abruptly on the bounded loop; add smoother turns and a route around street furniture, preserving physical clearance.
 
 The previous additions session expanded the Harbor Training Yard. This session does not grow the map/world; **the next completed Harbor City additions session must grow map or functional world content**.
 
