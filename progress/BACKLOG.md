@@ -9,12 +9,12 @@ Tags: `[idea]` new game idea · `[game:<slug>]` work on an existing game · `[bu
 - [ ] [bug] [game:snowdrift-shift] Duplicate CI 47241731979 observed the unchanged startup-position assertion at -2.23783344 versus > -2. Reproduce with deterministic input timing before altering rules or expectations.
 
 ## Active follow-ups — 2026-12-04
-- [ ] [game:harbor-city] Publish the user-requested pedestrian-equivalent officer run-over fix with stationary authored falls.
-- [ ] [game:last-sightline] Publish adaptive escape alleys, coherent plaza/model placement, invisible waiting-target rejection and the latest one-button Endless rules (one civilian / three escapes, persisted best); preserve the single-scene quality gate.
+- [x] [game:harbor-city] Published the user-requested pedestrian-equivalent officer run-over fix with stationary authored falls.
+- [x] [game:last-sightline] Published adaptive escape alleys, coherent plaza/model placement, invisible waiting-target rejection and the latest one-button Endless rules (one civilian / three escapes, persisted best); preserve the single-scene quality gate.
 - [ ] [infra] Pages 47302993739 attempt 1 exceeded the unchanged five-second Echo Bat traversability test budget; source was unchanged. Failed-job retry succeeded (345 units; 56 first-try browser cases plus one existing rain/paint/save retry). Deployment succeeded; retain timing-flake investigation without weakening another game’s test.
 
 ## Harbor City additions — 2026-12-04
-- [ ] [game:harbor-city] Validate and publish civilian gunfire/violence/blast reactions and authored fleeing/blocked-idle gaits; retain navigation and transition follow-ups. Next additions must grow world content.
+- [x] [game:harbor-city] Validated and published civilian gunfire/death/blast reactions and authored fleeing/blocked-idle gaits; retain navigation and transition follow-ups. Next additions must grow world content.
 
 ## Delivered combat/world release — 2026-12-04
 - [x] [game:harbor-city] Verify and publish gesture, vehicle damage, visible cruiser crew, world collision/model placement and particle/tree corrections. Detailed milestones and remaining limitations are in the game backlog.
@@ -72,7 +72,7 @@ Tags: `[idea]` new game idea · `[game:<slug>]` work on an existing game · `[bu
 
 ## Infra
 - [ ] [infra] Check merge-wait CI visibility: on 2026-12-04, npm run wait-merge returned STILL RUNNING after nine minutes although auto-merge 47259777661 had already failed unit validation. Authenticated GitHub status exposed the real result. Preserve the required wait step and use authenticated status when it is inconclusive.
-- [ ] [infra] E2e time grows with every daily game: keep per-game tests short and plan isolation/sharding before the 15-minute CI limit. The 2026-12-04 recovery serializes SwiftShader scenes (335 unit/55 browser cases passed; browser stage 11.4 minutes). Preserve this graphics-resource isolation when adding safe parallelism; timing diagnostics remain open.
+- [ ] [infra] E2e time grows with every daily game: keep per-game tests short and plan isolation/sharding as the suite grows within the current 30-minute whole-job allowance. The 2026-12-04 recovery serializes SwiftShader scenes (335 unit/55 browser cases passed; browser stage 11.4 minutes). Preserve this graphics-resource isolation when adding safe parallelism; timing diagnostics remain open.
 - [ ] [infra] Promote Harbor City's touch overlay (`games/harbor-city/ui.ts`) into a shared module.
 
 ## Done
@@ -113,4 +113,4 @@ Only Harbor City and Last Sightline have game-development schedules; do not use 
 ## 2026-12-03 · Last Sightline reactive pursuit
 - [x] [game:last-sightline] Reactive civilian flight and finite suspect cover, two licensed concrete shelters, physical shot blocking, corrected mirrored pistol kit and low-frame-rate pursuit clocks. Shipped ff0d6aa; Pages 47090914060 and live hash/native input/save verification succeeded. Local and Pages gates passed all 303 unit/46 browser cases without retries. Retain the single-rooftop quality gate and paired-hostage-animation dependency.
 
-- [ ] [infra] The complete 360-unit/61-browser suite exceeded Pages verification’s 15-minute job allowance in 47311709552 attempt1 (all new behavior cases passed; unrelated Hue Hush needed a retry). Retry unchanged first, then repair the verification budget if reproducible; retain every test and assertion.
+- [x] [infra] Reproduced the 15-minute verification cutoff twice in Pages run 47311709552. Extended only the whole CI job allowance to 30 minutes in `45a4137`, retaining all tests, per-test limits and publishing steps. Pages run 47316749414 passed 360 units and 61 browser cases without retries (16.4-minute browser gate) and deployed successfully. Both public game hashes and native gameplay/storage flows verified.

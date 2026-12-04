@@ -42,3 +42,9 @@ Optimized commit 803fefaefb49063f06031d67ca530d97d49a7e5e passed branch verifica
 Public 803fefa (Pages 47302993739) matched local module harbor-city-DAkBghFu.js. The initial ad hoc probe combined driving first and then selected civilian 20000 near a corner pole; its straight-line displacement assertion failed. A 100 ms trace confirmed six 0.46 m steps, with the last step reversing at x≈96.5: 2.76 m travelled, but only 1.84 m net displacement. Screenshot confirms real street furniture at that corner. This is the intended bounded solid-avoidance path, not lost simulation time; abrupt reversal remains an explicit navigation/turn-blending follow-up. Keep the failed probe and trace in the workspace.
 
 Using the same fresh foot/shot setup as the repository regression (retaining its >2 m straight-line assertion) passed publicly: 2.76 m displacement in 0.6 simulation seconds, authored run/calf change, fear expiry to walking, ammunition saved through reload and no runtime errors. The live flight screenshot was inspected. The original combined probe was not represented as passing or used to weaken any test. Native driving was already exercised before its failure; the upcoming live officer-impact flow independently verifies driving on the final release.
+
+## Public completion
+
+Deployed `45a41378e6e089ad37838532b40a22744f3e68b0` through Pages run 47316749414 (successful). Full local and release validation passed 360 unit and 61 browser tests; live module `harbor-city-irtDjED_.js` matched the tested build. A real nearby shot verified flight with authored gait, 2.76 m of travel in 0.6 seconds, recovery, saved ammunition and no runtime errors.
+
+The new live flight screenshot was inspected. Map/world content growth is due in the next additions session. This completion update changes only Markdown; executable game code and the verified browser bundle are unchanged.

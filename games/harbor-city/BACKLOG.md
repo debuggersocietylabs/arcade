@@ -2,12 +2,14 @@
 
 ## Latest user request — 2026-12-04
 
-- [ ] **[fix] Running over police:** apply pedestrian-equivalent physical vehicle impacts to both patrol and pursuing officers; verify authored stationary falls, wanted response, reverse/slow/near-miss handling and no repeated rewards. Implemented locally; full validation and public release pending.
+- [x] **[fix] Running over police:** apply pedestrian-equivalent physical vehicle impacts to both patrol and pursuing officers; verify authored stationary falls, wanted response, reverse/slow/near-miss handling and no repeated rewards. Verified on the public release recorded below.
 
-## Civilian reactions — 2026-12-04 (under validation)
+## Civilian reactions — 2026-12-04 (deployed and verified)
 
-- [ ] **[add] Reactive civilian crowd.** Nearby survivors flee player/police gunfire, deaths and vehicle blasts, stay on their existing sidewalk routes, try the opposite direction around solids, wait for cars and recover after 8–12 seconds. Fear is transient and never changes saved progress or invents crime heat. Verify rule, desktop/touch and mixed-play regressions, then publish.
-- [ ] **[realism] Match authored gait to actual movement.** Use the existing licensed adult jog while fleeing, walking at ordinary speed and idle when blocked. Verify changing leg pose, visible displacement, recovery and stable bodies.
+Deployed `45a41378e6e089ad37838532b40a22744f3e68b0` through Pages run 47316749414 (successful). Full local and release validation passed 360 unit and 61 browser tests; live module `harbor-city-irtDjED_.js` matched the tested build. A real nearby shot verified flight with authored gait, 2.76 m of travel in 0.6 seconds, recovery, saved ammunition and no runtime errors.
+
+- [x] **[add] Reactive civilian crowd.** Nearby survivors flee player/police gunfire, deaths and vehicle blasts, stay on their existing sidewalk routes, try the opposite direction around solids, wait for cars and recover after 8–12 seconds. Fear is transient and never changes saved progress or invents crime heat. Verify rule, desktop/touch and mixed-play regressions, then publish.
+- [x] **[realism] Match authored gait to actual movement.** Use the existing licensed adult jog while fleeing, walking at ordinary speed and idle when blocked. Verify changing leg pose, visible displacement, recovery and stable bodies.
 - [ ] **[follow-up] Broader pedestrian navigation.** Reactions use bounded sidewalk loops, not district navigation or personal-space avoidance. Add crowd separation, richer turns/transition blends and alternate routes around larger obstacles. Witness reports and calm phone/conversation activities remain unimplemented. Live follow-up: a fleeing civilian at the street-corner pole near (96.5, -162.8) reverses abruptly on the bounded loop; add smoother turns and a route around street furniture, preserving physical clearance.
 
 The previous additions session expanded the Harbor Training Yard. This session does not grow the map/world; **the next completed Harbor City additions session must grow map or functional world content**.
@@ -133,9 +135,9 @@ The asset expansion is committed in `debuggersocietylabs/arcade-assets` at `1f5a
 - [ ] Police pursuits and escaping arrest (cruisers chase and heat fades when hidden; 2026-12-01 PM: officers on foot at 2+ stars run in, shoot from 15 m, can be shot (`officers.ts`); still: roadblocks, helicopters, spike strips, hiding spots)
 
 ### People and traffic
-- [ ] Pedestrians and NPC behaviour (they only walk loops)
+- [ ] Pedestrians and NPC behaviour (walk/flee on bounded sidewalk routes; richer social activities and district navigation remain)
 - [ ] Traffic system and AI drivers (lanes, turns and traffic lights exist; needs overtaking, smarter drivers)
-- [ ] NPC reactions to crimes and violence (pedestrians die/lie down; still: fleeing, witnesses calling police, panic)
+- [ ] NPC reactions to crimes and violence (2026-12-04: gunfire/death/blast flight and persistent falls verified; still: witnesses calling police, richer panic communication and faction reactions)
 - [ ] Gangs and enemy factions
 
 ### Missions and activities
@@ -219,3 +221,8 @@ The asset expansion is committed in `debuggersocietylabs/arcade-assets` at `1f5a
 - [ ] Unify legacy assisted hip-fire's 2D hit geometry with the new 3D aimed cover path, including civilian vehicles and target heights. Keep existing aim assistance and add explicit regression fixtures rather than weakening assertions.
 - [ ] Add projectile collision for decorative street furniture beyond the existing solid building/vehicle/training-yard colliders; preserve a cheap rendering/physics path.
 - [ ] Broader software-renderer optimization remains needed. A brief 1280 × 720, quality=low, SwiftShader comparison sampled baseline 4.4 FPS / 193 draws per frame / 178 MB JS heap versus new 5.4 FPS / 189 draws / 183 MB. This is a short sequential sample with cache/noise limits, not a guaranteed speedup or GPU-memory measurement.
+
+
+### Police impact release proof · 2026-12-04
+
+Release `45a41378e6e089ad37838532b40a22744f3e68b0` merged to main and deployed through successful Pages run 47316749414. The complete local suite passed 360 unit and 61 browser tests; public HTML module hashes matched the tested build. Live native vehicle acceleration ran over an officer, raised wanted heat, and left a fixed authored fallen body (hip 0.26 m). No runtime errors. Module `harbor-city-irtDjED_.js`.

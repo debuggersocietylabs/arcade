@@ -4,13 +4,13 @@
 
 This supersedes the earlier configurable finite-pursuit menu: expose only **Play**, always Endless. One civilian death or three escaped suspects ends the game; show and persist high scores. Keep the four-slot actor pool, staggered arrivals, authored falls, credits and old saved profiles.
 
-- [ ] **[add/fix] Single Endless Play mode:** remove the selector, enforce both terminal thresholds, prevent duplicate end-of-run rewards, retain best scores across lower runs/reloads and update actual-input regressions and instructions. Implemented; full validation and public proof pending.
+- [x] **[add/fix] Single Endless Play mode:** remove the selector, enforce both terminal thresholds, prevent duplicate end-of-run rewards, retain best scores across lower runs/reloads and update actual-input regressions and instructions. Verified on the public release recorded below.
 
 
 ## Current additions milestone — 2026-12-04
 
-- [ ] **[add] Adaptive escape alleys:** nearby impacts can change a suspect’s exit after its existing finite cover pause. Join paths continuously, retain hittable moving actors/falls, reset on restart and pooled arrivals, and add two labelled functional alleys within the current rooftop scene. Implemented; full validation and public release pending.
-- [ ] **[fix] Invisible waiting suspects:** reject unspawned/disabled pooled actors during projection and shot picking. Reproduced and fixed locally; full validation and public release pending.
+- [x] **[add] Adaptive escape alleys:** nearby impacts can change a suspect’s exit after its existing finite cover pause. Join paths continuously, retain hittable moving actors/falls, reset on restart and pooled arrivals, and add two labelled functional alleys within the current rooftop scene. Verified on the public release recorded below.
+- [x] **[fix] Invisible waiting suspects:** reject unspawned/disabled pooled actors during projection and shot picking. Reproduced before the fix and verified on the public release recorded below.
 
 
 ## Verified scope and impact corrections — 2026-12-03
@@ -20,7 +20,7 @@ Verified on the public deployment at `93cb901e5f3aad6dc4cdf13708df27c5683a113c`;
 - [x] **[fix] Require aim before firing:** desktop Space and touch firing must not expend a shot, alter rewards, start reactions or emit effects while unscoped. A first unscoped touch can enter scope; a scoped shot uses the existing crosshairs. Preserve hold/Z/touch controls.
 - [x] **[fix] Ground impact feedback:** use licensed CC0 particle masks for short muzzle flash, dust, metal-only sparks, small debris and surface-oriented fading scars; no long bullet line. Reset reused metal-spark scale so the first frame cannot become a giant streak. Test actual scoped paving shots, decay and unchanged scores for ignored unscoped attempts.
 
-Discovered follow-up: Last Sightline background tower cloning uses the older source-offset placement pattern. Audit this separately with scene routes/occlusion before moving background geometry; Harbor City's collision/placement correction does not silently alter rooftop routes.
+2026-12-04: the inherited source-offset placement issue is corrected and verified with route-clearance and actual world-bounds regressions; see release proof below.
 
 This is the authoritative work queue for both Last Sightline scheduled runs. Read this file and `NOTES.md` before choosing work, then play the current deployed game. Prioritize the quality of the single Harbor City rooftop pursuit: moving adult civilians, armed suspects, and a deadline before escape. The user explicitly requested configurable suspect counts and endless replenishment on 2026-12-03; this is allowed within the existing rooftop scene. Do not expand levels, weapons or progression until the scene is visually acceptable.
 
@@ -51,7 +51,7 @@ Shipped in 5b9374d; full local check passed 317 unit / 52 browser tests without 
 
 - [ ] **[fix] Smooth stand/crouch and walk/run transitions** with compatible authored entry/exit clips; current native crouch and run loops switch directly. Add calm/alert anticipation and avoidance without sliding.
 - [ ] **[fix] Crowd separation** at busy path crossings without sliding, overlap or implausible motion.
-- [ ] **[add] Coherent distant skyline/plaza backdrop**: the right-hand horizon is still bare. Improve the rooftop surroundings without undoing low-quality rendering savings.
+- [x] **[add] Coherent distant skyline/plaza backdrop**: the right-hand horizon is still bare. Improve the rooftop surroundings without undoing low-quality rendering savings.
 - [ ] **[fix] Dedicated aiming/two-handed weapon grips**, correct finger placement, weapon orientation and animation blending.
 - [ ] **[add] Authored hostage scenario**, gated on suitable paired adult animations and coherent civilian/suspect behavior. No placeholder standing-and-sliding actors.
 - [ ] **[fix] Profile desktop and software-rendered low-quality performance**, load time, memory and draw calls; use instancing and LOD without loading the whole library. 2026-12-03 partial work: low-detail trees, a smaller render buffer and static building matrices reduced a short SwiftShader sample from ~315k to ~191k triangles and ~1.0 to ~1.8 warm FPS. Software rendering remains too slow; do not mark this complete.
@@ -77,3 +77,10 @@ The proactive library expansion is committed in `debuggersocietylabs/arcade-asse
 ## Test reliability follow-up — 2026-12-03
 
 - [x] Investigate intermittent pursuit test misses under concurrent software WebGL: Pages run 47011209561 needed a retry of `last-sightline.e2e.ts:21` after a moving target's screen coordinates were sampled before mouse movement/firing. Determine whether projection age, target movement or hit rules cause the miss; compare unchanged main, preserve real pointer/Space input and exact hit assertions. Resolved 2026-12-03: traces identified variable render/input delivery delays invalidating saved target coordinates. Precision flows now step actual scene frames with native inputs and exact hit/casualty assertions; real-time scope, touch and resumed-wall-clock escape remain required. The complete local and Pages suites passed all 46 cases without retries; no actor/projectile hitbox or score rule was weakened. Software input latency remains an open performance issue.
+
+
+### Adaptive alley release proof · 2026-12-04
+
+Release `45a41378e6e089ad37838532b40a22744f3e68b0` merged to main and deployed through successful Pages run 47316749414. The complete local suite passed 360 unit and 61 browser tests; public HTML module hashes matched the tested build. Live native scoped shots rejected the invisible waiting target, triggered an alternate alley after cover, and hit a moving suspect whose body settled in place. One-button Endless stopped on one civilian death and three escapes, retained the best after lower runs, and banked results only once. Restart cleared plans; saved credits and best survived reload, and actual model centres/vehicle dimensions matched the layout. No runtime errors. Module `last-sightline-MLubNvpI.js`.
+
+This additions session grew functional world content with two alternate alleys in the existing scene. Broader animation transitions, grips, crowd separation and software-rendering optimization remain unchecked. No new levels or weapon progression were opened.

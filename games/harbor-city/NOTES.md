@@ -1,12 +1,14 @@
 # Harbor City
 
-## 2026-12-04 · Civilian reactions (under validation)
+## 2026-12-04 · Civilian reactions (deployed and verified)
+
+Deployed `45a41378e6e089ad37838532b40a22744f3e68b0` through Pages run 47316749414 (successful). Full local and release validation passed 360 unit and 61 browser tests; live module `harbor-city-irtDjED_.js` matched the tested build. A real nearby shot verified flight with authored gait, 2.76 m of travel in 0.6 seconds, recovery, saved ammunition and no runtime errors.
 
 Civilian survivors within 32 metres flee firearm reports (including police), within 18 metres flee a nearby death, and within 45 metres flee a vehicle explosion. Fear lasts 8/10/12 seconds and refreshes within that bound. They choose an away-facing direction on their existing sidewalk loop, check physical solids and vehicles, try the opposite route if blocked and wait for passing cars. No witness/heat rule or save-format change.
 
 Actual travel speed selects the existing authored adult walk/jog or idle: panic runs at 4.6 m/s with cadence matched to the same 2.9 m/s jog calibration used in Last Sightline. A fallen person's position remains frozen, and fear is cleared for the victim. No new models or animation downloads are needed; the existing MIT adult rigs/actions and visible library credits remain.
 
-Ten new pure regressions and two native-input desktop/touch cases cover alarms, non-events, police reports, death/blast propagation, bounds/recovery, route blocking, moving leg bones, visible travel and saved ammo. The longer mixed driving/shopping/combat/restart flow now also asserts finite crowd state and bounded fear/gait. Full local `CI=1 npm run check` passed typecheck, 345 unit tests, production build and all 57 browser cases (17.5 minutes, no retries). Merge/deployment and live verification remain pending; keep backlog milestones unchecked.
+Ten new pure regressions and two native-input desktop/touch cases cover alarms, non-events, police reports, death/blast propagation, bounds/recovery, route blocking, moving leg bones, visible travel and saved ammo. The longer mixed driving/shopping/combat/restart flow now also asserts finite crowd state and bounded fear/gait. Full local `CI=1 npm run check` passed typecheck, 345 unit tests, production build and all 57 browser cases (17.5 minutes, no retries). Full-suite and public verification passed; only the two delivered milestones were checked off. Broader navigation, social behavior and animation follow-ups remain open.
 
 Next additions: world/map content growth is due. Crowd separation, transition blends, district navigation and civilian witness calls remain open.
 
@@ -158,6 +160,11 @@ Focused coverage: fifteen new pure geometry/combat/world-layout cases and three 
 
 Officers on foot now use the same moving-vehicle footprint and speed threshold as pedestrians. Forward or reverse impacts above 5 m/s invoke the existing officer damage/death path: authored collapse, fixed body position, wanted heat and a single reward. Dead officers are skipped on later contact; slow or adjacent non-contact vehicles do not down them. Nearby civilians react to an officer casualty just as they do to a pedestrian casualty. No save or control changes.
 
-Four focused rule tests and a real keyboard-driven impact/fall browser regression pass. Full-suite and public verification are pending; the request remains unchecked until release proof is recorded.
+Four focused rule tests and a real keyboard-driven impact/fall browser regression pass. Full-suite and public verification passed; see the release proof below.
 
 Full combined `CI=1 npm run check` passed: typecheck, 358 unit cases, production build and 61 browser cases (19.2 minutes, no retries). Public verification remains pending.
+
+
+### Public verification · 2026-12-04
+
+Release `45a41378e6e089ad37838532b40a22744f3e68b0` merged to main and deployed through successful Pages run 47316749414. The complete local suite passed 360 unit and 61 browser tests; public HTML module hashes matched the tested build. Live native vehicle acceleration ran over an officer, raised wanted heat, and left a fixed authored fallen body (hip 0.26 m). No runtime errors. Module `harbor-city-irtDjED_.js`.
