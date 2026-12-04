@@ -269,6 +269,7 @@ function damageOfficer(s: State, o: Officer, dmg: number): void {
   o.hp -= dmg;
   if (was > 0 && o.hp <= 0) {
     o.downAt = s.time; addHeat(l, 1); s.cash += 60;
+    frightenPeds(s.world.peds,l.dead,o,18,10);
     if (!WEAPONS[l.weapon].melee) l.reserve += 4;
     l.events.push({ t: 'officerDown', x: o.x, z: o.z });
   }
@@ -332,6 +333,10 @@ export function stepLaw(s: State, dt: number): void {
   if (drv && Math.abs(drv.speed) > 5) {
     for (const q of s.world.peds) {
       if (l.dead[q.id] === undefined && circleBodyContact(q, 0.3, bodyOf(drv))) { killPed(s, q.id, q.x, q.z); addHeat(l, 0.9); }
+    }
+    // Apply the same physical impact before pursuit steering can push officers out of the car.
+    for(const officer of [...l.officers,...s.world.patrol.officers]){
+      if(officer.hp>0&&circleBodyContact(officer,.3,bodyOf(drv)))damageOfficer(s,officer,officer.hp);
     }
   }
   // Pedestrians killed long ago respawn on their loops.

@@ -30,3 +30,8 @@ Auto-merge 47259777661 stopped before browser tests: the unchanged 2,000-step we
 The required merge waiter returned exit 2 after nine minutes even though the authenticated GitHub run status already showed the unit failure. Follow authenticated CI status while recovering; the source branch remains unmerged. The helper visibility discrepancy is recorded in the global infrastructure backlog, without changing deployment scripts/workflows.
 
 The first optimized full check passed 345 unit cases and 51 browser cases before the execution session was interrupted; it had no complete exit result and was not counted as a pass. Restarted the exact unchanged optimized source: `CI=1 npm run check` completed with exit 0, 345 unit tests and all 57 browser cases (17.5 minutes, no retries). All gameplay/geometry assertions and time budgets remain unchanged. The optimized recovery is now ready for normal branch CI and publication.
+
+
+## Merge and deployment recovery
+
+Optimized commit 803fefaefb49063f06031d67ca530d97d49a7e5e passed branch verification (47301070528), fast-forwarded main and deployed in Pages 47302993739 at 09:21:48 UTC. Pages attempt 1 timed out in the unchanged Echo Bat five-second traversability unit case; the failed-job retry passed 345 units and all 57 browser cases, with one existing rain/paint/save browser retry (56 first-try, one flaky). No tests were weakened. Public native gameplay/hash proof is still pending and will be recorded with the immediately following officer-impact release, which preserves this change.
