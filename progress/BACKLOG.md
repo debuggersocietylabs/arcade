@@ -8,6 +8,9 @@ Tags: `[idea]` new game idea · `[game:<slug>]` work on an existing game · `[bu
 
 - [ ] [bug] [game:snowdrift-shift] Duplicate CI 47241731979 observed the unchanged startup-position assertion at -2.23783344 versus > -2. Reproduce with deterministic input timing before altering rules or expectations.
 
+## Harbor City additions — 2026-12-04
+- [ ] [game:harbor-city] Validate and publish civilian gunfire/violence/blast reactions and authored fleeing/blocked-idle gaits; retain navigation and transition follow-ups. Next additions must grow world content.
+
 ## Delivered combat/world release — 2026-12-04
 - [x] [game:harbor-city] Verify and publish gesture, vehicle damage, visible cruiser crew, world collision/model placement and particle/tree corrections. Detailed milestones and remaining limitations are in the game backlog.
 - [x] [game:last-sightline] Verify and publish scope-required firing and licensed ground-impact effects. Audit inherited background tower source offsets separately before moving rooftop scene geometry.

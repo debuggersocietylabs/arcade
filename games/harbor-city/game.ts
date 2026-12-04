@@ -1089,7 +1089,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       a.play((o.exitTime??0)>0?'drive':o.moving?'sprint_action':'pistol_aim');
     });
 
-    // Pedestrians: the first N walk with real animation; far ones are hidden and paused.
+    // Actual travel selects the authored gait, including car/solid avoidance and panic.
     for (let i = 0; i < peds.length; i++) {
       const p = w.peds[i]!, a = peds[i]!;
       const near = Math.hypot(p.x - f.x, p.z - f.z) < 120;
@@ -1108,7 +1108,8 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       if (corpseFlag.delete(i)) { a.root.rotation.x = 0; a.anims[a.current]?.restart(); }
       a.root.position.set(p.x, 0.2, p.z);
       a.root.rotation.y = p.heading + PED_YAW;
-      a.play(p.speed > 0 ? 'walk' : 'idle', p.speed > 0 ? p.speed / 1.6 : 1);
+      const speed=p.moving??0;
+      a.play(speed>2.6?'run':speed>0?'walk':'idle',speed>2.6?speed/2.9:speed>0?speed/1.6:1);
     }
 
     // Pickups and beacons.
@@ -1230,8 +1231,8 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   hud.showOverlay({
     title: 'HARBOR CITY',
     lines: ui.touchEnabled
-      ? ['Left stick: walk & drive · ENTER: get in/out of a car', 'AIM: toggle sight · drag view: look · FIRE: shoot', 'Drive to a yellow marker to take a delivery job', 'Touch the stick to start']
-      : ['WASD / arrows: move & drive · double-W and hold: sprint · release W: stop', 'Drag: look · Double-click and hold / V: aim · Space: fire on foot / handbrake driving · E: enter / exit · Q or 1-4: weapon · R: reload', 'Harbor Training Yard: south quay, behind the warehouses · Press any key'],
+      ? ['Left stick: walk & drive · ENTER: get in/out of a car', 'AIM: toggle sight · drag view: look · FIRE: shoot', 'Gunfire and explosions send nearby civilians running', 'Drive to a yellow marker to take a delivery job', 'Touch the stick to start']
+      : ['WASD / arrows: move & drive · double-W and hold: sprint · release W: stop', 'Drag: look · Double-click and hold / V: aim · Space: fire on foot / handbrake driving · E: enter / exit · Q or 1-4: weapon · R: reload', 'Gunfire and explosions send nearby civilians running', 'Harbor Training Yard: south quay, behind the warehouses · Press any key'],
   });
 
   setLoadingMessage('Preparing lighting and the first frame…');
@@ -1286,6 +1287,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
         rider: { calf: playerRoot.getChildTransformNodes(false).find(n=>n.name==='Bip01_R_Calf')?.rotationQuaternion?.asArray(), visible: playerRoot.isEnabled(), animation: player.current, hipHeight: playerRoot.getChildTransformNodes(false).find(n=>n.name==='Bip01_Pelvis')?.getAbsolutePosition().y, x: playerRoot.position.x, z: playerRoot.position.z },
         fallenPeds: state.world.peds.slice(0, peds.length).flatMap((q, i) => state.world.law.dead[q.id] === undefined ? [] : [{id:q.id,x:q.x,z:q.z,tilt:peds[i]!.root.rotation.x}]),
         peds3: state.world.peds.slice(0, 12).map((q) => ({ id: q.id, x: q.x, z: q.z })),
+        crowd:state.world.peds.slice(0,peds.length).map((q,i)=>({id:q.id,x:q.x,z:q.z,panic:q.panic??0,speed:q.moving??0,animation:peds[i]!.current,visible:peds[i]!.root.isEnabled(),calf:peds[i]!.root.getChildTransformNodes(false).find(n=>n.name==='Bip01_R_Calf')?.rotationQuaternion?.asArray()})),
         signal: { x: signalFor('x', state.time), z: signalFor('z', state.time) }, orbit: orbitYaw, pitch: orbitLift, soundOn: engineV !== null,
       };
     },

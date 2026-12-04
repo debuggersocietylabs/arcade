@@ -8,7 +8,7 @@ import { rainAt, stepRain } from './weather';
 import { createShop, type Shop } from './shop';
 import { createGarage, type Garage } from './garage';
 import { createLaw, stepLaw, type Law } from './law';
-import { VEHICLE_SPECS, clampWorld, focus, type State } from './logic';
+import { VEHICLE_SPECS, clampWorld, focus, resolveBuildings, type State } from './logic';
 
 /** Everything beyond the base sandbox: jobs, traffic, pedestrians and the clock. Stored on State.world. */
 export interface WorldExtras {
@@ -59,7 +59,9 @@ export function stepWorld(s: State, dt: number): void {
   const obstacles = s.vehicles.map((v) => ({ x: v.x, z: v.z, r: VEHICLE_SPECS[v.kind].radius }));
   if (s.mode === 'foot') obstacles.push({ x: s.player.x, z: s.player.z, r: 0.8 });
   stepTraffic(w.traffic, w.rng, dt, obstacles, s.time);
-  stepPeds(w.peds.filter(p => w.law.dead[p.id] === undefined), dt, w.rng, s.vehicles.filter((v) => Math.abs(v.speed) > 3).map((v) => ({ x: v.x, z: v.z, r: 5 })));
+  const streetCars=[...s.vehicles,...w.traffic,...w.patrol.cars,...w.law.cops.map(v=>({...v,kind:'sedan' as const}))];
+  stepPeds(w.peds.filter(p => w.law.dead[p.id] === undefined), dt, w.rng, streetCars.filter(v=>Math.abs(v.speed)>3).map(v=>({x:v.x,z:v.z,r:5})),point=>
+    resolveBuildings(s.buildings,{...point},.28)||streetCars.some(v=>circleBodyContact(point,.28,bodyOf(v))));
   stepPatrols(s,dt);
   shoveByTraffic(s, f);
   stepLaw(s, dt);

@@ -28,6 +28,8 @@ export interface Ped {
   bi: number; bk: number; /** block indices */
   u: number; /** distance along the perimeter loop */
   dir: 1 | -1; speed: number; hue: number;
+  /** Transient fear and actual gait speed; never part of the save format. */
+  panic?: number; moving?: number;
 }
 
 export const SIDEWALK_R = 19.2; // pedestrians walk on a square of this half-size around a block centre
@@ -165,13 +167,40 @@ export function placePed(p: Ped): void {
   p.heading = p.dir === 1 ? h : h + Math.PI;
 }
 
-export function stepPeds(peds: Ped[], dt: number, rng: Rng, threats: Obstacle[]): void {
+/** Nearby survivors hear violence, choose the safer direction on their sidewalk, and flee.
+ * No random draws, teleporting, crime-heat changes or movement of fallen actors. */
+export function frightenPeds(peds: Ped[], dead: Record<number,number>, origin: {x:number;z:number}, radius: number, seconds: number): void {
+  if(!Number.isFinite(origin.x+origin.z+radius+seconds)||radius<=0||seconds<=0)return;
+  for(const p of peds){
+    if(dead[p.id]!==undefined||Math.hypot(p.x-origin.x,p.z-origin.z)>radius)continue;
+    p.panic=Math.max(p.panic??0,Math.min(12,seconds));
+    const toward=(p.x-origin.x)*Math.sin(p.heading)+(p.z-origin.z)*Math.cos(p.heading);
+    if(toward<0&&(p.dir===1||p.dir===-1)){p.dir=p.dir===1?-1:1;p.heading+=Math.PI;}
+  }
+}
+
+export const FLEE_SPEED=4.6;
+export function stepPeds(peds: Ped[], dt: number, rng: Rng, threats: Obstacle[], blocked?: (point:{x:number;z:number})=>boolean): void {
+  if(!Number.isFinite(dt)||dt<=0)return;
   for (const p of peds) {
+    const frightened=Math.min(Math.max(0,p.panic??0),dt);
+    p.panic=Math.max(0,(p.panic??0)-dt);
     let sp = p.speed;
     for (const t of threats) if (Math.hypot(t.x - p.x, t.z - p.z) < t.r) { sp = 0; break; } // wait for cars to pass
-    p.u += p.dir * sp * dt;
+    // Preserve the old RNG draw schedule; reactions do not consume traffic/police randomness.
+    const turn=sp>0&&rng.next()<dt*.01;
+    const distance=sp>0?frightened*FLEE_SPEED+(dt-frightened)*sp:0;
+    let next={...p,u:p.u+p.dir*distance};placePed(next);
+    const moving=sp>0?(frightened>0?distance/dt:sp):0;
+    p.moving=moving;
+    if(distance>0&&blocked?.(next)){
+      // Try the other sidewalk direction; wait if both routes are obstructed.
+      next={...p,u:p.u-p.dir*distance};placePed(next);
+      if(blocked(next))p.moving=0;else p.dir=p.dir===1?-1:1;
+    }
+    if(p.moving>0)p.u=next.u;
     // Occasionally turn around (people change their minds).
-    if (sp > 0 && rng.next() < dt * 0.01) p.dir = (p.dir === 1 ? -1 : 1);
+    if (!frightened&&turn) p.dir = (p.dir === 1 ? -1 : 1);
     placePed(p);
   }
 }

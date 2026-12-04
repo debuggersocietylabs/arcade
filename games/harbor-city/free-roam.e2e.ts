@@ -8,6 +8,7 @@ interface Session {
   law:{weapon:string;owned:Record<string,boolean>;ammo:number;health:number;stars:number};
   patrol:{cars:{x:number;z:number}[];officers:{x:number;z:number}[]};
   vehicles:{id:number;kind:string;x:number;z:number}[];
+  crowd:{x:number;z:number;panic:number;speed:number}[];
 }
 const state=(p:Page)=>p.evaluate(()=>window.__arcade!.game!.getState!() as Session);
 const command=(p:Page,c:string)=>p.evaluate(c=>window.__arcade!.game!.command!(c),c);
@@ -57,6 +58,13 @@ test('free roam: patrols, shops, persistent ownership, mixed driving, combat and
     expect(s.z).toBeGreaterThan(-320);
     expect(s.law.health).toBeGreaterThanOrEqual(0);
     expect(s.law.health).toBeLessThanOrEqual(100);
+    for(const civilian of s.crowd){
+      expect(Number.isFinite(civilian.x+civilian.z+civilian.panic+civilian.speed)).toBe(true);
+      expect(civilian.panic).toBeGreaterThanOrEqual(0);
+      expect(civilian.panic).toBeLessThanOrEqual(12);
+      expect(civilian.speed).toBeGreaterThanOrEqual(0);
+      expect(civilian.speed).toBeLessThanOrEqual(4.600001);
+    }
   }
   await page.keyboard.down('Space');
   await expect.poll(async()=>Math.abs((await state(page)).speed),{timeout:20000}).toBeLessThan(1);

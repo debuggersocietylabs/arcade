@@ -5,7 +5,7 @@ import { bodyOf, bodyContact, circleBodyContact } from './collision';
 import type { Rng } from '@shared/rng';
 import { BLOCKS, HALF, PITCH, WORLD_LIMIT, Z_MIN } from './layout';
 import { resolveBuildings, roadLine, type State } from './logic';
-import { laneFor } from './traffic';
+import { laneFor, frightenPeds } from './traffic';
 import { officerTarget, stepOfficers, type Officer } from './officers';
 
 /**
@@ -190,6 +190,7 @@ export function fire(s: State, facing: number, point?: Point3): LawEvent | null 
   }
   if (!w.melee) l.ammo--;
   l.cooldown = w.cooldown;
+  if(!w.melee)frightenPeds(s.world.peds,l.dead,s.player,32,8);
   const aim = point ? Math.atan2(point.x - s.player.x, point.z - s.player.z) : aimAt(s, facing);
   s.player.heading = aim;
   let last: LawEvent | null = null;
@@ -230,6 +231,8 @@ export function killPed(s: State, id: number, x: number, z: number): void {
   const l = s.world.law;
   if (l.dead[id] !== undefined) return;
   l.dead[id] = s.time;
+  const victim=s.world.peds.find(p=>p.id===id);if(victim){victim.panic=0;victim.moving=0;}
+  frightenPeds(s.world.peds,l.dead,{x,z},18,10);
   l.kills++;
   s.cash += 20 + s.world.rng.int(0, 40);
   if (!WEAPONS[l.weapon].melee) l.reserve += 4;
@@ -240,6 +243,7 @@ type Motor=Damageable&{id:number;x:number;z:number};
 function hitMotor(s:State,v:Motor,damage:number){
  const result=damageVehicle(v,damage,s.time);if(result!=='exploded')return false;if('wreck'in v)(v as Cop).wreck=40;
  s.world.law.events.push({t:'vehicleBlast',x:v.x,z:v.z,id:v.id});addHeat(s.world.law,1);
+ frightenPeds(s.world.peds,s.world.law.dead,v,45,12);
  const f=s.mode==='driving'?s.vehicles.find(c=>c.id===s.vehicleId)??s.player:s.player,d=Math.hypot(f.x-v.x,f.z-v.z);if(d<6)hurt(s,Math.max(0,100*(1-d/6)));
  for(const p of s.world.peds)if(Math.hypot(p.x-v.x,p.z-v.z)<4)killPed(s,p.id,p.x,p.z);
  for(const o of [...s.world.law.officers,...s.world.patrol.officers]){const d=Math.hypot(o.x-v.x,o.z-v.z);if(d<5)damageOfficer(s,o,100*(1-d/5));}
@@ -393,7 +397,7 @@ export function stepLaw(s: State, dt: number): void {
     solids:[...s.vehicles,...s.world.traffic,...l.cops].map(v=>bodyOf({...v,kind:('kind'in v?v.kind:'sedan')})),
     clear:(ox:number,oz:number,tx:number,tz:number)=>{const d=Math.hypot(tx-ox,tz-oz)||1,origin={x:ox,y:1.4,z:oz},dir={x:(tx-ox)/d,y:0,z:(tz-oz)/d};if(s.buildings.some(b=>{const t=b.footprint?rayPrism(origin,dir,b.footprint,b.y??0,(b.y??0)+b.h):rayBox3(origin,dir,b);return t!==null&&t<d;}))return false;return ![...s.vehicles,...s.world.traffic,...l.cops].some(v=>{if(v===drv)return false;const body=bodyOf({...v,kind:'kind'in v?v.kind:'sedan'}),t=rayBox3(origin,dir,{...v,w:body.halfWidth*2,d:body.halfLength*2,h:'kind'in v&&v.kind==='truck'?2.8:1.6});return t!==null&&t<d;});},
     hurt: (dmg: number) => hurt(s, dmg),
-    onShot: (ox: number, oz: number, hx: number, hz: number) => l.events.push({ t: 'copShot', ox, oz, hx, hz }),
+    onShot: (ox: number, oz: number, hx: number, hz: number) => {l.events.push({ t: 'copShot', ox, oz, hx, hz });frightenPeds(s.world.peds,l.dead,{x:ox,z:oz},32,8);},
     limit: { x: WORLD_LIMIT, zMin: Z_MIN, zMax: WORLD_LIMIT },
   };
   stepOfficers(l.officers, dt, octx);

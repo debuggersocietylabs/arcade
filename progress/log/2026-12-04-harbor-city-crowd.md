@@ -1,0 +1,24 @@
+# 2026-12-04 · Harbor City civilian reactions
+
+**Type:** continue-game / additions · **Games touched:** harbor-city
+
+## Assessment and selection
+- Fresh isolated checkout of main 3c553e4, sibling asset library, locked npm install, Chromium, status, conventions/notes/backlog and recent PRs reviewed. No open PRs to recover. The preceding documentation-only Pages run 47250993767 hit the 15-minute verification limit; the gameplay release 93cb901 remains live. Preserve that baseline infrastructure failure.
+- Played in Chromium with actual vehicle entry, acceleration, braking, exit, view drag and Space. A confirmed paving shot beside a visible civilian consumed ammunition, but the civilian continued walking normally. No runtime errors. Baseline screenshot captured.
+- Select the unfinished NPC-reactions roadmap milestone: civilian flight from nearby violence, paired with authored running/blocked-idle gait. This is one bounded crowd-system addition, not new police/economy rules.
+- Previous completed additions expanded the Harbor Training Yard. No world/map growth this session; the next completed Harbor City additions session must grow map or functional world content.
+
+## Implementation
+- Living bystanders hear player/police firearm reports within 32 m and flee for eight seconds. Nearby deaths alarm survivors within 18 m for ten seconds; vehicle blasts alarm within 45 m for twelve seconds. Failed/dry/cooldown shots and harmless melee do not trigger alarms. Repeated danger refreshes a bounded timer, with no invented crime heat or additional random draws.
+- Choose an away-facing direction on the existing sidewalk ring, run at 4.6 m/s, and integrate expiration without snapping to a separate route. Check building/prop and oriented vehicle footprints; try the opposite sidewalk direction around a solid, wait when both paths are blocked or a moving vehicle is close.
+- Rendering uses actual movement to select the existing licensed adult jog/walk/idle, calibrated to 2.9/1.6 m/s source gaits. Dead civilians retain their impact positions and clear their transient fear. Save schema v1, inventory, controls, stores, patrol response and health/restart are preserved.
+- Reused existing MIT adult models/actions; verified both published action-pack URLs return 200 and catalog contains jog clips. No new asset files, licenses or shared APIs. Credits remain visible. Intro text explains the reaction.
+
+## Validation
+- Red/green rule tests: five behavior failures on unchanged code, then nine focused cases pass covering real shots, non-events, victim/survivor handling, expiration, deterministic bounds, blast/police propagation and blocked routes.
+- Native desktop/touch scenarios pass: a real nearby paving shot, ammo/casualty checks, visible run displacement and changing calf pose, fear expiration, recovery and saved ammo after reload. An initial fixture checked rendered shot feedback before advancing a frame; retained the assertion and corrected the frame sequence. Failure trace/screenshots retained in the task workspace. Inspected the final running screenshot.
+- Extended the existing long mixed driving/shopping/combat/restart flow with finite crowd position and bounded fear/gait assertions, retaining all existing ownership, inventory, health, save and input checks.
+- Full `CI=1 npm run check` passed typecheck, all 344 unit tests, production build and all 57 browser cases (17.7 minutes, no retries), including the two-minute mixed-action session. Source remained unchanged throughout the full check; only session Markdown was prepared while it ran. Merge/publication and live verification are pending; keep milestones unchecked.
+
+## Remaining work
+- Sidewalk flight is not district navigation or personal-space avoidance. Crowd separation, smoother transitions/turns, larger-obstacle detours, civilian witness calls, phone/conversation activities and broader software-rendering performance remain open. Keep the full world/feature roadmap intact.

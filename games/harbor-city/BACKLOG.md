@@ -1,5 +1,13 @@
 # Harbor City backlog
 
+## Civilian reactions — 2026-12-04 (under validation)
+
+- [ ] **[add] Reactive civilian crowd.** Nearby survivors flee player/police gunfire, deaths and vehicle blasts, stay on their existing sidewalk routes, try the opposite direction around solids, wait for cars and recover after 8–12 seconds. Fear is transient and never changes saved progress or invents crime heat. Verify rule, desktop/touch and mixed-play regressions, then publish.
+- [ ] **[realism] Match authored gait to actual movement.** Use the existing licensed adult jog while fleeing, walking at ordinary speed and idle when blocked. Verify changing leg pose, visible displacement, recovery and stable bodies.
+- [ ] **[follow-up] Broader pedestrian navigation.** Reactions use bounded sidewalk loops, not district navigation or personal-space avoidance. Add crowd separation, richer turns/transition blends and alternate routes around larger obstacles. Witness reports and calm phone/conversation activities remain unimplemented.
+
+The previous additions session expanded the Harbor Training Yard. This session does not grow the map/world; **the next completed Harbor City additions session must grow map or functional world content**.
+
 ## Verified combat and world corrections — 2026-12-03
 
 Verified on the public deployment at `93cb901e5f3aad6dc4cdf13708df27c5683a113c`; Pages run 47248842459 succeeded. Full validation passed 335 unit tests and 55 Chromium cases. Live HTML module hashes matched the tested build, and native-input flows passed without runtime errors.
