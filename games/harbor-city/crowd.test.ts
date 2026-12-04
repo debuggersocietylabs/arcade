@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest';
 import {Rng} from '@shared/rng';
-import {createState,NO_CONTROLS,step} from './logic';
+import {createState,NO_CONTROLS,step,resolveBuildings} from './logic';
 import {fire,killPed} from './law';
 import {placePed,stepPeds,type Ped,SIDEWALK_R} from './traffic';
 const reaction=(p:Ped)=>p as Ped&{panic?:number;moving?:number};
@@ -14,3 +14,5 @@ it('only nearby survivors react; repeated shots refresh a bounded fear timer det
 it('a vehicle blast alarms a wider crowd with bounded duration and does not revive victims',()=>{const{s,p}=fixture();const car={id:901,kind:'sedan' as const,x:p.x,z:p.z+8,heading:0,speed:0,color:'#fff',occupied:false,hp:100};s.vehicles=[car];for(let i=0;i<6;i++){s.world.law.cooldown=0;fire(s,0,{x:car.x,y:1,z:car.z});}expect(car.hp).toBe(0);expect(reaction(p).panic).toBe(12);killPed(s,p.id,p.x,p.z);expect(reaction(p).panic).toBe(0);expect(reaction(p).moving).toBe(0);});
 it('fleeing turns around at a solid obstruction, waits when boxed in, and stays finite for empty timesteps',()=>{const{s,p}=fixture();fire(s,0,{x:p.x+2,y:0,z:p.z});const rng=new Rng(3),u=p.u;stepPeds([p],.05,rng,[],()=>true);expect(p.u).toBe(u);expect(reaction(p).moving).toBe(0);const dir=p.dir,x=p.x;stepPeds([p],.05,rng,[],point=>point.x>x);expect(p.dir).toBe(-dir);expect(reaction(p).moving).toBeGreaterThan(4);stepPeds([p],0,rng,[]);expect(Number.isFinite(p.x+p.z+p.u+reaction(p).moving!)).toBe(true);});
 it('police gunfire also sends bystanders to safety',()=>{const{s,p}=fixture();s.world.law.heat=1.2;s.world.law.officers=[{id:70000,x:s.player.x+9,z:s.player.z,heading:0,hp:60,cooldown:0,moving:false,female:false,downAt:0}];for(let i=0;i<10;i++)step(s,.05);expect(s.world.law.events.some(e=>e.t==='copShot')).toBe(true);expect(reaction(p).panic).toBeGreaterThan(7);});
+
+it('world routing preserves exact clearance at thin props and parked vehicle footprints',()=>{for(const kind of ['building','vehicle']){const{s,p}=fixture();const x=p.x;if(kind==='building')s.buildings=[{x:x+.4,z:p.z,w:.2,d:2,h:2,tint:0}];else s.vehicles=[{id:801,kind:'sedan',x:x+1.3,z:p.z,heading:0,speed:0,color:'#fff',occupied:false}];fire(s,0,{x:p.x+2,y:0,z:p.z});step(s,.05);expect(p.x).toBeLessThan(x);expect(p.dir).toBe(-1);expect(reaction(p).moving).toBeGreaterThan(4);expect(resolveBuildings(s.buildings,{x:p.x,z:p.z},.28)).toBe(false);}});

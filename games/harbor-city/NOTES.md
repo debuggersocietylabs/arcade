@@ -6,7 +6,7 @@ Civilian survivors within 32 metres flee firearm reports (including police), wit
 
 Actual travel speed selects the existing authored adult walk/jog or idle: panic runs at 4.6 m/s with cadence matched to the same 2.9 m/s jog calibration used in Last Sightline. A fallen person's position remains frozen, and fear is cleared for the victim. No new models or animation downloads are needed; the existing MIT adult rigs/actions and visible library credits remain.
 
-Nine new pure regressions and two native-input desktop/touch cases cover alarms, non-events, police reports, death/blast propagation, bounds/recovery, route blocking, moving leg bones, visible travel and saved ammo. The longer mixed driving/shopping/combat/restart flow now also asserts finite crowd state and bounded fear/gait. Full local `CI=1 npm run check` passed typecheck, 344 unit tests, production build and all 57 browser cases (17.7 minutes, no retries). Merge/deployment and live verification remain pending; keep backlog milestones unchecked.
+Ten new pure regressions and two native-input desktop/touch cases cover alarms, non-events, police reports, death/blast propagation, bounds/recovery, route blocking, moving leg bones, visible travel and saved ammo. The longer mixed driving/shopping/combat/restart flow now also asserts finite crowd state and bounded fear/gait. Full local `CI=1 npm run check` passed typecheck, 345 unit tests, production build and all 57 browser cases (17.5 minutes, no retries). Merge/deployment and live verification remain pending; keep backlog milestones unchecked.
 
 Next additions: world/map content growth is due. Crowd separation, transition blends, district navigation and civilian witness calls remain open.
 

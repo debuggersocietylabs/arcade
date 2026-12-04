@@ -22,3 +22,11 @@
 
 ## Remaining work
 - Sidewalk flight is not district navigation or personal-space avoidance. Crowd separation, smoother transitions/turns, larger-obstacle detours, civilian witness calls, phone/conversation activities and broader software-rendering performance remain open. Keep the full world/feature roadmap intact.
+
+## CI recovery — pedestrian collision cost
+
+Auto-merge 47259777661 stopped before browser tests: the unchanged 2,000-step weapon-pickup/respawn test exceeded its existing 5,000 ms limit; 343 other unit cases passed. Local isolated profiling measured 3,802 ms. Pedestrian collision checks were reconstructing each vehicle body per pedestrian and running full facade contact on distant buildings. Reuse body geometry for the crowd, skip crowd collision setup when none are alive, and use a conservative AABB broad phase before the existing exact prop/building checks. The same pickup test then measured 1,821 ms locally; test, step count and timeout are unchanged. A tenth rule regression checks world-level clearance and alternate routing at a thin prop and the actual parked-car footprint. A fresh complete check is required before pushing this recovery.
+
+The required merge waiter returned exit 2 after nine minutes even though the authenticated GitHub run status already showed the unit failure. Follow authenticated CI status while recovering; the source branch remains unmerged. The helper visibility discrepancy is recorded in the global infrastructure backlog, without changing deployment scripts/workflows.
+
+The first optimized full check passed 345 unit cases and 51 browser cases before the execution session was interrupted; it had no complete exit result and was not counted as a pass. Restarted the exact unchanged optimized source: `CI=1 npm run check` completed with exit 0, 345 unit tests and all 57 browser cases (17.5 minutes, no retries). All gameplay/geometry assertions and time budgets remain unchanged. The optimized recovery is now ready for normal branch CI and publication.

@@ -59,9 +59,14 @@ export function stepWorld(s: State, dt: number): void {
   const obstacles = s.vehicles.map((v) => ({ x: v.x, z: v.z, r: VEHICLE_SPECS[v.kind].radius }));
   if (s.mode === 'foot') obstacles.push({ x: s.player.x, z: s.player.z, r: 0.8 });
   stepTraffic(w.traffic, w.rng, dt, obstacles, s.time);
-  const streetCars=[...s.vehicles,...w.traffic,...w.patrol.cars,...w.law.cops.map(v=>({...v,kind:'sedan' as const}))];
-  stepPeds(w.peds.filter(p => w.law.dead[p.id] === undefined), dt, w.rng, streetCars.filter(v=>Math.abs(v.speed)>3).map(v=>({x:v.x,z:v.z,r:5})),point=>
-    resolveBuildings(s.buildings,{...point},.28)||streetCars.some(v=>circleBodyContact(point,.28,bodyOf(v))));
+  const livingPeds=w.peds.filter(p=>w.law.dead[p.id]===undefined);
+  if(livingPeds.length){
+    const streetCars=[...s.vehicles,...w.traffic,...w.patrol.cars,...w.law.cops.map(v=>({...v,kind:'sedan' as const}))];
+    // Reuse body geometry for the whole crowd. Reject distant facades before narrow-phase contact.
+    const streetBodies=streetCars.map(bodyOf);
+    stepPeds(livingPeds,dt,w.rng,streetCars.filter(v=>Math.abs(v.speed)>3).map(v=>({x:v.x,z:v.z,r:5})),point=>
+      s.buildings.some(b=>Math.abs(point.x-b.x)<Math.max(b.w/2,b.radius??0)+.28&&Math.abs(point.z-b.z)<Math.max(b.d/2,b.radius??0)+.28&&resolveBuildings([b],{...point},.28))||streetBodies.some(body=>circleBodyContact(point,.28,body)));
+  }
   stepPatrols(s,dt);
   shoveByTraffic(s, f);
   stepLaw(s, dt);

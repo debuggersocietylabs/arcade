@@ -66,6 +66,7 @@ Tags: `[idea]` new game idea · `[game:<slug>]` work on an existing game · `[bu
 <!-- Add `- [ ] [bug] [game:<slug>] what happens / how to reproduce`. -->
 
 ## Infra
+- [ ] [infra] Check merge-wait CI visibility: on 2026-12-04, npm run wait-merge returned STILL RUNNING after nine minutes although auto-merge 47259777661 had already failed unit validation. Authenticated GitHub status exposed the real result. Preserve the required wait step and use authenticated status when it is inconclusive.
 - [ ] [infra] E2e time grows with every daily game: keep per-game tests short and plan isolation/sharding before the 15-minute CI limit. The 2026-12-04 recovery serializes SwiftShader scenes (335 unit/55 browser cases passed; browser stage 11.4 minutes). Preserve this graphics-resource isolation when adding safe parallelism; timing diagnostics remain open.
 - [ ] [infra] Promote Harbor City's touch overlay (`games/harbor-city/ui.ts`) into a shared module.
 
