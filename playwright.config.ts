@@ -5,6 +5,9 @@ export default defineConfig({
   testMatch: ['tests/e2e/**/*.spec.ts', 'games/**/*.e2e.ts'],
   timeout: 30_000,
   retries: process.env.CI ? 1 : 0,
+  // Concurrent SwiftShader scenes starve frame-based input/UI checks on CI runners.
+  // Keep the complete suite and its assertions; run one browser scene at a time.
+  workers: process.env.CI ? 1 : undefined,
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: { baseURL: 'http://localhost:4173', trace: 'retain-on-failure' },
   webServer: {
