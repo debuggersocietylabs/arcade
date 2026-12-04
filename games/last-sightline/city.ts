@@ -12,6 +12,9 @@ import { litMaterial } from '@shared/engine';
 import { assetUrl } from '@shared/library';
 import { loadModel } from '@shared/models';
 import { PURSUIT_COVER } from './reactions';
+import {CITY_BUILDINGS,ESCAPE_SIGNS} from './city-layout';
+import {clonePlacedPart,instantiateFittedModel} from '../harbor-city/model-placement';
+import {FOOTPRINTS} from '../harbor-city/collision';
 import { modelBounds, thinInstanceModel } from '../harbor-city/art';
 import { createSkyDome } from '../harbor-city/skydome';
 import { lightingAt } from '../harbor-city/daynight';
@@ -23,12 +26,7 @@ const DAYLIGHT = 16.4;
 export const cameraSpot = new Vector3(-3.1, 14.5, -16.5);
 export const streetFocus = new Vector3(0.8, 2.8, 13);
 
-const buildings = [
-  ['mall', -25, 11, 0.42, 0.08], ['public', 28, 14, 0.48, -0.05], ['residential', -28, 35, 0.82, 0],
-  ['classic', 29, 42, 0.84, 0.14], ['art-deco', -18, 58, 0.85, -0.14], ['modern-1', 3, 50, 1, 0.2],
-  ['modern-4', 19, 76, 1, -0.16], ['flatiron', -42, 72, 0.64, 0.28], ['modern-5', 49, 79, 0.88, -0.11],
-  ['residential', 1, 43, 0.6, 0], ['mall', -39, 5, 0.74, 0],
-] as const;
+
 
 export async function createCity(scene: Scene, low: boolean) {
   scene.fogMode = Scene.FOGMODE_LINEAR;
@@ -57,7 +55,7 @@ export async function createCity(scene: Scene, low: boolean) {
     if (!low) m.bumpTexture = texture(`textures/${folder}/normal.jpg`, u, v);
     return m;
   };
-  const road = surface('worn asphalt', 'road-asphalt-worn', '#93959b', 15, 16);
+  const road = surface('worn asphalt', 'road-asphalt-worn', '#93959b', 27, 23);
   const paving = surface('paving', 'sidewalk-paving', '#c7bbb0', 12, 2);
   const plaza = surface('plaza tile', 'sidewalk-paving', '#b1b4b9', 8, 4);
   const concrete = surface('rooftop concrete', 'concrete', '#b7b7b3', 4, 2);
@@ -72,8 +70,8 @@ export async function createCity(scene: Scene, low: boolean) {
     mesh.material = material;
     return mesh;
   };
-  const asphalt = MeshBuilder.CreateGround('Harbor City asphalt', { width: 127, height: 135 }, scene);
-  asphalt.position.z = 38;
+  const asphalt = MeshBuilder.CreateGround('Harbor City asphalt', { width: 230, height: 190 }, scene);
+  asphalt.position.z = 55;
   asphalt.material = road;
   slab('near sidewalk', 0, 0, -2.5, 79, 0.22, 5, paving);
   slab('far sidewalk', 0, 0, 14.7, 79, 0.22, 5.3, paving);
@@ -109,16 +107,13 @@ export async function createCity(scene: Scene, low: boolean) {
   pack.addAllToScene();
   const roots = new Map(pack.transformNodes.filter(n => n.name.startsWith('tower-')).map(n => [n.name.slice(6), n]));
   for (const node of roots.values()) node.setEnabled(false);
-  for (const [model, x, z, scale, yaw] of buildings) {
+  const placedBuildings:{model:string;x:number;z:number;node:TransformNode}[]=[];
+  for (const [model, x, z, scale, yaw] of CITY_BUILDINGS) {
     if(low&&Math.hypot(x-cameraSpot.x,z-cameraSpot.z)>90)continue;
-    const copy = roots.get(model)?.clone(`rooftop-${model}-${x}`, null);
-    if (!copy) continue;
-    copy.setEnabled(true);
-    copy.getChildMeshes().forEach(mesh => { mesh.setEnabled(true); mesh.isPickable = false; });
-    copy.position.set(x, 0, z);
-    copy.rotationQuaternion = null;
-    copy.rotation.set(0, yaw, 0);
-    copy.scaling.setAll(scale);
+    const source=roots.get(model);if(!source)continue;
+    const copy=clonePlacedPart(source,scene,`rooftop-${model}-${x}`,x,z,yaw,scale);
+    placedBuildings.push({model,x,z,node:copy});
+    copy.getChildMeshes().forEach(mesh => { mesh.isPickable = false; });
     copy.freezeWorldMatrix();copy.getChildMeshes().forEach(mesh=>mesh.freezeWorldMatrix());
   }
   const placements = (xs: number[], z: number, y = 0.11) => xs.map(x => Matrix.Translation(x, y, z));
@@ -137,19 +132,25 @@ export async function createCity(scene: Scene, low: boolean) {
   thinInstanceModel(bin, scene, placements([-11.8, 12], 24.6));
   thinInstanceModel(roof, scene, [Matrix.Scaling(3.2, 3.2, 3.2).multiply(Matrix.Translation(-10, 13.5, -23.3))]);
 
-  function car(container: AssetContainer, name: string, x: number, z: number, direction: number, speed: number) {
-    const root = new TransformNode(name, scene);
-    const body = new TransformNode(`${name}-body`, scene);
-    body.parent = root;
-    for (const node of container.instantiateModelsToScene().rootNodes) node.parent = body;
-    body.rotation.y = -Math.PI / 2;
+  function car(container: AssetContainer, name: string, x: number, z: number, direction: number, speed: number,kind:'sedan'|'taxi') {
+    const spec=FOOTPRINTS[kind];
+    const root=instantiateFittedModel(container,scene,name,Math.PI/2,spec.halfWidth*2,spec.halfLength*2);
     root.rotation.y = direction * Math.PI / 2;
     root.position.set(x, 0.04, z);
-    return { root, x, direction, speed };
+    return { root, x, direction, speed,kind,length:spec.halfLength*2,width:spec.halfWidth*2 };
   }
-  const cars = [car(sedan, 'eastbound sedan', -13, 2.9, 1, 5.6),
-    car(taxi, 'westbound taxi', 12, 9.0, -1, 4.6), car(sedan, 'far traffic', 29, 9.0, -1, 4.6),
-    car(taxi, 'parked taxi', -13, 11.3, -1, 0)];
+  const cars = [car(sedan, 'eastbound sedan', -13, 2.9, 1, 5.6,'sedan'),
+    car(taxi, 'westbound taxi', 12, 9.0, -1, 4.6,'taxi'), car(sedan, 'far traffic', 29, 9.0, -1, 4.6,'sedan'),
+    car(taxi, 'parked taxi', -13, 11.3, -1, 0,'taxi')];
+
+  const signPost=litMaterial(scene,'alley sign steel','#39434a',.2);
+  for(const sign of ESCAPE_SIGNS){
+    const post=MeshBuilder.CreateCylinder('alley sign post',{height:2.9,diameter:.07,tessellation:8},scene);post.position.set(sign.x,1.45,sign.z);post.material=signPost;
+    const tex=new DynamicTexture(sign.label,{width:256,height:64},scene,false),ctx=tex.getContext();ctx.fillStyle='#203c3b';ctx.fillRect(0,0,256,64);ctx.strokeStyle='#d6dfd7';ctx.lineWidth=3;ctx.strokeRect(4,4,248,56);ctx.font='bold 23px sans-serif';(ctx as CanvasRenderingContext2D).textAlign='center';ctx.fillStyle='#eef0df';ctx.fillText(sign.label,128,40);tex.update();
+    const mat=litMaterial(scene,sign.label,'#ffffff',.1);mat.diffuseTexture=tex;mat.backFaceCulling=false;
+    const plate=MeshBuilder.CreatePlane(sign.label,{width:2.4,height:.6},scene);plate.position.set(sign.x,2.6,sign.z);plate.material=mat;
+  }
+  const buildingBounds=placedBuildings.map(({model,x,z,node})=>{const b=node.getHierarchyBoundingVectors(true);return{model,x,z,min:b.min.asArray(),max:b.max.asArray()};});
 
   const shadowTexture = new DynamicTexture('contact shadow', 64, scene, false);
   const context = shadowTexture.getContext();
@@ -166,6 +167,7 @@ export async function createCity(scene: Scene, low: boolean) {
   shadowMaterial.disableLighting = true;
 
   return {
+    bounds(){return{buildings:buildingBounds,cars:cars.map(c=>{const b=c.root.getHierarchyBoundingVectors(true);return{kind:c.kind,length:c.length,width:c.width,min:b.min.asArray(),max:b.max.asArray()};})};},
     shadow(name: string) {
       const mesh = MeshBuilder.CreateGround(name, { width: 1.2, height: 0.8 }, scene);
       mesh.material = shadowMaterial;

@@ -1,3 +1,4 @@
+import{newEscapePlan,armEscape,chooseEscape,escapePosition}from'./evasion';
 import {createEncounter,advanceEncounter,downSuspect,escapeSuspect,HOSTILE_SLOTS,type Encounter} from './encounter';
 import {setLoadingMessage} from './loading';
 import { panScopedAim, UNSCOPED_FOV, SCOPED_FOV } from './scope-aim';
@@ -35,7 +36,8 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
   const root = canvas.parentElement!;
   const audio = createAudio();
   const credits = addCreditsLink(root);
-  const quality = new URLSearchParams(location.search).get('quality');
+  const params=new URLSearchParams(location.search);
+  const quality = params.get('quality');
   const low = quality === 'low' || (quality !== 'high' && /swiftshader|llvmpipe|software/i.test(String(engine.getGlInfo().renderer)));
   if (low) engine.setHardwareScalingLevel(Math.max(2, engine.getHardwareScalingLevel()));
   const scene = createScene(engine, '#9fd0ff');
@@ -64,7 +66,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     <div class="ow-card">
       <p class="ow-kicker">HARBOR CITY · ROOFTOP</p>
       <h1>Last Sightline</h1>
-      <p>Armed suspects are fleeing through the plaza. Stop them before they reach the alleys, or play an endless pursuit. Keep the crowd safe. Shots alert suspects to take cover and make nearby civilians flee.</p>
+      <p>Armed suspects are fleeing through the plaza. Stop them before they reach the alleys, or play an endless pursuit. Keep the crowd safe. Shots alert suspects to take cover and make nearby civilians flee. Nearby impacts can make a suspect switch escape alleys after cover.</p>
       <p class="ow-result" role="status"></p>
       <label class="ow-setting">Pursuit length <select aria-label="Pursuit length"><option value="2">2 suspects · classic</option><option value="4" selected>4 suspects</option><option value="6">6 suspects</option><option value="10">10 suspects</option><option value="endless">Endless · keep spawning</option></select></label><p class="ow-mode-help">Four suspects in staggered groups. Three civilian casualties end a run.</p><div class="ow-missions" aria-label="Missions"></div>
       <span class="ow-wallet" hidden></span>
@@ -108,7 +110,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     marker.setAttribute('aria-label', kind === 'hostile' ? 'Hostile target' : 'Civilian target');
     marker.textContent = markerText[kind];
     markers.append(marker);
-    return { actor, person, shadow, marker, kind, weapon, reaction:newReaction(kind==='hostile'?0:(index-HOSTILE_SLOTS)*6.7), covered:false, trail:[] as MarkerStamp[], downAt: -1, x: 0, y: 0, top: 0, bottom: 0, cooldown: 0, respawns: 0, active: false };
+    return { actor, person, shadow, marker, kind, weapon, reaction:newReaction(kind==='hostile'?0:(index-HOSTILE_SLOTS)*6.7),escape:newEscapePlan(), covered:false, trail:[] as MarkerStamp[], downAt: -1, x: 0, y: 0, top: 0, bottom: 0, cooldown: 0, respawns: 0, active: false };
   });
 
   let run: Run | undefined;
@@ -206,7 +208,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     for (const actor of actors) {
       actor.cooldown = 0; actor.downAt = -1; actor.person.play(actor.kind === 'hostile' ? 'run' : 'walk', actor.kind === 'hostile' ? escapeSpeed / 2.9 : (0.85 + (actors.indexOf(actor) % 4) * 0.1) / 1.6);
       actor.respawns = 0;
-      actor.reaction=newReaction(actor.kind==='hostile'?0:(actors.indexOf(actor)-HOSTILE_SLOTS)*6.7);actor.covered=false;actor.trail=[];
+      actor.escape=newEscapePlan();actor.reaction=newReaction(actor.kind==='hostile'?0:(actors.indexOf(actor)-HOSTILE_SLOTS)*6.7);actor.covered=false;actor.trail=[];
     }
     zoomed = false; zoomHeld = false; applyZoom();
     statusClock = 1;
@@ -246,6 +248,8 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
 
   function projectBounds(a: (typeof actors)[number], transform: Matrix) {
     const project = (y: number) => Vector3.Project(a.actor.position.add(new Vector3(0, y, 0)), identity, transform, viewport);
+    const slot=a.kind==='hostile'?encounter?.slots[actors.indexOf(a)]:undefined;
+    if(a.downAt>=0||!a.actor.isEnabled()||(a.kind==='hostile'&&encounter&&slot?.phase!=='active')){a.active=false;return;}
     const headHeight=a.reaction.coverTime>0?1.05:1.85;
     const head = project(headHeight);
     a.covered=!!coverIntersection(camera.position,a.actor.position.add(new Vector3(0,headHeight,0)));
@@ -281,7 +285,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     }
     const destination = cover ? new Vector3(cover.x,cover.y,cover.z) : endpoint;
     lastShot={blocked:!!cover,point:destination.asArray(),marked:!!intent};
-    for(const a of actors)if(a.downAt<0)alertReaction(a.reaction,a.kind,Math.hypot(a.actor.position.x-destination.x,a.actor.position.z-destination.z));
+    for(const [index,a] of actors.entries())if(a.downAt<0&&a.actor.isEnabled()){const distance=Math.hypot(a.actor.position.x-destination.x,a.actor.position.z-destination.z);alertReaction(a.reaction,a.kind,distance);if(a.kind==='hostile')armEscape(a.escape,index%2,a.reaction.distance,distance);}
     const direction = destination.subtract(camera.position).normalize();
     const origin = camera.position.add(direction.scale(1.4)).add(camera.getDirection(Vector3.Right()).scale(0.18)).add(new Vector3(0, -0.14, 0));
     effects.fire(origin,destination,hit?'flesh':destination.y<.4?'ground':cover?'concrete':'metal',destination.y<.4?Vector3.Up():new Vector3(0,0,-1));
@@ -348,7 +352,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
       const cooldown = run.cooldown;
       advance(run, elapsed);
       for(const index of advanceEncounter(encounter!,elapsed)){
-        const a=actors[index]!;a.downAt=-1;a.cooldown=0;a.respawns=encounter!.slots[index]!.generation-1;a.reaction=newReaction();a.trail=[];a.covered=false;
+        const a=actors[index]!;a.downAt=-1;a.cooldown=0;a.respawns=encounter!.slots[index]!.generation-1;a.reaction=newReaction();a.escape=newEscapePlan();a.trail=[];a.covered=false;
       }
       run.cooldown = Math.max(0, cooldown - elapsed);
       if (run.phase !== 'active') finish();
@@ -382,7 +386,8 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
       const speed=a.kind==='hostile'?escapeSpeed:0.85+(i%4)*.1;
       if(active)advanceReaction(a.reaction,elapsed,speed,a.kind==='hostile'?PURSUIT_COVER[i%2]!.at:undefined);
       const distance=run?a.reaction.distance:(a.kind==='hostile'?time*speed:(i-HOSTILE_SLOTS)*6.7+time*speed);
-      const position = along(path, distance);
+      if(active&&a.kind==='hostile')chooseEscape(a.escape,i%2,a.reaction);
+      const position = a.kind==='hostile'?escapePosition(i%2,distance,a.escape):along(path,distance);
       const crouched=a.reaction.coverTime>0;
       const fleeing=a.kind==='hostile'||a.reaction.panic>0;
       a.person.play(crouched?'crouch_idle':fleeing?'run':'walk',crouched?1:fleeing?(a.kind==='hostile'?speed:speed*3)/2.9:speed/1.6);
@@ -427,7 +432,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
       hud.dispose();
     },
     getState() {
-      return { encounter:encounter&&{goal:encounter.goal,spawned:encounter.spawned,escaped:encounter.escaped,slots:encounter.slots.map(s=>({...s}))}, frameSeconds, lastShot, crowd:actors.map((a,id)=>({id,kind:a.kind,down:a.downAt>=0,covered:a.covered,animation:a.person.current,world:{x:a.actor.position.x,z:a.actor.position.z},reaction:{...a.reaction},weapon:a.weapon?.state()})), sightDirection: aimRay(aim.x, aim.y).direction.asArray(), aim: { ...aim }, camera: { pitch: camera.rotation.x, yaw: camera.rotation.y, position: camera.position.asArray() }, effects: effects.state(), zoomed: zoomed || zoomHeld, shotCount, shotVisible: shotLife > 0, fallen: actors.filter(a => a.downAt >= 0).map(a => ({kind:a.kind, x:a.actor.position.x,z:a.actor.position.z, tilt:a.actor.rotation.x, hipHeight:a.person.root.getChildTransformNodes(false).find(n=>n.name==='Bip01_Pelvis')?.getAbsolutePosition().y})), phase: run?.phase ?? 'menu', run: run && { ...run }, credits: profile.credits, equipped: profile.equipped,
+      return { city:params.has('inspect')?city.bounds():undefined,encounter:encounter&&{goal:encounter.goal,spawned:encounter.spawned,escaped:encounter.escaped,slots:encounter.slots.map(s=>({...s}))}, frameSeconds, lastShot, crowd:actors.map((a,id)=>({id,kind:a.kind,down:a.downAt>=0,covered:a.covered,animation:a.person.current,world:{x:a.actor.position.x,z:a.actor.position.z},reaction:{...a.reaction},escape:a.kind==='hostile'?{...a.escape}:undefined,weapon:a.weapon?.state()})), sightDirection: aimRay(aim.x, aim.y).direction.asArray(), aim: { ...aim }, camera: { pitch: camera.rotation.x, yaw: camera.rotation.y, position: camera.position.asArray() }, effects: effects.state(), zoomed: zoomed || zoomHeld, shotCount, shotVisible: shotLife > 0, fallen: actors.filter(a => a.downAt >= 0).map(a => ({kind:a.kind, x:a.actor.position.x,z:a.actor.position.z, tilt:a.actor.rotation.x, hipHeight:a.person.root.getChildTransformNodes(false).find(n=>n.name==='Bip01_Pelvis')?.getAbsolutePosition().y})), phase: run?.phase ?? 'menu', run: run && { ...run }, credits: profile.credits, equipped: profile.equipped,
         actors: actors.filter(a => a.active).map(({ kind, x, y, top, bottom, covered, actor, person }) => ({ kind, x, y, top, bottom, covered, world: { x: actor.position.x, z: actor.position.z }, animation: person.current, pose: person.root.getChildTransformNodes(false).find(n => n.name === 'Bip01_R_Calf')?.rotationQuaternion?.asArray() })) };
     },
   };

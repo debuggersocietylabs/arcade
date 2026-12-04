@@ -1,5 +1,11 @@
 # Last Sightline backlog
 
+## Current additions milestone — 2026-12-04
+
+- [ ] **[add] Adaptive escape alleys:** nearby impacts can change a suspect’s exit after its existing finite cover pause. Join paths continuously, retain hittable moving actors/falls, reset on restart and pooled arrivals, and add two labelled functional alleys within the current rooftop scene. Implemented; full validation and public release pending.
+- [ ] **[fix] Invisible waiting suspects:** reject unspawned/disabled pooled actors during projection and shot picking. Reproduced and fixed locally; full validation and public release pending.
+
+
 ## Verified scope and impact corrections — 2026-12-03
 
 Verified on the public deployment at `93cb901e5f3aad6dc4cdf13708df27c5683a113c`; Pages run 47248842459 succeeded. Full validation passed 335 unit tests and 55 Chromium cases. Live HTML module hashes matched the tested build, and native-input flows passed without runtime errors.
