@@ -183,3 +183,10 @@ A first full-check attempt passed all369 units but the pre-existing V-aim visibi
 
 
 Final local 2026-12-05 gate passed: typecheck, 370 unit tests, production build and all 65 browser cases (22.0 minutes; zero retries). Both clearance and frame-independent aim-feedback regressions are included. Deployment and live verification remain pending; broader navigation, portrait HUD overlap and visual/performance audits stay open.
+
+
+## Public release — 2026-12-05
+
+Merged source `6f4e4698717850c6f6fce0aa0693727704a3cada`. Pages run [47468133221](https://github.com/debuggersocietylabs/arcade/actions/runs/47468133221) succeeded, including all 370 unit / 65 browser cases (browser phase 14.5 minutes, no retries). The native public checks used `https://debuggersocietylabs.github.io/arcade/games/harbor-city/` with the release SHA query and asserted live module `harbor-city-BtoQGtb3.js` on each boot. All four passed without retries (1.9 minutes): paused-frame V/double-click/touch feedback, desktop parking/free-door emergence/no overlap/stable heading/visible gunfire damage/save reload, and native-touch entry/exit/aim. Inspected both retained screenshots. No runtime errors were recorded.
+
+Only these two verified milestones are checked off. Crowded route planning, authored seat/door transitions, the portrait job/wanted-banner overlap, low-quality cruiser-front appearance and broader performance work remain open. No new assets, features, deployment changes or other-game edits were made.

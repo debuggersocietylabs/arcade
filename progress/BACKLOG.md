@@ -9,7 +9,7 @@ Tags: `[idea]` new game idea · `[game:<slug>]` work on an existing game · `[bu
 - [ ] [bug] [game:snowdrift-shift] Duplicate CI 47241731979 observed the unchanged startup-position assertion at -2.23783344 versus > -2. Reproduce with deterministic input timing before altering rules or expectations.
 
 ## Harbor City fixing session — 2026-12-05
-- [ ] [game:harbor-city] Publish physical cruiser/parked-car/wall clearance, stable deployed headings and blocked-door crew paths after rule/browser/full-suite and public verification. Broader navigation and authored exit transitions remain open.
+- [x] [game:harbor-city] Published physical cruiser/parked-car/wall clearance, stable deployed headings, blocked-door crew paths and immediate aim feedback in `6f4e469`. Full 370-unit/65-browser gates and four public desktop/touch cases passed; Pages 47468133221 succeeded. Broader navigation and authored exit transitions remain open.
 
 ## Active follow-ups — 2026-12-04
 - [x] [game:harbor-city] Published the user-requested pedestrian-equivalent officer run-over fix with stationary authored falls.
