@@ -168,3 +168,18 @@ Full combined `CI=1 npm run check` passed: typecheck, 358 unit cases, production
 ### Public verification · 2026-12-04
 
 Release `45a41378e6e089ad37838532b40a22744f3e68b0` merged to main and deployed through successful Pages run 47316749414. The complete local suite passed 360 unit and 61 browser tests; public HTML module hashes matched the tested build. Live native vehicle acceleration ran over an officer, raised wanted heat, and left a fixed authored fallen body (hip 0.26 m). No runtime errors. Module `harbor-city-irtDjED_.js`.
+
+
+## 2026-12-05 · Police clearance repair (under validation)
+
+Responding cruisers now resolve against building/facade/round-prop geometry and other vehicles with the same oriented sedan footprint as their visible models. Parked civilian vehicles retain their position. Deployed cruisers keep their heading instead of rotating under their exiting crew. Driver ramming and existing damage/heat rules are retained. Whole door paths are checked against buildings, street furniture and other vehicles; each officer ignores only their own cruiser while emerging. Obstructed doors wait, and an interrupted exit pauses without firing until clear. No new features, art, controls or save-schema changes.
+
+Seven rule regressions failed on unchanged main; nine focused rules now pass, including physical side/nose clearance, parked cars, frozen headings, one/both blocked doors, obstruction during exit, thin path props and convex/circular geometry. Native desktop and touch cases reproduced the two-officer clipping error on the public baseline; traces were retained. The new desktop flow confirms the car and officer stay outside a parked car, walks the player out of cover, verifies officer gunfire reduces health, and retains ammo across reload. Its first draft incorrectly expected damage behind cover; touch also had a wrong selector. Both fixtures were corrected with their behavior assertions retained. Full suite and public verification pending.
+
+Broader police detours and authored seat/door animations remain incomplete; do not treat clearance as a full navigation overhaul. Low-end render profiling remains open. Existing wanted persistence, cruiser crew gunfire, run-over falls, long mixed free roam, stores, ownership, death/restart and touch regressions remain required.
+
+
+A first full-check attempt passed all369 units but the pre-existing V-aim visibility case failed twice before police activity, so that attempt was stopped and was not green. A separate native keyboard/touch repro against unchanged public main confirms the underlying presentation gap: while frame delivery is paused, logical aim immediately becomes true but the reticle data attribute and aim button remain false. Keyboard, double-click hold/release and touch toggle now refresh stance feedback synchronously; the normal loop still owns cover/shot geometry. Existing pure input rules and all original V/shot/pose/save assertions are retained. Two additional native browser regressions cover the no-render interval. Final validation remains pending.
+
+
+Final local 2026-12-05 gate passed: typecheck, 370 unit tests, production build and all 65 browser cases (22.0 minutes; zero retries). Both clearance and frame-independent aim-feedback regressions are included. Deployment and live verification remain pending; broader navigation, portrait HUD overlap and visual/performance audits stay open.

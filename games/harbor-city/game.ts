@@ -605,7 +605,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     else if ((e.code === 'Digit1' || e.code === 'Digit2') && !e.repeat && state.mode === 'driving') buy(e.code === 'Digit1' ? 'engine' : 'tires');
     else if (/^Digit[1-4]$/.test(e.code) && !e.repeat) switchWeapon(state.world.law, WEAPON_ORDER[Number(e.code.slice(5)) - 1]!);
     else if (e.code === 'KeyQ' && !e.repeat) cycleWeapon(state.world.law, 1);
-    else if (e.code === 'KeyV' && !e.repeat) { dismissIntro(); positionCamera(0,{throttle:0,steer:0}); }
+    else if (e.code === 'KeyV' && !e.repeat) { dismissIntro(); positionCamera(0,{throttle:0,steer:0}); refreshAimFeedback(); }
     else if (e.code === 'KeyX') { fireHeld = true; if(!e.repeat)triggerShot(); }
     else if (e.code === 'Space') { spaceHeld = true; if(!e.repeat && !deathScreen)triggerShot(); }
     else if (e.code === 'KeyR' && !e.repeat) startReload(state.world.law);
@@ -810,7 +810,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   let camHeading = 0;
   let aimPitch = 0.12;
   const isAiming = () => aimHeld(footInput) && state.mode === 'foot' && !deathScreen && state.world.law.weapon !== 'bat';
-  const aimView = createAimView(canvas.parentElement!, ui.touchEnabled, () => { footInput.aimToggle = !footInput.aimToggle; dismissIntro(); canvas.focus(); positionCamera(0,{throttle:0,steer:0}); });
+  const aimView = createAimView(canvas.parentElement!, ui.touchEnabled, () => { footInput.aimToggle = !footInput.aimToggle; dismissIntro(); canvas.focus(); positionCamera(0,{throttle:0,steer:0}); refreshAimFeedback(); });
   const chest = playerRoot.getChildTransformNodes(false).find(n => /Spine2$/i.test(n.name));
   let chestBase: Quaternion | undefined;
   scene.onBeforeAnimationsObservable.add(() => { if(chestBase && chest?.rotationQuaternion)chest.rotationQuaternion.copyFrom(chestBase);chestBase=undefined; });
@@ -824,6 +824,11 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     chest.rotationQuaternion.copyFrom(delta.multiply(chestBase));
   });
   let aimInfo: ReturnType<typeof aimFromCamera> | null = null;
+  // Input feedback must not wait behind a slow WebGL frame. Geometry still updates in the loop.
+  function refreshAimFeedback() {
+    const law=state.world.law,nearYard=Math.hypot(state.player.x-TRAINING_YARD.x,state.player.z-TRAINING_YARD.z)<35;
+    aimView.update(isAiming(),state.mode!=='foot'||deathScreen||law.weapon==='bat',!!aimInfo?.blocked,nearYard?state.targetHits.reduce((a,b)=>a+b,0):null);
+  }
   let lastShot: {hit:string;point:number[]}|null = null;
   const aimingPoint = () => {
     camera.getViewMatrix(true);camera.getProjectionMatrix(true);
@@ -842,7 +847,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   const onDown = (e: PointerEvent) => {
     if (e.pointerType !== 'touch' && e.button !== 0) return;
     dragId = e.pointerId; lastPX = e.clientX; lastPY = e.clientY;if(e.pointerType!=='touch')pressAimPointer(footInput,performance.now(),e.clientX,e.clientY);
-    if (e.pointerType !== 'touch' && state.mode === 'foot' && !deathScreen) { dismissIntro(); canvas.focus(); positionCamera(0, {throttle:0,steer:0}); }
+    if (e.pointerType !== 'touch' && state.mode === 'foot' && !deathScreen) { dismissIntro(); canvas.focus(); positionCamera(0, {throttle:0,steer:0}); refreshAimFeedback(); }
   };
   const onMove = (e: PointerEvent) => {
     if (e.pointerId !== dragId) return;
@@ -851,7 +856,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     else { if(state.mode==='foot')camHeading+=dx*0.008;else orbitYaw+=dx*0.008;orbitLift=Math.max(-0.15,Math.min(0.55,orbitLift-dy*0.006)); }
     orbitIdle=0;
   };
-  const onUp = (e: PointerEvent) => { if(e.pointerId===dragId){dragId=-1;releaseAimPointer(footInput);positionCamera(0,{throttle:0,steer:0});} };
+  const onUp = (e: PointerEvent) => { if(e.pointerId===dragId){dragId=-1;releaseAimPointer(footInput);positionCamera(0,{throttle:0,steer:0});refreshAimFeedback();} };
   canvas.addEventListener('pointerdown', onDown);
   window.addEventListener('pointermove', onMove);
   window.addEventListener('pointerup', onUp);
@@ -924,8 +929,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     aimInfo = state.mode==='foot'&&!deathScreen&&state.world.law.weapon!=='bat' ? aimingPoint() : null;
     if (isAiming() && aimInfo && !aimInfo.cameraBlocked) state.player.heading = Math.atan2(aimInfo.point.x-state.player.x,aimInfo.point.z-state.player.z);
     const w = state.world;
-    const nearYard = Math.hypot(state.player.x-TRAINING_YARD.x,state.player.z-TRAINING_YARD.z)<35;
-    aimView.update(isAiming(),state.mode!=='foot'||deathScreen||w.law.weapon==='bat',!!aimInfo?.blocked,nearYard?state.targetHits.reduce((a,b)=>a+b,0):null);
+    refreshAimFeedback();
     trainingView.update(frameSeconds);
     if (!deathScreen && !aimInfo?.cameraBlocked && (fireHeld || (state.mode === 'foot' && spaceHeld))) { dismissIntro(); fire(state, state.player.heading, aimInfo?.point); }
     for (const ev of w.law.events) {
@@ -1282,7 +1286,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
         spots: state.world.missions.spots.map((s) => ({ x: s.x, z: s.z, kind: s.kind })),
         rain: state.world.rain, muted: audio.muted(), shop: { x: state.world.shop.x, z: state.world.shop.z },
         paintedCars: Object.keys(save.paint).length, upgrades: state.upgrades, garage: { x: state.world.garage.x, z: state.world.garage.z },
-        scenery:params.has('inspect')?state.scenery:[],rendered:params.has('inspect')?{vehicles:state.vehicles.flatMap(v=>{const view=carViews.get(v.id);if(!view)return[];const b=view.holder.getHierarchyBoundingVectors(true,m=>!m.name.endsWith('_blob'));return[{id:v.id,min:b.min.asArray(),max:b.max.asArray()}];}),cops:lawView.vehicleBounds(),towers:state.towers.flatMap((t,i)=>{const n=scene.getTransformNodeByName(`tower${i}-placement`);if(!n)return[];const b=n.getHierarchyBoundingVectors(true);return[{model:t.model,x:t.x,z:t.z,min:b.min.asArray(),max:b.max.asArray()}];}),officers:officerActors.map((a,i)=>{const o=[...state.world.law.officers,...state.world.patrol.officers][i];return{id:o?.id,x:o?.x,z:o?.z,hp:o?.hp,visible:a.root.isEnabled(),animation:a.current,hipHeight:a.root.getChildTransformNodes(false).find(n=>n.name==='Bip01_Pelvis')?.getAbsolutePosition().y};})}:null, running:footInput.running, deathElapsed, deathScreen, law: { heat: state.world.law.heat, stars: starsNow(state.world.law), health: state.world.law.health, armor: state.world.law.armor, weapon: state.world.law.weapon, cooldown: state.world.law.cooldown, reload: state.world.law.reload, owned: { ...state.world.law.owned }, ammo: state.world.law.ammo, reserve: state.world.law.reserve, cops: state.world.law.cops.map((q) => ({ x: q.x, z: q.z, hp: q.hp,crewDeployed:q.crewDeployed })), officers: state.world.law.officers.map((q) => ({ x: q.x, z: q.z, hp: q.hp,vehicleId:q.vehicleId,exitTime:q.exitTime })), kills: state.world.law.kills, busted: state.world.law.busted, wasted: state.world.law.wasted },
+        scenery:params.has('inspect')?state.scenery:[],rendered:params.has('inspect')?{vehicles:state.vehicles.flatMap(v=>{const view=carViews.get(v.id);if(!view)return[];const b=view.holder.getHierarchyBoundingVectors(true,m=>!m.name.endsWith('_blob'));return[{id:v.id,min:b.min.asArray(),max:b.max.asArray()}];}),cops:lawView.vehicleBounds(),towers:state.towers.flatMap((t,i)=>{const n=scene.getTransformNodeByName(`tower${i}-placement`);if(!n)return[];const b=n.getHierarchyBoundingVectors(true);return[{model:t.model,x:t.x,z:t.z,min:b.min.asArray(),max:b.max.asArray()}];}),officers:officerActors.map((a,i)=>{const o=[...state.world.law.officers,...state.world.patrol.officers][i];return{id:o?.id,x:o?.x,z:o?.z,hp:o?.hp,visible:a.root.isEnabled(),animation:a.current,hipHeight:a.root.getChildTransformNodes(false).find(n=>n.name==='Bip01_Pelvis')?.getAbsolutePosition().y};})}:null, running:footInput.running, deathElapsed, deathScreen, law: { heat: state.world.law.heat, stars: starsNow(state.world.law), health: state.world.law.health, armor: state.world.law.armor, weapon: state.world.law.weapon, cooldown: state.world.law.cooldown, reload: state.world.law.reload, owned: { ...state.world.law.owned }, ammo: state.world.law.ammo, reserve: state.world.law.reserve, cops: state.world.law.cops.map((q) => ({ id:q.id,x: q.x, z: q.z,heading:q.heading,speed:q.speed, hp: q.hp,crewDeployed:q.crewDeployed })), officers: state.world.law.officers.map((q) => ({ x: q.x, z: q.z, hp: q.hp,vehicleId:q.vehicleId,exitTime:q.exitTime })), kills: state.world.law.kills, busted: state.world.law.busted, wasted: state.world.law.wasted },
         heldWeapon: lawView.weaponState(),
         rider: { calf: playerRoot.getChildTransformNodes(false).find(n=>n.name==='Bip01_R_Calf')?.rotationQuaternion?.asArray(), visible: playerRoot.isEnabled(), animation: player.current, hipHeight: playerRoot.getChildTransformNodes(false).find(n=>n.name==='Bip01_Pelvis')?.getAbsolutePosition().y, x: playerRoot.position.x, z: playerRoot.position.z },
         fallenPeds: state.world.peds.slice(0, peds.length).flatMap((q, i) => state.world.law.dead[q.id] === undefined ? [] : [{id:q.id,x:q.x,z:q.z,tilt:peds[i]!.root.rotation.x}]),

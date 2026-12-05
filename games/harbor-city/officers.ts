@@ -1,4 +1,5 @@
-import {circleBodyContact,type Body} from './collision';
+import{policeExitClear,type PoliceSolid}from'./police-clearance';
+import {circleBodyContact} from './collision';
 // Police officers on foot (pure): spawn near a wanted player at 1+ stars, run at them, stop at range and shoot.
 import type { Rng } from '@shared/rng';
 import { resolveBuildings, type Building } from './logic';
@@ -15,7 +16,7 @@ export const officerTarget = (stars: number) => [0, 2, 4, 6, 10, 12][Math.min(5,
 
 export interface OfficerCtx {
   buildings: Building[];
-  solids?:Body[];
+  solids?:PoliceSolid[];
   time: number;
   rng: Rng;
   /** Player (or their car) position; `inCar` softens the damage. */
@@ -46,7 +47,8 @@ export function stepOfficers(list: Officer[], dt: number, c: OfficerCtx): void {
   for (let i = list.length - 1; i >= 0; i--) {
     const o = list[i]!;
     if (o.hp <= 0) { if (c.time - o.downAt > OFFICER_LINGER) list.splice(i, 1); continue; }
-    if((o.exitTime??0)>0){const left=o.exitTime!;const k=Math.min(1,dt/left);o.x+=(o.exitX!-o.x)*k;o.z+=(o.exitZ!-o.z)*k;o.exitTime=Math.max(0,left-dt);o.moving=true;continue;}
+    if(c.stars<1&&Math.hypot(c.tx-o.x,c.tz-o.z)>40){list.splice(i,1);continue;}
+    if((o.exitTime??0)>0){if(!policeExitClear(o,{x:o.exitX!,z:o.exitZ!},c.buildings,c.solids??[],o.vehicleId,OFFICER_RADIUS)){o.moving=false;continue;}const left=o.exitTime!;const k=Math.min(1,dt/left);o.x+=(o.exitX!-o.x)*k;o.z+=(o.exitZ!-o.z)*k;o.exitTime=Math.max(0,left-dt);o.moving=true;continue;}
     const dx = c.tx - o.x, dz = c.tz - o.z, d = Math.hypot(dx, dz);
     if(c.stars<1){o.moving=false;if(d>40)list.splice(i,1);continue;}
     o.heading = Math.atan2(dx, dz);

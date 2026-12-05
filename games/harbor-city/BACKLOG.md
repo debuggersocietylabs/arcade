@@ -1,5 +1,13 @@
 # Harbor City backlog
 
+## Police clearance fixes — 2026-12-05
+
+- [ ] **[fix] Cruiser and crew clearance:** replace responding cruisers’ circular wall/peer boundary with its oriented model-sized footprint, keep parked civilian cars solid, stop deployed cruisers rotating in place, and validate the whole officer exit path against nearby vehicles and street geometry. Wait/retry an obstructed exit, retire distant officers after a search ends, and preserve visible, damage-based police response. Reproduced and implemented; final full validation and public verification pending.
+- [ ] **[fix] Immediate aiming feedback:** V, double-click hold/release and touch AIM must update the stance reticle/button directly from input, even when no WebGL frame is delivered. A deterministic browser regression reproduces logical aim=true with stale DOM=false on unchanged public main; final suite and deployment pending.
+- [ ] **[follow-up] Crowded police navigation:** this repair prevents interpenetration and blocked-door exits; complex detours around dense vehicle queues, narrow walls and harbor geometry still need broader route planning. Preserve legitimate cover and visible officer-only damage. Dedicated authored door/seat transitions remain queued.
+- [ ] **[fix, lower priority] Portrait HUD overlap:** at 390×844 the job banner overlaps the wanted toast. Touch controls remain usable; preserve desktop priority and avoid a mobile redesign. Screenshot retained in the 2026-12-05 clearance session.
+
+
 ## Latest user request — 2026-12-04
 
 - [x] **[fix] Running over police:** apply pedestrian-equivalent physical vehicle impacts to both patrol and pursuing officers; verify authored stationary falls, wanted response, reverse/slow/near-miss handling and no repeated rewards. Verified on the public release recorded below.
@@ -31,7 +39,7 @@ The closer it gets to that, the better.
 
 This file is the work queue for every Harbor City session. Read it first, tick what you finish, add what you discover.
 
-- [ ] **[fix] Harden long mixed-action replay timing.** Pages 47205247233 attempt 1 had free-roam ammo/death waits fail under concurrent software rendering; the unchanged source passed all tests on a fresh runner. Retain purchase, inventory, ammo, health, save/reload and actual-input assertions. Investigate deterministic frame-clock timing and genuine in-play deaths; also instrument focus, aim state and rendered frames for the V-toggle visibility failure in aim.e2e.ts:47 seen in duplicate CI 47242018393. Keep that visibility assertion; never loosen expectations to hide failures.
+- [ ] **[fix] Harden long mixed-action replay timing.** Pages 47205247233 attempt 1 had free-roam ammo/death waits fail under concurrent software rendering; the unchanged source passed all tests on a fresh runner. Retain purchase, inventory, ammo, health, save/reload and actual-input assertions. Investigate deterministic frame-clock timing and genuine in-play deaths; also instrument focus, aim state and rendered frames for the V-toggle visibility failure in aim.e2e.ts:47 seen in duplicate CI 47242018393. Keep that visibility assertion; never loosen expectations to hide failures. The 2026-12-05 immediate-feedback milestone above isolates and repairs the V/model-versus-DOM mismatch; broader mixed-action timing work remains open.
 
 - [ ] **[fix] Audit low-quality cruiser front bodywork.** The live driver-damage screenshot has a dark/coarse front silhouette. Compare the normal model, LOD geometry and material alpha from several angles before attributing it to missing geometry; retain the corrected glTF roots and physical footprint.
 

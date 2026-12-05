@@ -1,10 +1,11 @@
+import {policeExitClear,settleCruiser} from './police-clearance';
 import {rayPrism} from './solid-geometry';
 import {damageVehicle,type Damageable} from './vehicle-damage';
 import { traceAim, rayBox3, directionTo, MUZZLE_HEIGHT, type Point3 } from './aim';
 import { bodyOf, bodyContact, circleBodyContact } from './collision';
 import type { Rng } from '@shared/rng';
 import { BLOCKS, HALF, PITCH, WORLD_LIMIT, Z_MIN } from './layout';
-import { resolveBuildings, roadLine, type State } from './logic';
+import { roadLine, type State } from './logic';
 import { laneFor, frightenPeds } from './traffic';
 import { officerTarget, stepOfficers, type Officer } from './officers';
 
@@ -359,7 +360,7 @@ export function stepLaw(s: State, dt: number): void {
     const tgt = steerTarget(c.x, c.z, f.x, f.z);
     const want2 = Math.atan2(tgt.x - c.x, tgt.z - c.z);
     const diff = wrapAngle(want2 - c.heading);
-    c.heading += Math.max(-1, Math.min(1, diff * 3)) * 2.6 * dt;
+    if(!c.crewDeployed)c.heading += Math.max(-1, Math.min(1, diff * 3)) * 2.6 * dt;
     const dToP = Math.hypot(f.x - c.x, f.z - c.z);
     const onFootClose = dToP < 20;
     const desired = onFootClose ? 0 : copSpeed(st) * (1 - 0.65 * Math.min(1, Math.abs(diff) / 1.1));
@@ -367,13 +368,9 @@ export function stepLaw(s: State, dt: number): void {
     if(c.crewDeployed)c.speed=0;
     c.x += Math.sin(c.heading) * c.speed * dt;
     c.z += Math.cos(c.heading) * c.speed * dt;
-    if (resolveBuildings(s.buildings, c, COP_RADIUS)) c.speed *= 0.4;
+    const nearby=[...s.vehicles.filter(v=>v!==drv),...s.world.traffic,...l.cops.filter(o=>o!==c)].map(v=>bodyOf({...v,kind:'kind'in v?v.kind:'sedan'}));
+    if(settleCruiser(c,s.buildings,nearby))c.speed*=.4;
     c.x = Math.max(-WORLD_LIMIT, Math.min(WORLD_LIMIT, c.x)); c.z = Math.max(Z_MIN, Math.min(WORLD_LIMIT, c.z));
-    for (const o of l.cops) {
-      if (o === c) continue;
-      const dx = c.x - o.x, dz = c.z - o.z, d = Math.hypot(dx, dz);
-      if (d < COP_RADIUS * 2 && d > 1e-6) { const push = (COP_RADIUS * 2 - d) / 2; c.x += (dx / d) * push; c.z += (dz / d) * push; }
-    }
     nearest = Math.min(nearest, dToP);
     // Contact with the player's car (ramming) or running down the player on foot.
     const contact = drv ? bodyContact(bodyOf(drv),{...c,halfWidth:0.915,halfLength:2.5}) : undefined;
@@ -392,14 +389,16 @@ export function stepLaw(s: State, dt: number): void {
    const right={x:Math.cos(car.heading),z:-Math.sin(car.heading)};let delivered=0;
    for(const side of [-1,1]){
     const door={x:car.x+right.x*side*1.5,z:car.z+right.z*side*1.5};
-    if(resolveBuildings(s.buildings,{...door},.5))continue;
+    const start={x:car.x+right.x*side*.25,z:car.z+right.z*side*.25};
+    const solids=[...s.vehicles,...s.world.traffic,...l.cops].map(v=>({...bodyOf({...v,kind:'kind'in v?v.kind:'sedan'}),id:v.id}));
+    if(!policeExitClear(start,door,s.buildings,solids,car.id))continue;
     l.officers.push({id:l.nextCopId++,x:car.x+right.x*side*.25,z:car.z+right.z*side*.25,heading:car.heading,hp:60,cooldown:1,moving:false,female:side===1,downAt:0,vehicleId:car.id,exitTime:1,exitX:door.x,exitZ:door.z});delivered++;
    }
    if(delivered){car.crewDeployed=true;l.events.push({t:'stars',stars:st});}
   }
   const octx = {
     buildings: s.buildings, time: s.time, rng, tx: f.x, tz: f.z, inCar: !!drv, stars: st,
-    solids:[...s.vehicles,...s.world.traffic,...l.cops].map(v=>bodyOf({...v,kind:('kind'in v?v.kind:'sedan')})),
+    solids:[...s.vehicles,...s.world.traffic,...l.cops].map(v=>({...bodyOf({...v,kind:('kind'in v?v.kind:'sedan')}),id:v.id})),
     clear:(ox:number,oz:number,tx:number,tz:number)=>{const d=Math.hypot(tx-ox,tz-oz)||1,origin={x:ox,y:1.4,z:oz},dir={x:(tx-ox)/d,y:0,z:(tz-oz)/d};if(s.buildings.some(b=>{const t=b.footprint?rayPrism(origin,dir,b.footprint,b.y??0,(b.y??0)+b.h):rayBox3(origin,dir,b);return t!==null&&t<d;}))return false;return ![...s.vehicles,...s.world.traffic,...l.cops].some(v=>{if(v===drv)return false;const body=bodyOf({...v,kind:'kind'in v?v.kind:'sedan'}),t=rayBox3(origin,dir,{...v,w:body.halfWidth*2,d:body.halfLength*2,h:'kind'in v&&v.kind==='truck'?2.8:1.6});return t!==null&&t<d;});},
     hurt: (dmg: number) => hurt(s, dmg),
     onShot: (ox: number, oz: number, hx: number, hz: number) => {l.events.push({ t: 'copShot', ox, oz, hx, hz });frightenPeds(s.world.peds,l.dead,{x:ox,z:oz},32,8);},
