@@ -1,3 +1,5 @@
+import {createFreight,stepFreight,type Freight} from './freight';
+import {vehicleHealth} from './vehicle-damage';
 import { createPatrols, stepPatrols, type Patrols } from './patrols';
 import { bodyOf, bodyContact, circleBodyContact } from './collision';
 import { Rng } from '@shared/rng';
@@ -14,6 +16,7 @@ import { VEHICLE_SPECS, clampWorld, focus, resolveBuildings, type State } from '
 export interface WorldExtras {
   rng: Rng;
   missions: MissionState;
+  freight: Freight;
   traffic: TrafficCar[];
   peds: Ped[];
   /** Hour of day 0..24. */
@@ -36,6 +39,7 @@ export function createExtras(seed: number, _s: State): WorldExtras {
   return {
     rng,
     missions: createMissions(rng),
+    freight:createFreight(),
     traffic: spawnTraffic(rng, 26, 10_000, { x: 0, z: 0 }),
     peds: spawnPeds(rng, 44, 20_000),
     hour: START_HOUR,
@@ -70,7 +74,13 @@ export function stepWorld(s: State, dt: number): void {
   stepPatrols(s,dt);
   shoveByTraffic(s, f);
   stepLaw(s, dt);
-  s.cash += stepMissions(w.missions, w.rng, dt, f, s.crashes, s.time);
+  const driver=s.mode==='driving'?s.vehicles.find(v=>v.id===s.vehicleId):undefined;
+  const assigned=s.vehicles.find(v=>v.id===(w.freight.vehicleId??driver?.id));
+  const cargo=stepFreight(w.freight,dt,{vehicle:driver?{...driver,hp:vehicleHealth(driver)}:undefined,health:w.law.health,wanted:w.law.heat,otherJob:!!w.missions.active,crashes:s.crashes,vehicleExists:!!assigned,assignedHp:assigned?vehicleHealth(assigned):0});
+  s.cash+=cargo.cash;
+  if(cargo.cash){w.missions.deliveries++;w.missions.earned+=cargo.cash;}
+  if(cargo.message)w.missions.toast={text:cargo.message,ok:!!cargo.ok,at:s.time};
+  if(w.freight.phase==='idle')s.cash += stepMissions(w.missions, w.rng, dt, f, s.crashes, s.time);
 }
 
 /** Player vehicle vs traffic: bump apart; heavy hits count as crashes. */

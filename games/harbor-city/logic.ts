@@ -1,3 +1,4 @@
+import {FREIGHT_PROPS} from './freight';
 import {polygonBodyContact,circlePolygonContact} from './solid-geometry';
 import {vehicleHealth,type Damageable} from './vehicle-damage';
 import {planScenery,sceneryColliders,type SceneryItem} from './scenery';
@@ -171,7 +172,7 @@ export function createState(seed = 1): State {
   }
   // Harbor district (separate RNG, so the street grid above is unchanged).
   const harbor = harborLayout(seed);
-  s.buildings.push(...harborColliders(harbor), ...TRAINING_COVER.slice(0,3));
+  s.buildings.push(...harborColliders(harbor), ...TRAINING_COVER.slice(0,3),...FREIGHT_PROPS);
   for (const c of harbor.cash) s.pickups.push({ id: s.nextId++, x: c.x, z: c.z, value: c.value, taken: false });
   // Weapons lying on the pavement (they reappear after a while).
   const wp = (weapon: WeaponId, x: number, z: number) => s.weaponPickups.push({ id: s.nextId++, x, z, weapon, taken: false, respawn: 0 });

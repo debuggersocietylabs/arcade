@@ -190,3 +190,13 @@ Final local 2026-12-05 gate passed: typecheck, 370 unit tests, production build 
 Merged source `6f4e4698717850c6f6fce0aa0693727704a3cada`. Pages run [47468133221](https://github.com/debuggersocietylabs/arcade/actions/runs/47468133221) succeeded, including all 370 unit / 65 browser cases (browser phase 14.5 minutes, no retries). The native public checks used `https://debuggersocietylabs.github.io/arcade/games/harbor-city/` with the release SHA query and asserted live module `harbor-city-BtoQGtb3.js` on each boot. All four passed without retries (1.9 minutes): paused-frame V/double-click/touch feedback, desktop parking/free-door emergence/no overlap/stable heading/visible gunfire damage/save reload, and native-touch entry/exit/aim. Inspected both retained screenshots. No runtime errors were recorded.
 
 Only these two verified milestones are checked off. Crowded route planning, authored seat/door transitions, the portrait job/wanted-banner overlap, low-quality cruiser-front appearance and broader performance work remain open. No new assets, features, deployment changes or other-game edits were made.
+
+
+## 2026-12-05 · Working harbor freight yards (under validation)
+
+West Quay Dispatch (-78,-270) and East Quay Receiving (78,-270) add functional harbor content. Follow the teal marker: stop a car/van to load, carry it in the assigned vehicle, then stop to unload. Three-second handling resets on movement/exit; three-minute deadline, collision/vehicle-damage cargo condition, one $180 intact payout and cooldown. Cash, earned totals and completed jobs use the existing v1 save; active freight resets on reload. Death/wreck/lost vehicle cancel without pay, and regular city jobs do not compete.
+
+Warehouse/container generation reserves both city approaches; paint marks the clear cross-quay lane north of the training yard. Published CC0 wooden crates and hand trucks use fitted geometry and matching solids, LODs for low quality, retained library credits, original signs and pulsing loading signals. Cargo travelling on vehicles and adult worker handling animations are not implemented. Eight focused rule cases pass; complete browser/full-suite and live proof before checking off. This session grows functional world content, so the next additions session may focus on another substantial feature without mandatory map growth.
+
+
+Final combined `CI=1 npm run check` passed: typecheck, 378 unit tests, production build and all 67 browser cases (23.3 minutes), with no retries. Both cargo cases and the longer mixed-action/police/shops/save regressions passed. Final yard screenshots were captured; tested module is `harbor-city-DReZyKqm.js`. Publication and public native verification remain pending.

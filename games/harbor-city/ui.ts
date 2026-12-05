@@ -1,3 +1,4 @@
+import{FREIGHT_YARDS}from'./freight';
 import { TRAINING_YARD } from './training';
 import { QUAY_START } from './harbor';
 import { WORLD_LIMIT, Z_MIN } from './layout';
@@ -13,6 +14,7 @@ const CSS = `
 .hc-map canvas{width:100%;height:100%;display:block}
 .hc-map .n{position:absolute;top:4px;left:50%;transform:translateX(-50%);font:700 12px system-ui;color:#fff;text-shadow:0 0 3px #000}
 .hc-job{position:absolute;top:56px;left:50%;transform:translateX(-50%);min-width:240px;max-width:92vw;padding:8px 14px;border-radius:12px;background:#000b;border:1px solid #fff3;text-align:center;pointer-events:none;font:600 14px system-ui}
+.hc-job progress{display:block;width:100%;height:6px;margin-top:7px;accent-color:#65cfc0}
 .hc-job[hidden],.hc-toast[hidden]{display:none}
 .hc-job b{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#ffd166}
 .hc-job .t{font-size:26px;font-variant-numeric:tabular-nums}.hc-job .t.low{color:#ff6b6b}
@@ -181,6 +183,12 @@ export function createUi(parent: HTMLElement, state: State, onInteract: () => vo
       dot(w.shop.x, w.shop.z, 3.6, '#ff4fd8');
       dot(w.garage.x, w.garage.z, 3.6, '#4cc9f0');
       if (!w.missions.active) for (const sp of w.missions.spots) if (sp.cooldown === 0) dot(sp.x, sp.z, 4, '#ffd166');
+      const freight=w.freight;
+      const yard=FREIGHT_YARDS[freight.phase==='carrying'||freight.phase==='unloading'?1:0];
+      const assigned=s.vehicles.find(v=>v.id===freight.vehicleId),needsVehicle=freight.phase!=='idle'&&(s.mode!=='driving'||s.vehicleId!==freight.vehicleId);
+      const target=needsVehicle&&assigned?{...assigned,name:'Your cargo vehicle'}:yard;
+      const freightD=Math.hypot(target.x-f.x,target.z-f.z),freightScale=Math.min(1,(view/2-8)/(freightD||1));
+      dot(f.x+(target.x-f.x)*freightScale,f.z+(target.z-f.z)*freightScale,4,'#65cfc0');
       const a = w.missions.active;
       if (a) {
         const t = a.waypoints[a.index]!;
@@ -197,7 +205,10 @@ export function createUi(parent: HTMLElement, state: State, onInteract: () => vo
       ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(9, 10); ctx.lineTo(0, 5); ctx.lineTo(-9, 10); ctx.closePath(); ctx.fill(); ctx.stroke();
 
       // Mission panel.
-      if (a) {
+      if(freight.phase!=='idle'){
+        const percent=Math.round(freight.progress/3*100);
+        job.innerHTML=`<b>Harbor cargo · ${freight.condition.toFixed(0)}% intact</b>${target.name} · ${Math.round(freightD)} m · ${Math.ceil(freight.remaining)}s<br>${needsVehicle?'Return to the assigned cargo vehicle':freight.phase==='loading'||freight.phase==='unloading'?`${freight.phase==='loading'?'Loading':'Unloading'} ${percent}% · hold the brake inside the bay`:'Follow the teal marker · stop inside the receiving bay'}${freight.phase==='loading'||freight.phase==='unloading'?`<progress aria-label="Cargo handling" max="3" value="${freight.progress}"></progress>`:''}`;
+      } else if (a) {
         const t = a.waypoints[a.index]!;
         const d = Math.round(Math.hypot(t.x - f.x, t.z - f.z));
         job.hidden = false;
@@ -205,7 +216,7 @@ export function createUi(parent: HTMLElement, state: State, onInteract: () => vo
         job.innerHTML = `<b>${JOB_INFO[a.kind].label}${a.waypoints.length > 1 ? ` · stop ${a.index + 1}/${a.waypoints.length}` : ''}</b><span class="t${low ? ' low' : ''}">${Math.max(0, a.timeLeft).toFixed(0)}s</span> · ${d} m · $${a.payout}`;
       } else {
         job.hidden = false;
-        job.innerHTML = `<b>Rank ${rankOf(w.missions.deliveries)} courier · ${w.missions.deliveries} jobs</b>Drive to a <span style="color:#ffd166">yellow marker</span> for a job · <span style="color:#ff4fd8">pink</span> = paint ($60) · <span style="color:#4cc9f0">blue</span> = garage · Arms & Motors stores south of spawn<br>White bullseye: Harbor Training Yard · ${Math.round(Math.hypot(TRAINING_YARD.x-f.x,TRAINING_YARD.z-f.z))} m`;
+        job.innerHTML = `<b>Rank ${rankOf(w.missions.deliveries)} courier · ${w.missions.deliveries} jobs</b>Drive to a <span style="color:#ffd166">yellow marker</span> for a job · <span style="color:#ff4fd8">pink</span> = paint ($60) · <span style="color:#4cc9f0">blue</span> = garage · Arms & Motors stores south of spawn<br>White bullseye: Training Yard · ${Math.round(Math.hypot(TRAINING_YARD.x-f.x,TRAINING_YARD.z-f.z))} m · Teal: harbor cargo · ${Math.round(freightD)} m`;
       }
       // Garage panel: roll in slowly to buy upgrades (keys 1 / 2 or tap).
       const drv = s.mode === 'driving' ? s.vehicles.find((v) => v.id === s.vehicleId) : undefined;

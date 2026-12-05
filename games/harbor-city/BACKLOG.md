@@ -1,11 +1,17 @@
 # Harbor City backlog
 
+## Harbor freight additions — 2026-12-05
+
+- [ ] **[add] Working quay freight yards:** West Quay Dispatch and East Quay Receiving, reserved city approaches and a clear cross-quay route, stopped-car loading/unloading, assigned-vehicle cargo condition, timeout and one-off payment through compatible cash/job saves. Focused rules pass; browser/full-suite/public verification pending.
+- [ ] **[realism] Grounded licensed yard equipment:** CC0 wooden crates and hand trucks with explicit matching colliders, low-quality LODs, painted bays, route markings, readable signs and animated loading signals. Preserve shared credits; normal/low visual and public verification pending.
+- [ ] **[follow-up] Richer freight work:** cargo physically attached to appropriate vehicles, adult dock workers with matched handling animations, multiple district destinations and more realistic shipping-container/warehouse models. Current cargo is tracked logically, not shown travelling on a vehicle. Show the dispatch cooldown near the loading bay so a return visit during the 30-second pause has explicit feedback.
+
 ## Police clearance fixes — 2026-12-05
 
 - [x] **[fix] Cruiser and crew clearance:** replace responding cruisers’ circular wall/peer boundary with its oriented model-sized footprint, keep parked civilian cars solid, stop deployed cruisers rotating in place, and validate the whole officer exit path against nearby vehicles and street geometry. Wait/retry an obstructed exit, retire distant officers after a search ends, and preserve visible, damage-based police response. Verified on deployed `6f4e4698717850c6f6fce0aa0693727704a3cada`: 370 units / 65 browser cases; public desktop/touch clearance and saved-ammunition flows pass.
 - [x] **[fix] Immediate aiming feedback:** V, double-click hold/release and touch AIM must update the stance reticle/button directly from input, even when no WebGL frame is delivered. Reproduced on unchanged public main; paused-frame keyboard/mouse/touch regressions pass on the deployed module `harbor-city-BtoQGtb3.js`.
 - [ ] **[follow-up] Crowded police navigation:** this repair prevents interpenetration and blocked-door exits; complex detours around dense vehicle queues, narrow walls and harbor geometry still need broader route planning. Preserve legitimate cover and visible officer-only damage. Dedicated authored door/seat transitions remain queued.
-- [ ] **[fix, lower priority] Portrait HUD overlap:** at 390×844 the job banner overlaps the wanted toast. Touch controls remain usable; preserve desktop priority and avoid a mobile redesign. Screenshot retained in the 2026-12-05 clearance session.
+- [ ] **[fix, lower priority] Portrait HUD overlap:** at 390×844 the job banner overlaps the wanted toast. Touch controls remain usable; preserve desktop priority and avoid a mobile redesign. The 844×390 normal-quality freight capture also shows the bottom-left map beneath the touch stick and crowded toast/status text; include landscape HUD clearance in this follow-up. Screenshot retained in the 2026-12-05 clearance session.
 
 
 ## Latest user request — 2026-12-04

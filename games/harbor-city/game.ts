@@ -1,3 +1,4 @@
+import {createFreightView} from './freight-view';
 import {createVehicleEffects,damageAppearance} from './vehicle-effects';
 import {vehicleHealth,vehicleStage} from './vehicle-damage';
 import {instantiateFittedModel,clonePlacedPart} from './model-placement';
@@ -325,6 +326,8 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     thinInstanceModel(pierModel!, scene, harbor.piers.map((p) => Matrix.Scaling(1.7, 1.7, 1.7).multiply(Matrix.Translation(p.x, 1.1, p.z - 14))));
     thinInstanceModel(buoyModel!, scene, harbor.buoys.map((b) => Matrix.Scaling(1.4, 1.4, 1.4).multiply(Matrix.Translation(b.x, 0.9, b.z))));
   }
+
+  const freightView=await createFreightView(scene,state,lowQuality);
 
   // One placement table serves realistic assets, cheap visible proxies and colliders.
   const libLamp=lowQuality?null:await loadModel(scene,assetUrl('props/street-lamp-01.glb'));
@@ -930,7 +933,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
     if (isAiming() && aimInfo && !aimInfo.cameraBlocked) state.player.heading = Math.atan2(aimInfo.point.x-state.player.x,aimInfo.point.z-state.player.z);
     const w = state.world;
     refreshAimFeedback();
-    trainingView.update(frameSeconds);
+    trainingView.update(frameSeconds);freightView.update();
     if (!deathScreen && !aimInfo?.cameraBlocked && (fireHeld || (state.mode === 'foot' && spaceHeld))) { dismissIntro(); fire(state, state.player.heading, aimInfo?.point); }
     for (const ev of w.law.events) {
       if (ev.t === 'shot') {
@@ -1235,8 +1238,8 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
   hud.showOverlay({
     title: 'HARBOR CITY',
     lines: ui.touchEnabled
-      ? ['Left stick: walk & drive · ENTER: get in/out of a car', 'AIM: toggle sight · drag view: look · FIRE: shoot', 'Gunfire and explosions send nearby civilians running', 'Drive to a yellow marker to take a delivery job', 'Touch the stick to start']
-      : ['WASD / arrows: move & drive · double-W and hold: sprint · release W: stop', 'Drag: look · Double-click and hold / V: aim · Space: fire on foot / handbrake driving · E: enter / exit · Q or 1-4: weapon · R: reload', 'Gunfire and explosions send nearby civilians running', 'Harbor Training Yard: south quay, behind the warehouses · Press any key'],
+      ? ['Left stick: walk & drive · ENTER: get in/out of a car', 'AIM: toggle sight · drag view: look · FIRE: shoot', 'Teal harbor bays: stop a car to load cargo, follow the marked quay lane east and unload for pay', 'Drive to a yellow marker to take a delivery job', 'Touch the stick to start']
+      : ['WASD / arrows: move & drive · double-W and hold: sprint · release W: stop', 'Drag: look · Double-click and hold / V: aim · Space: fire on foot / handbrake driving · E: enter / exit · Q or 1-4: weapon · R: reload', 'Teal harbor bays: stop a car to load cargo, follow the marked quay lane east and unload for pay', 'Harbor Training Yard: south quay, behind the warehouses · Press any key'],
   });
 
   setLoadingMessage('Preparing lighting and the first frame…');
@@ -1270,6 +1273,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }: GameConte
       const dv = controlledVehicle(state);
       return {
         aim: {active:isAiming(),heading:camHeading,pitch:aimPitch,point:aimInfo?.point,blocked:aimInfo?.blocked,camera:camera.position.asArray(),direction:camera.getForwardRay().direction.asArray()},
+        freight:{...state.world.freight,...freightView.state()},
         training: { ...TRAINING_YARD, targets: TRAINING_TARGETS.map(t=>({...t,hits:state.targetHits[t.id]})) }, lastShot,
         patrol: {cars:state.world.patrol.cars.map(c=>({x:c.x,z:c.z})),officers:state.world.patrol.officers.map(o=>({x:o.x,z:o.z}))},
         stores: STORES, ownedVehicles:[...state.ownedVehicles],
