@@ -8,8 +8,12 @@ Tags: `[idea]` new game idea · `[game:<slug>]` work on an existing game · `[bu
 
 - [ ] [bug] [game:snowdrift-shift] Duplicate CI 47241731979 observed the unchanged startup-position assertion at -2.23783344 versus > -2. Reproduce with deterministic input timing before altering rules or expectations.
 
+## Harbor City fixes blocked — 2026-12-06
+- [ ] [infra] Restore the selected Cloud executor before resuming Harbor City fixes. The execution tool reports the environment unavailable despite status metadata reporting running; diagnostics contains no retained record. No new gameplay fix was implemented or tested in this run. See the dated blocked-run log.
+- [ ] [game:harbor-city] Investigate the Pages 47476180079 scene-ready startup timeout; the same-source retry passed. Preserve assertions/time limits and capture asset/stage errors.
+
 ## Harbor City freight additions — 2026-12-05
-- [ ] [game:harbor-city] Validate and publish working freight yards, cargo handling/condition/reward rules and licensed yard details; verify the live build before completion.
+- [x] [game:harbor-city] Published freight yards, cargo handling/condition/reward rules and licensed yard details in `726b25e`; Pages 47476180079 succeeded and both public native checks passed against the tested script. This satisfies the current world-growth requirement.
 
 ## Harbor City fixing session — 2026-12-05
 - [x] [game:harbor-city] Published physical cruiser/parked-car/wall clearance, stable deployed headings, blocked-door crew paths and immediate aim feedback in `6f4e469`. Full 370-unit/65-browser gates and four public desktop/touch cases passed; Pages 47468133221 succeeded. Broader navigation and authored exit transitions remain open.

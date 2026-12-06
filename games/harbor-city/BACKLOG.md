@@ -1,9 +1,13 @@
 # Harbor City backlog
 
-## Harbor freight additions — 2026-12-05
+## Release follow-up — 2026-12-05
 
-- [ ] **[add] Working quay freight yards:** West Quay Dispatch and East Quay Receiving, reserved city approaches and a clear cross-quay route, stopped-car loading/unloading, assigned-vehicle cargo condition, timeout and one-off payment through compatible cash/job saves. Focused rules pass; browser/full-suite/public verification pending.
-- [ ] **[realism] Grounded licensed yard equipment:** CC0 wooden crates and hand trucks with explicit matching colliders, low-quality LODs, painted bays, route markings, readable signs and animated loading signals. Preserve shared credits; normal/low visual and public verification pending.
+- [ ] **[fix] Trace intermittent scene startup stalls:** Pages 47476180079 needed one retry of unchanged aim-feedback.e2e.ts while waiting for window.__arcade.ready (120 seconds); the same-source retry passed in 7.8 seconds. Keep ready/aim assertions and time limits. Capture per-asset requests and startup-stage/error details before attributing a cause. Local and merge gates passed without retries.
+
+## Harbor freight additions — 2026-12-05 (deployed and verified)
+
+- [x] **[add] Working quay freight yards:** West Quay Dispatch and East Quay Receiving, reserved city approaches and a clear cross-quay route, stopped-car loading/unloading, assigned-vehicle cargo condition, timeout and one-off payment through compatible cash/job saves. Verified on public release `726b25ef11fe6f5944a55e9019c1344705909d6d`; 378 unit / 67 browser checks and both live cargo cases passed.
+- [x] **[realism] Grounded licensed yard equipment:** CC0 wooden crates and hand trucks with explicit matching colliders, low-quality LODs, painted bays, route markings, readable signs and animated loading signals. Shared credits preserved; normal/low public screenshots and exact live module `harbor-city-DReZyKqm.js` verified.
 - [ ] **[follow-up] Richer freight work:** cargo physically attached to appropriate vehicles, adult dock workers with matched handling animations, multiple district destinations and more realistic shipping-container/warehouse models. Current cargo is tracked logically, not shown travelling on a vehicle. Show the dispatch cooldown near the loading bay so a return visit during the 30-second pause has explicit feedback.
 
 ## Police clearance fixes — 2026-12-05
@@ -26,7 +30,7 @@ Deployed `45a41378e6e089ad37838532b40a22744f3e68b0` through Pages run 4731674941
 - [x] **[realism] Match authored gait to actual movement.** Use the existing licensed adult jog while fleeing, walking at ordinary speed and idle when blocked. Verify changing leg pose, visible displacement, recovery and stable bodies.
 - [ ] **[follow-up] Broader pedestrian navigation.** Reactions use bounded sidewalk loops, not district navigation or personal-space avoidance. Add crowd separation, richer turns/transition blends and alternate routes around larger obstacles. Witness reports and calm phone/conversation activities remain unimplemented. Live follow-up: a fleeing civilian at the street-corner pole near (96.5, -162.8) reverses abruptly on the bounded loop; add smoother turns and a route around street furniture, preserving physical clearance.
 
-The previous additions session expanded the Harbor Training Yard. This session does not grow the map/world; **the next completed Harbor City additions session must grow map or functional world content**.
+The civilian-reaction additions session required the next addition to grow the world. The verified 2026-12-05 freight yards, city approaches and marked cross-quay route satisfy that requirement. **The next additions session may focus on another substantial feature; grow map/world content again no later than the following additions session.**
 
 ## Verified combat and world corrections — 2026-12-03
 
