@@ -1,5 +1,10 @@
 # Last Sightline backlog
 
+## Keyboard aiming repair — 2026-12-06
+
+- [ ] **[fix] Consistent keyboard aim at low frame rates:** consume the same elapsed time as the pursuit for both scoped camera panning and unscoped reticle movement. A 500ms hold previously produced only 20% of five 100ms frames' movement. Preserve the one-second catch-up limit, aspect gain, pitch/reticle bounds and mouse/touch behaviour. Focused rules/browser regressions pass; full gate/deployment/public verification pending.
+- [ ] **[fix] Stop carried arrow input at run boundaries:** clear held directions at start/finish and gate keyboard movement to active play. Reproduced menu drift after ending while holding an arrow; verify stable menu, clean restart, release and touch firing. Focused checks pass; full/public validation pending.
+
 ## Latest user direction — 2026-12-04
 
 This supersedes the earlier configurable finite-pursuit menu: expose only **Play**, always Endless. One civilian death or three escaped suspects ends the game; show and persist high scores. Keep the four-slot actor pool, staggered arrivals, authored falls, credits and old saved profiles.

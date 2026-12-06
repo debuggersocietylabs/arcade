@@ -1,7 +1,7 @@
 import{newEscapePlan,armEscape,chooseEscape,escapePosition}from'./evasion';
 import {createEncounter,advanceEncounter,downSuspect,escapeSuspect,HOSTILE_SLOTS,type Encounter} from './encounter';
 import {setLoadingMessage} from './loading';
-import { panScopedAim, UNSCOPED_FOV, SCOPED_FOV } from './scope-aim';
+import { keyboardAimDelta, panScopedAim, UNSCOPED_FOV, SCOPED_FOV } from './scope-aim';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Camera } from '@babylonjs/core/Cameras/camera';
 import { Vector3, Matrix } from '@babylonjs/core/Maths/math.vector';
@@ -195,6 +195,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
   }
 
   function start() {
+    keys.clear();
     encounter=createEncounter(null);
     run = begin('free', profile.equipped);
     settled=false;
@@ -219,6 +220,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
 
   function finish() {
     if (!run || settled) return;
+    keys.clear();
     settled=true;
     const payout = reward(run);
     profile.credits = Math.min(Number.MAX_SAFE_INTEGER, profile.credits + payout);
@@ -340,7 +342,6 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
 
   engine.runRenderLoop(() => {
     const elapsed = document.hidden ? 0 : Math.min(1, engine.getDeltaTime() / 1000);
-    const dt = Math.min(0.1, elapsed);
     frameSeconds=elapsed;renderFrame++;
     idle += elapsed;
     shotLife = Math.max(0, shotLife - elapsed);
@@ -360,8 +361,7 @@ export const createGame: GameFactory = async ({ engine, canvas, hud }) => {
     const active = run?.phase === 'active';
     const time = run ? movementTime : idle % 12;
     city.moveTraffic(time);
-    const dx = (Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'))) * dt * 0.42;
-    const dy = (Number(keys.has('ArrowDown')) - Number(keys.has('ArrowUp'))) * dt * 0.42;
+    const {dx,dy}=keyboardAimDelta(Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')),Number(keys.has('ArrowDown'))-Number(keys.has('ArrowUp')),elapsed,active);
     if (wasScoped) { if (dx || dy) pan(dx, dy); aim = { x: 0.5, y: 0.5 }; }
     else { aim.x = clamp(aim.x + dx); aim.y = clamp(aim.y + dy); }
     cross.style.left = `${aim.x * 100}%`;

@@ -8,8 +8,11 @@ Tags: `[idea]` new game idea · `[game:<slug>]` work on an existing game · `[bu
 
 - [ ] [bug] [game:snowdrift-shift] Duplicate CI 47241731979 observed the unchanged startup-position assertion at -2.23783344 versus > -2. Reproduce with deterministic input timing before altering rules or expectations.
 
+## Last Sightline fixes — 2026-12-06
+- [ ] [game:last-sightline] Publish elapsed-time keyboard aim and clean run-boundary input after focused/full validation and real public input checks. Preserve mouse/touch, shots, saves and the Endless-only quality gate.
+
 ## Harbor City fixes blocked — 2026-12-06
-- [ ] [infra] Restore the selected Cloud executor before resuming Harbor City fixes. The execution tool reports the environment unavailable despite status metadata reporting running; diagnostics contains no retained record. No new gameplay fix was implemented or tested in this run. See the dated blocked-run log.
+- [x] [infra] Cloud execution recovered at the start of the later 2026-12-06 Last Sightline session (fresh checkout/npm/Chromium and actual inputs worked); the earlier Harbor City fixes run remains blocked/failed in its dated record. Original blocker: restore the selected Cloud executor before resuming Harbor City fixes. The execution tool reports the environment unavailable despite status metadata reporting running; diagnostics contains no retained record. No new gameplay fix was implemented or tested in this run. See the dated blocked-run log.
 - [ ] [game:harbor-city] Investigate the Pages 47476180079 scene-ready startup timeout; the same-source retry passed. Preserve assertions/time limits and capture asset/stage errors.
 
 ## Harbor City freight additions — 2026-12-05

@@ -107,3 +107,15 @@ Final one-button Endless validation: `CI=1 npm run check` completed with exit 0,
 ### Public verification · 2026-12-04
 
 Release `45a41378e6e089ad37838532b40a22744f3e68b0` merged to main and deployed through successful Pages run 47316749414. The complete local suite passed 360 unit and 61 browser tests; public HTML module hashes matched the tested build. Live native scoped shots rejected the invisible waiting target, triggered an alternate alley after cover, and hit a moving suspect whose body settled in place. One-button Endless stopped on one civilian death and three escapes, retained the best after lower runs, and banked results only once. Restart cleared plans; saved credits and best survived reload, and actual model centres/vehicle dimensions matched the layout. No runtime errors. Module `last-sightline-MLubNvpI.js`.
+
+
+## 2026-12-06 · Keyboard aim timing and run-boundary repair (under validation)
+
+Played the current single Endless mode in Chromium with native mouse hold/Z/Space, repeated restart/end, keyboard arrows and portrait touch scope/fire. Legacy missions/armory remain hidden under current user direction; their pure compatibility rules are retained. Found that the pursuit consumed up to one elapsed second per frame while keyboard aiming discarded everything above 100ms. A half-second hold therefore turned 0.05624 radians in one slow frame versus 0.28121 over five frames. Also reproduced 0.042 normalized aim drift behind the menu after ending with an arrow held. No runtime errors in the assessment.
+
+Keyboard deltas now use the same bounded elapsed clock, with pure finite/direction guards; scoped gain, aspect ratio, pitch bounds and unscoped clamping remain. Input only advances during active play; start/finish clear held directions. Pointer, touch, firing, actors, scores, saves and assets are unchanged. Six rule cases plus two native browser regressions were added. Both new browser cases failed against the original published module last-sightline-MLubNvpI.js. All 13 focused keyboard/mouse rule cases and all five focused browser cases pass without retries; this includes the original mouse response/coalescing/current-crosshair-shot/save flows. Inspected the portrait touch scope screenshot. Full suite and public verification remain required.
+
+Animation transitions/grips, crowd separation, more open-ended gameplay coverage and general software frame-rate work remain queued. This fixes aiming fairness at slow frame rates; it does not claim a rendering speedup. No new feature, asset or progression was added.
+
+
+Final combined `CI=1 npm run check` passed typecheck, 384 unit tests, production build and all 69 browser cases (23.6 minutes), with no retries or failures. Original mouse/touch aiming, discrimination, hits/falls, cover/reactions, Endless thresholds, credits/best/save/restart and the longer arcade free-roam checks remain passing. Tested module: `last-sightline-BO5F5vd-.js`. `git diff --check` is clean. Merge/deployment and exact public-module/native-input verification remain pending.
