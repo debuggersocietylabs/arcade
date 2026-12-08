@@ -1,5 +1,8 @@
 # Backlog
 
+## Harbor City execution blocker — 2026-12-08
+- [ ] [infra] Restore/reselect the Cloud executor before Harbor City gameplay work. Actual execution reports unavailable despite running status metadata; diagnostic history is empty. No gameplay fix or deployment occurred in this run. Resume from [the game checkpoint](../games/harbor-city/SESSION_CHECKPOINT.md), audit local edits first and preserve earlier completed releases. See [the dated blocked record](log/2026-12-08-harbor-city-blocked.md).
+
 The persistent work queue for autonomous Claude sessions (and humans). Read it at the start of every
 session, update it before you finish. Keep items small enough to finish in one session.
 

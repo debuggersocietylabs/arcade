@@ -1,5 +1,9 @@
 # Harbor City backlog
 
+## Recovery checkpoint — 2026-12-08
+
+The fixes run is blocked by an unavailable Cloud executor; no gameplay change or new validation occurred. Read [SESSION_CHECKPOINT.md](SESSION_CHECKPOINT.md) before selecting work. Preserve local edits; the known freight release is already complete. This checkpoint is not a completed fixing session.
+
 ## Release follow-up — 2026-12-05
 
 - [ ] **[fix] Trace intermittent scene startup stalls:** Pages 47476180079 needed one retry of unchanged aim-feedback.e2e.ts while waiting for window.__arcade.ready (120 seconds); the same-source retry passed in 7.8 seconds. Keep ready/aim assertions and time limits. Capture per-asset requests and startup-stage/error details before attributing a cause. Local and merge gates passed without retries.
